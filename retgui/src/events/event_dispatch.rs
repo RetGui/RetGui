@@ -6,7 +6,7 @@ use std::rc::{Rc, Weak};
 use retgui_primitives::geometry::Point;
 
 use crate::app::{FOCUS, dequeue_event};
-use crate::elements::{DynElement, ElementInternals, WindowInternal};
+use crate::elements::{DynElement, ElementInternals, Window};
 use crate::events::helpers::{call_user_event_handlers, find_target, freeze_target_list, nearest_common_ancestor};
 use crate::events::{ClickEvent, ClickTrigger, Event, EventKind, PointerEnterEvent, PointerLeaveEvent};
 use crate::events::{PointerButton, PointerId};
@@ -78,12 +78,15 @@ impl EventDispatcher {
         }
     }
 
-    /// Dispatch all queued events.
-    pub(crate) fn dispatch_queued_events(&mut self, text_context: &mut TextContext) {
-        while let Some(mut event) = dequeue_event() {
+    /// Dispatch queued events for the given window and return whether any were dispatched.
+    pub(crate) fn dispatch_queued_events(&mut self, window: &Window, text_context: &mut TextContext) -> bool {
+        let mut dispatched = false;
+        while let Some(mut event) = dequeue_event(window.clone()) {
             let targets = freeze_target_list(event.target().inner);
             dispatch_event(&mut event, &targets, text_context);
+            dispatched = true;
         }
+        dispatched
     }
 
     /// Diffs the current and previous target lists and dispatches
@@ -93,6 +96,7 @@ impl EventDispatcher {
     /// Note: This event does not bubble.
     pub(super) fn maybe_dispatch_pointer_leave(
         &self,
+        pointer_id: PointerId,
         text_context: &mut TextContext,
         targets: &VecDeque<Rc<RefCell<dyn ElementInternals>>>,
     ) {
@@ -118,7 +122,7 @@ impl EventDispatcher {
 
             // We had a prev target, but we don't in the new list. (PointerLeave)
             if !found {
-                let mut event = EventKind::PointerLeave(PointerLeaveEvent::new(DynElement::new(prev_target.clone())));
+                let mut event = EventKind::PointerLeave(PointerLeaveEvent::new(DynElement::new(prev_target.clone()), pointer_id));
                 dispatch_event_once(&mut event, text_context);
             }
         }
@@ -132,16 +136,13 @@ impl EventDispatcher {
         text_context: &mut TextContext,
     ) {
         match event_kind {
-            EventKind::PointerDown(pb) if pb.pointer.is_primary_pointer() && pb.button == Some(PointerButton::Left) => {
-                if let Some(pointer_id) = pb.pointer.pointer_id {
-                    let down_target = dispatched_pointer_up_down_target.unwrap();
-                    self.active_pointer_targets
-                        .insert(pointer_id, Rc::downgrade(&down_target));
-                }
+            EventKind::PointerDown(pb) if pb.pointer_id.is_primary_pointer() && pb.button == Some(PointerButton::Left) => {
+                let down_target = dispatched_pointer_up_down_target.unwrap();
+                self.active_pointer_targets.insert(pb.pointer_id, Rc::downgrade(&down_target));
             }
 
-            EventKind::PointerUp(pb) if pb.pointer.is_primary_pointer() && pb.button == Some(PointerButton::Left) => {
-                let pointer_id = pb.pointer.pointer_id.unwrap();
+            EventKind::PointerUp(pb) if pb.pointer_id.is_primary_pointer() && pb.button == Some(PointerButton::Left) => {
+                let pointer_id = pb.pointer_id;
                 if let Some(down_target) = self
                     .active_pointer_targets
                     .get(&pointer_id)
@@ -221,16 +222,18 @@ impl EventDispatcher {
         root: Rc<RefCell<dyn ElementInternals>>,
         text_context: &mut TextContext,
     ) -> bool {
-        let window: Rc<RefCell<WindowInternal>> = root
+        // TODO: Should we do something when the pointer leaves the winit window?
+        let window = root
             .borrow()
             .element_data()
             .window
             .as_ref()
-            .and_then(|w| w.upgrade())
+            .and_then(Weak::upgrade)
+            .map(|inner| Window { inner })
             .expect("Could not get window");
-        let pointer_capture = window.borrow().pointer_capture.clone();
-        let hit_test_targets = window.borrow().hit_test_targets.clone();
-        let target_scratch = window.borrow().target_scratch.clone();
+        let pointer_capture = window.inner.borrow().pointer_capture.clone();
+        let hit_test_targets = window.inner.borrow().hit_test_targets.clone();
+        let target_scratch = window.inner.borrow().target_scratch.clone();
 
         let mut targets: VecDeque<Rc<RefCell<dyn ElementInternals>>> = VecDeque::new();
         let mut is_pointer_captured = false;
@@ -268,8 +271,8 @@ impl EventDispatcher {
             targets.push_back(root.clone());
         }
 
-        if event_kind.is_system_pointer_event() {
-            self.maybe_dispatch_pointer_leave(text_context, &targets);
+        if event_kind.is_system_pointer_event() && let Some(pointer_id) = event_kind.pointer_id() {
+            self.maybe_dispatch_pointer_leave(pointer_id, text_context, &targets);
             self.maybe_dispatch_pointer_enter(text_context, &targets);
         }
 
@@ -307,7 +310,7 @@ impl EventDispatcher {
                     &pointer_id,
                 );
                 targets = freeze_target_list(target);
-                self.maybe_dispatch_pointer_leave(text_context, &targets);
+                self.maybe_dispatch_pointer_leave(pointer_id, text_context, &targets);
                 self.maybe_dispatch_pointer_enter(text_context, &targets);
             }
         }
@@ -324,7 +327,7 @@ impl EventDispatcher {
         }
 
         // Handle Semantic Events (DropdownItemSelected, Click, and etc.)
-        self.dispatch_queued_events(text_context);
+        self.dispatch_queued_events(&window, text_context);
 
         prevent_defaults
     }

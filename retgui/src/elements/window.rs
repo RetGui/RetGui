@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use gummy::AvailableSpace;
 
+use issho::AccessEvent;
+
 use retgui_logging::info;
 
 use retgui_primitives::geometry::{Point, Rectangle, Size};
@@ -44,9 +46,9 @@ use crate::accessibility::RetGuiAccessTree;
 use crate::app::{App, GUMMY_TREE, WINDOW_MANAGER};
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
-use crate::elements::{AsElement, DynElement, Element, ElementInternals, scrollable};
+use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInternals};
 use crate::events::pointer_capture::PointerCapture;
-use crate::events::{EventKind, KeyboardEvent, PointerScrollEvent, PointerType};
+use crate::events::{EventDispatcher, EventKind, Ime, KeyboardEvent, PointerKind, PointerScrollEvent};
 use crate::layout::GummyTree;
 use crate::perf_stats::{FrameStats, LayoutStats, PerfStats, RenderStats};
 use crate::render_message::RenderCompletion;
@@ -56,6 +58,7 @@ use crate::text::text_context::TextContext;
 
 pub type WindowConstructor = Box<dyn FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow>>;
 
+/// A Window element.
 #[derive(Clone)]
 pub struct Window {
     pub(crate) inner: Rc<RefCell<WindowInternal>>,
@@ -65,6 +68,9 @@ pub struct Window {
 ///
 /// If overflow is set to scroll, it will become scrollable.
 type TargetScratch = Rc<RefCell<Vec<Rc<RefCell<dyn ElementInternals>>>>>;
+
+/// Zoom increment/decrement amount.
+const ZOOM_DELTA: f64 = 0.01;
 
 pub(crate) struct WindowInternal {
     /// The physical window size from winit.
@@ -77,12 +83,12 @@ pub(crate) struct WindowInternal {
     // Will be empty when paused.
     pub(crate) winit_window: Option<Arc<dyn WinitWindow>>,
     pub(crate) headless: bool,
+    /// Whether the window has been requested to be redrawn.
     redraw_requested: Cell<bool>,
-    pub(crate) render_buffers: Arc<crate::render_message::RenderBuffers>,
+    render_buffers: Arc<crate::render_message::RenderBuffers>,
 
     pub(crate) access_tree: RetGuiAccessTree,
     pub(crate) pointer_capture: Rc<RefCell<PointerCapture>>,
-
     advanced_window_fn: Option<WindowConstructor>,
     title: Option<String>,
     /// The type of renderer to use.
@@ -98,7 +104,7 @@ pub(crate) struct WindowInternal {
     mouse_positon: Option<Point>,
     element_data: ElementData,
     pub(crate) modifiers: ModifiersState,
-    pub(crate) ime_composing: bool,
+    pub(crate) ime_composing: Cell<bool>,
 
     /// The last time a frame was drawn.
     last_frame_time: Instant,
@@ -111,6 +117,7 @@ pub(crate) struct WindowInternal {
 
     pub(crate) hit_test_targets: Rc<RefCell<Vec<TargetItem>>>,
     pub(crate) target_scratch: TargetScratch,
+    pub(crate) event_dispatcher: Rc<RefCell<EventDispatcher>>,
 }
 
 impl Clone for WindowInternal {
@@ -196,22 +203,23 @@ impl ElementInternals for WindowInternal {
 }
 
 impl Window {
+
+    /// Create a window with a custom winit window and renderer.
     pub fn new_advanced<F>(window_fn: F, renderer_type: RendererType) -> Self
     where
         F: FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow> + 'static,
     {
         let inner = WindowInternal::new(Some(window_fn), None, renderer_type);
-
         Window { inner }
     }
 
+    /// Create a window with a title.
     pub fn new(title: &str) -> Self {
         let inner = WindowInternal::new(
             None::<fn(&dyn ActiveEventLoop) -> Box<dyn WinitWindow>>,
             Some(title),
             RendererType::default(),
         );
-
         Window { inner }
     }
 
@@ -271,14 +279,12 @@ impl Window {
         }
     }
 
+    /// Returns the winit window or None if the app is either paused or headless.
     pub fn winit_window(&self) -> Option<Arc<dyn winit::window::Window>> {
         self.inner.borrow().winit_window()
     }
 
-    pub fn set_winit_window(&self, window: Option<Arc<dyn WinitWindow>>) {
-        self.inner.borrow_mut().set_winit_window(window)
-    }
-
+    /// Set the windows scale factor and recursively sets all children's scale factor.
     pub fn set_scale_factor(&self, scale_factor: f64) {
         self.inner.borrow_mut().set_scale_factor(scale_factor);
     }
@@ -293,6 +299,7 @@ impl Window {
         self.inner.borrow().window_size()
     }
 
+    /// Get the zoom factor of the window.
     pub fn zoom_scale_factor(&self) -> f64 {
         self.inner.borrow().zoom_scale_factor()
     }
@@ -304,10 +311,24 @@ impl Window {
         );
     }
 
-    pub(crate) fn request_redraw(&self) {
+    pub(crate) fn poll_completed_frames(&self) {
+        self.inner.borrow_mut().poll_completed_frames();
+    }
+
+    pub(crate) fn on_about_to_wait(&self) {
+        self.poll_completed_frames();
+        let inner = self.inner.borrow();
+        if inner.redraw_requested() && inner.render_buffers.has_available() {
+            inner.request_redraw();
+        }
+    }
+
+    /// Request the window to be redrawn.
+    pub fn request_redraw(&self) {
         self.inner.borrow().request_redraw();
     }
 
+    /// Return if the window is currently queued for a redraw.
     pub(crate) fn redraw_requested(&self) -> bool {
         self.inner.borrow().redraw_requested()
     }
@@ -324,14 +345,12 @@ impl Window {
         self.inner.borrow_mut().last_frame_time = Instant::now();
     }
 
-    pub fn zoom_in(&self) {
-        self.inner.borrow_mut().zoom_in()
+    /// Set the zoom level. Must be positive.
+    pub fn set_zoom(&self, zoom: f64) {
+        self.inner.borrow_mut().set_zoom(zoom)
     }
 
-    pub fn zoom_out(&self) {
-        self.inner.borrow_mut().zoom_out()
-    }
-
+    /// Return the last known position of the mouse.
     pub(crate) fn mouse_position(&self) -> Option<Point> {
         self.inner.borrow().mouse_position()
     }
@@ -340,7 +359,7 @@ impl Window {
         self.inner.borrow_mut().on_resize(new_size)
     }
 
-    pub(crate) fn set_mouse_position(&self, point: Option<Point>) {
+    fn set_mouse_position(&self, point: Option<Point>) {
         self.inner.borrow_mut().set_mouse_position(point)
     }
 
@@ -357,9 +376,61 @@ impl Window {
     pub(crate) fn on_focused(&self, focused: bool) {
         self.inner.borrow().on_focused(focused);
     }
+
+    /// Dispatch an event to this window and return whether it was consumed or prevented.
+    pub fn dispatch_event(&self, mut event: EventKind, text_context: &mut TextContext) -> bool {
+        let mut navigation_target = None;
+        match &event {
+            EventKind::PointerDown(button) | EventKind::PointerUp(button) => {
+                self.set_mouse_position(Some(button.position));
+            }
+            EventKind::PointerMoved(moved) => self.set_mouse_position(Some(moved.current.logical_point())),
+            EventKind::PointerScroll(scroll) if self.inner.borrow_mut().maybe_zoom(scroll) => return true,
+            EventKind::KeyDown(key) | EventKind::KeyUp(key) => {
+                let handled_shortcut = {
+                    let mut window = self.inner.borrow_mut();
+                    window.maybe_toggle_perf_stats(key) || window.maybe_zoom_keyboard(key)
+                };
+                if handled_shortcut {
+                    return true;
+                }
+                navigation_target = self.inner.borrow().tab_navigation_target(key);
+            }
+            EventKind::Ime(event) => {
+                if let Some(is_composing) = match &event.ime {
+                    Ime::Preedit(text, _) => Some(!text.is_empty()),
+                    Ime::Enabled | Ime::Commit(_) | Ime::Disabled => Some(false),
+                    _ => None,
+                } {
+                    self.inner.borrow().ime_composing.set(is_composing);
+                }
+            }
+            _ => {}
+        }
+
+        let mouse_position = self.mouse_position();
+        let event_dispatcher = self.inner.borrow().event_dispatcher.clone();
+        let prevent_defaults = event_dispatcher
+            .borrow_mut()
+            .dispatch_event(&mut event, mouse_position, self.inner.clone(), text_context);
+        if !prevent_defaults && let Some(target) = navigation_target {
+            target.borrow_mut().focus();
+            scrollable::handle_accessibility_scroll_event(&mut *target.borrow_mut(), &AccessEvent::ScrollIntoView);
+            self.request_redraw();
+        }
+        prevent_defaults
+    }
+
+    /// Dispatch queued window events.
+    pub fn dispatch_queued_events(&self, text_context: &mut TextContext) {
+        let event_dispatcher = self.inner.borrow().event_dispatcher.clone();
+        event_dispatcher.borrow_mut().dispatch_queued_events(self, text_context);
+    }
 }
 
 impl WindowInternal {
+
+    /// Creates a window.
     pub fn new<F>(f: Option<F>, title: Option<&str>, renderer_type: RendererType) -> Rc<RefCell<Self>>
     where
         F: FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow> + 'static,
@@ -371,6 +442,7 @@ impl WindowInternal {
         let access_tree = crate::accessibility::access_tree();
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<Self>>| {
             RefCell::new(Self {
+                event_dispatcher: Rc::new(RefCell::new(EventDispatcher::new())),
                 element_data: ElementData::new(me.clone(), true),
                 window_size: Default::default(),
                 scale_factor: 1.0,
@@ -391,7 +463,7 @@ impl WindowInternal {
                 renderer_type,
                 pointer_capture: Default::default(),
                 modifiers: Default::default(),
-                ime_composing: false,
+                ime_composing: Cell::new(false),
                 last_frame_time: Instant::now(),
                 #[cfg(not(target_arch = "wasm32"))]
                 sender,
@@ -430,6 +502,7 @@ impl WindowInternal {
         inner
     }
 
+    /// Request the window to be redrawn.
     pub fn request_redraw(&self) {
         self.redraw_requested.set(true);
         if let Some(winit_window) = &self.winit_window {
@@ -437,6 +510,7 @@ impl WindowInternal {
         }
     }
 
+    /// Return if the window is currently queued for a redraw.
     pub(crate) fn redraw_requested(&self) -> bool {
         self.redraw_requested.get()
     }
@@ -459,17 +533,15 @@ impl WindowInternal {
                 });
                 self.access_tree.set_focus(root, Some(focus.unwrap_or(root)));
             } else {
+                self.ime_composing.set(false);
                 self.access_tree.set_focus(root, None);
             }
         }
     }
 
+    /// Returns the winit window or None if the app is either paused or headless.
     pub fn winit_window(&self) -> Option<Arc<dyn winit::window::Window>> {
         self.winit_window.clone()
-    }
-
-    pub fn set_winit_window(&mut self, window: Option<Arc<dyn WinitWindow>>) {
-        self.winit_window = window;
     }
 
     /// Get the effective scale factor factoring window scale factor and zoom.
@@ -485,27 +557,32 @@ impl WindowInternal {
         )
     }
 
-    pub fn update_zoom(&mut self) {
+    /// Zoom in.
+    pub(crate) fn zoom_in(&mut self) {
+        self.set_zoom(self.zoom_scale_factor + ZOOM_DELTA);
+    }
+
+    /// Set the zoom level. Must be positive.
+    pub(crate) fn set_zoom(&mut self, zoom: f64) {
+        if zoom <= 0.0 {
+            panic!("Zoom must be positive.");
+        }
+        if self.zoom_scale_factor == zoom {
+            return;
+        }
+        self.zoom_scale_factor = zoom;
         let scale_factor = self.effective_scale_factor();
         self.set_scale_factor(scale_factor);
     }
 
-    pub(crate) fn zoom_in(&mut self) {
-        self.zoom_scale_factor += 0.01;
-        self.update_zoom();
-    }
-
+    /// Zoom out. This will max out at a zoom factor of 1.
     pub(crate) fn zoom_out(&mut self) {
-        let zoom_scale_factor = (self.zoom_scale_factor - 0.01).max(1.0);
-        if self.zoom_scale_factor == zoom_scale_factor {
-            return;
-        }
-        self.zoom_scale_factor = zoom_scale_factor;
-        self.update_zoom();
+        let zoom_scale_factor = (self.zoom_scale_factor - ZOOM_DELTA).max(1.0);
+        self.set_zoom(zoom_scale_factor);
     }
 
-    pub(crate) fn maybe_zoom(&mut self, pointer_scroll_update: &PointerScrollEvent) -> bool {
-        if self.modifiers.control_key() && pointer_scroll_update.pointer.pointer_type == PointerType::Mouse {
+    fn maybe_zoom(&mut self, pointer_scroll_update: &PointerScrollEvent) -> bool {
+        if self.modifiers.control_key() && pointer_scroll_update.pointer_id.pointer_kind == PointerKind::Mouse {
             let y: f32 = match pointer_scroll_update.delta {
                 MouseScrollDelta::LineDelta(_, y) => y,
                 MouseScrollDelta::PixelDelta(physical) => physical.y as f32,
@@ -522,7 +599,7 @@ impl WindowInternal {
         }
     }
 
-    pub(crate) fn maybe_zoom_keyboard(&mut self, keyboard_input: &KeyboardEvent) -> bool {
+    fn maybe_zoom_keyboard(&mut self, keyboard_input: &KeyboardEvent) -> bool {
         if keyboard_input.modifiers.control_key() {
             if keyboard_input.key == "=" {
                 self.zoom_in();
@@ -535,7 +612,7 @@ impl WindowInternal {
         false
     }
 
-    pub(crate) fn tab_navigation_target(
+    fn tab_navigation_target(
         &self,
         keyboard_input: &KeyboardEvent,
     ) -> Option<Rc<RefCell<dyn ElementInternals>>> {
@@ -579,7 +656,7 @@ impl WindowInternal {
         next_index.map(|index| navigation_elements[index].0.clone())
     }
 
-    pub(crate) fn maybe_toggle_perf_stats(&mut self, keyboard_input: &KeyboardEvent) -> bool {
+    fn maybe_toggle_perf_stats(&mut self, keyboard_input: &KeyboardEvent) -> bool {
         if keyboard_input.repeat || !keyboard_input.state.is_pressed() {
             return false;
         }
@@ -613,10 +690,12 @@ impl WindowInternal {
         self.modifiers = modifiers;
     }
 
+    /// Get the zoom factor of the window.
     pub(crate) fn zoom_scale_factor(&self) -> f64 {
         self.zoom_scale_factor
     }
 
+    /// Return the last known logical position of the mouse.
     pub(crate) fn mouse_position(&self) -> Option<Point> {
         self.mouse_positon
     }
@@ -659,7 +738,7 @@ impl WindowInternal {
         self.mouse_positon = point;
     }
 
-    pub(crate) fn poll_completed_frames(&mut self) {
+    fn poll_completed_frames(&mut self) {
         while let Some(frame) = self.completed_frames.as_mut().and_then(|frames| frames.try_recv().ok()) {
             self.on_render_completed(frame);
         }
@@ -778,7 +857,7 @@ impl WindowInternal {
                 .create_window(window_attributes)
                 .expect("Failed to create window")
         });
-        self.set_winit_window(Some(winit_window.clone()));
+        self.winit_window = Some(winit_window.clone());
         self.on_scale_factor_changed(winit_window.scale_factor());
 
         let renderer_type = self.renderer_type;

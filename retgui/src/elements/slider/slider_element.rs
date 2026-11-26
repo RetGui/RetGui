@@ -466,14 +466,14 @@ impl ElementInternals for SliderInner {
             EventKind::PointerUp(pointer_button_update) => {
                 self.focus();
                 self.dragging = false;
-                self.release_pointer_capture(pointer_button_update.pointer.pointer_id.unwrap());
+                self.release_pointer_capture(pointer_button_update.pointer_id);
 
                 let value = self.compute_slider_value(&pointer_button_update.state.logical_point());
                 self.update_value_from_event(value);
             }
             EventKind::PointerDown(pointer_button_update) => {
                 self.dragging = true;
-                self.set_pointer_capture(pointer_button_update.pointer.pointer_id.unwrap());
+                self.set_pointer_capture(pointer_button_update.pointer_id);
 
                 let value = self.compute_slider_value(&pointer_button_update.state.logical_point());
                 self.update_value_from_event(value);

@@ -428,7 +428,7 @@ impl TextInner {
             state.update_text_selection(self.element_data.style.get_selection_brush());
         }
         if click_count == 1 {
-            self.set_pointer_capture(event.pointer.pointer_id.unwrap());
+            self.set_pointer_capture(event.pointer_id);
         }
         if selection_changed {
             self.request_window_redraw();
@@ -440,7 +440,7 @@ impl TextInner {
     fn handle_pointer_up(&mut self, event: &mut PointerButtonEvent) {
         self.state.pointer_down = false;
         self.state.cursor_reset();
-        self.release_pointer_capture(event.pointer.pointer_id.unwrap());
+        self.release_pointer_capture(event.pointer_id);
         event.prevent_default();
     }
 

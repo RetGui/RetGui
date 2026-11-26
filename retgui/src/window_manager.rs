@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use retgui_runtime::RetGuiRuntime;
 
-use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowId;
 
 use crate::app::{App, GUMMY_TREE};
@@ -75,40 +74,10 @@ impl WindowManager {
         }
     }
 
-    pub(crate) fn on_resume(&mut self, retgui_app: &mut App, event_loop: Option<&dyn ActiveEventLoop>) {
-        for window_element in &self.windows {
-            window_element.create(retgui_app, event_loop);
-            window_element.reset_animation_clock();
-        }
-
+    pub(crate) fn request_animation_redraws(&self) {
         for animating in &self.animating_elements {
             if let Some(animating) = animating.upgrade() {
                 animating.borrow().request_window_redraw();
-            }
-        }
-    }
-
-    pub(crate) fn on_about_to_wait(&mut self, retgui_app: &mut App, event_loop: Option<&dyn ActiveEventLoop>) {
-        if !retgui_app.active {
-            return;
-        }
-
-        // Check each window for pending work.
-        for window_element in &self.windows {
-            // Create windows that were created during the program run.
-            if window_element.winit_window().is_none() {
-                window_element.create(retgui_app, event_loop);
-            }
-
-            window_element.inner.borrow_mut().poll_completed_frames();
-
-            let should_redraw = {
-                let inner = window_element.inner.borrow();
-                inner.redraw_requested()
-                    && inner.render_buffers.has_available()
-            };
-            if should_redraw {
-                window_element.request_redraw();
             }
         }
     }

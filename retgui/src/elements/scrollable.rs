@@ -10,13 +10,13 @@ use retgui_primitives::geometry::{Rectangle, Size};
 
 use retgui_renderer::RenderList;
 
-use winit::event::ElementState;
+use winit::event::{ElementState, TabletToolKind};
 use winit::keyboard::KeyCode;
 
 use crate::app::queue_event;
 use crate::elements::element_data::ElementData;
 use crate::elements::{DynElement, ElementInternals};
-use crate::events::{Event, EventKind, PointerButton, PointerId, PointerType, ScrollDelta, ScrollEvent as RetGuiScrollEvent};
+use crate::events::{Event, EventKind, PointerButton, PointerId, PointerKind, ScrollDelta, ScrollEvent as RetGuiScrollEvent};
 use crate::layout::layout::{CssComputedBorder, Layout, draw_borders_generic};
 use crate::style::{Overflow, Style};
 
@@ -379,7 +379,7 @@ pub(crate) fn handle_scroll_logic_advance(
             }
             EventKind::PointerDown(pointer_button) if pointer_button.button == Some(PointerButton::Left) => {
                 // DEVICE(TOUCH): Handle scrolling within the content area on touch based input devices.
-                if pointer_button.pointer.pointer_type == PointerType::Touch {
+                if let PointerKind::Touch(_) = pointer_button.pointer_id.pointer_kind {
                     let container_rectangle = world_box.padding_rectangle();
 
                     let in_scroll_bar = world_scroll_thumb.contains(&pointer_button.state.logical_point());
@@ -441,7 +441,7 @@ pub(crate) fn handle_scroll_logic_advance(
                     let mut delta = max_scroll_y * (delta / (click_y_offset));
 
                     // DEVICE(TOUCH): Reverse the direction on touch based input devices.
-                    if pointer_motion.pointer.pointer_type == PointerType::Touch {
+                    if let PointerKind::Touch(_) | PointerKind::TabletTool(TabletToolKind::Finger) = pointer_motion.pointer_id.pointer_kind {
                         delta = -delta;
                     }
 

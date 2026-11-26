@@ -3,7 +3,7 @@
 //! Import [`Event`] to use the behavior shared by every concrete event type,
 //! such as [`Event::stop_propagation`] and [`Event::prevent_default`].
 
-pub use winit::event::{ElementState, Ime, Modifiers, MouseButton, MouseButton as PointerButton, MouseScrollDelta as ScrollDelta, PointerKind as PointerId};
+pub use winit::event::{ElementState, Ime, Modifiers, MouseButton, MouseButton as PointerButton, MouseScrollDelta as ScrollDelta, PointerKind, DeviceId};
 pub use winit::keyboard::{Key, KeyCode as Code, KeyLocation as Location, ModifiersState as KeyboardModifiers, NamedKey};
 
 pub use crate::events::mouse_wheel::MouseWheel;
@@ -18,7 +18,7 @@ use std::sync::Arc;
 use retgui_primitives::geometry::Point;
 
 use winit::dpi::{LogicalPosition, PhysicalPosition};
-use winit::event::{ButtonSource, KeyEvent, PointerKind, PointerSource};
+use winit::event::{ButtonSource, KeyEvent, PointerSource};
 
 use crate::elements::DynElement;
 
@@ -28,36 +28,19 @@ mod event_dispatch;
 mod helpers;
 mod mouse_wheel;
 
-/// The broad class of device that generated a pointer event.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum PointerType {
-    Mouse,
-    Pen,
-    Touch,
-    #[default]
-    Unknown,
-}
-
-/// Stable identifying information for a pointer interaction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PointerInfo {
-    pub pointer_id: Option<PointerId>,
-    pub pointer_type: PointerType,
+/// Pointer Info similar to the web's PointerId.
+#[derive(Hash, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PointerId {
+    device_id: Option<DeviceId>,
+    pub pointer_kind: PointerKind,
     primary: bool,
 }
 
-impl PointerInfo {
-    pub(crate) fn new(pointer_id: PointerId, primary: bool) -> Self {
-        let pointer_type = match pointer_id {
-            PointerKind::Mouse => PointerType::Mouse,
-            PointerKind::Touch(_) => PointerType::Touch,
-            PointerKind::TabletTool(_) => PointerType::Pen,
-            PointerKind::Unknown => PointerType::Unknown,
-            _ => PointerType::Unknown,
-        };
+impl PointerId {
+    pub(crate) fn new(device_id: Option<DeviceId>, pointer_kind: PointerKind, primary: bool) -> Self {
         Self {
-            pointer_id: Some(pointer_id),
-            pointer_type,
+            device_id,
+            pointer_kind,
             primary,
         }
     }
@@ -66,7 +49,7 @@ impl PointerInfo {
         self.primary
     }
 
-    pub(crate) fn from_source(source: &PointerSource, primary: bool) -> Self {
+    pub(crate) fn from_source(device_id: Option<DeviceId>, source: &PointerSource, primary: bool) -> Self {
         let pointer_id = match source {
             PointerSource::Mouse => PointerKind::Mouse,
             PointerSource::Touch { finger_id, .. } => PointerKind::Touch(*finger_id),
@@ -74,10 +57,10 @@ impl PointerInfo {
             PointerSource::Unknown => PointerKind::Unknown,
             _ => PointerKind::Unknown,
         };
-        Self::new(pointer_id, primary)
+        Self::new(device_id, pointer_id, primary)
     }
 
-    pub(crate) fn from_button(source: &ButtonSource, primary: bool) -> Self {
+    pub(crate) fn from_button(device_id: Option<DeviceId>, source: &ButtonSource, primary: bool) -> Self {
         let pointer_id = match source {
             ButtonSource::Mouse(_) => PointerKind::Mouse,
             ButtonSource::Touch { finger_id, .. } => PointerKind::Touch(*finger_id),
@@ -85,7 +68,7 @@ impl PointerInfo {
             ButtonSource::Unknown(_) => PointerKind::Unknown,
             _ => PointerKind::Unknown,
         };
-        Self::new(pointer_id, primary)
+        Self::new(device_id, pointer_id, primary)
     }
 }
 
@@ -214,19 +197,19 @@ pub struct PointerButtonEvent {
     base: BaseEvent,
     pub button: Option<PointerButton>,
     pub position: Point,
-    pub pointer: PointerInfo,
+    pub pointer_id: PointerId,
     pub state: PointerState,
 }
 
 impl PointerButtonEvent {
-    pub fn new(target: DynElement, button: Option<PointerButton>, pointer: PointerInfo, state: PointerState) -> Self {
+    pub fn new(target: DynElement, button: Option<PointerButton>, pointer: PointerId, state: PointerState) -> Self {
         let position = state.logical_point();
 
         Self {
             base: BaseEvent::new(target),
             button,
             position,
-            pointer,
+            pointer_id: pointer,
             state,
         }
     }
@@ -319,12 +302,14 @@ impl PointerEnterEvent {
 #[derive(Clone)]
 pub struct PointerLeaveEvent {
     base: BaseEvent,
+    pointer_id: PointerId,
 }
 
 impl PointerLeaveEvent {
-    pub fn new(target: DynElement) -> Self {
+    pub fn new(target: DynElement, pointer_id: PointerId) -> Self {
         Self {
             base: BaseEvent::new(target),
+            pointer_id,
         }
     }
 }
@@ -347,17 +332,17 @@ impl PointerCaptureEvent {
 #[derive(Clone)]
 pub struct PointerMovedEvent {
     base: BaseEvent,
-    pub pointer: PointerInfo,
+    pub pointer_id: PointerId,
     pub current: PointerState,
     pub coalesced: Vec<PointerState>,
     pub predicted: Vec<PointerState>,
 }
 
 impl PointerMovedEvent {
-    pub fn new(target: DynElement, pointer: PointerInfo, current: PointerState) -> Self {
+    pub fn new(target: DynElement, pointer: PointerId, current: PointerState) -> Self {
         Self {
             base: BaseEvent::new(target),
-            pointer,
+            pointer_id: pointer,
             current,
             coalesced: Vec::new(),
             predicted: Vec::new(),
@@ -368,16 +353,16 @@ impl PointerMovedEvent {
 #[derive(Clone)]
 pub struct PointerScrollEvent {
     base: BaseEvent,
-    pub pointer: PointerInfo,
+    pub pointer_id: PointerId,
     pub delta: ScrollDelta,
     pub state: PointerState,
 }
 
 impl PointerScrollEvent {
-    pub fn new(target: DynElement, pointer: PointerInfo, delta: ScrollDelta, state: PointerState) -> Self {
+    pub fn new(target: DynElement, pointer: PointerId, delta: ScrollDelta, state: PointerState) -> Self {
         Self {
             base: BaseEvent::new(target),
-            pointer,
+            pointer_id: pointer,
             delta,
             state,
         }
@@ -878,16 +863,16 @@ impl EventKind {
     pub(super) fn is_system_pointer_event(&self) -> bool {
         matches!(
             self,
-            Self::PointerMoved(_) | Self::PointerUp(_) | Self::PointerDown(_) | Self::PointerScroll(_)
+            Self::PointerMoved(_) | Self::PointerUp(_) | Self::PointerDown(_) | Self::PointerScroll(_) | Self::PointerLeave(_)
         )
     }
 
     pub(super) fn pointer_id(&self) -> Option<PointerId> {
         match self {
             Self::GotPointerCapture(event) | Self::LostPointerCapture(event) => Some(event.pointer_id),
-            Self::PointerUp(event) | Self::PointerDown(event) => event.pointer.pointer_id,
-            Self::PointerMoved(event) => event.pointer.pointer_id,
-            Self::PointerScroll(event) => event.pointer.pointer_id,
+            Self::PointerUp(event) | Self::PointerDown(event) => Some(event.pointer_id),
+            Self::PointerMoved(event) => Some(event.pointer_id),
+            Self::PointerScroll(event) => Some(event.pointer_id),
             _ => None,
         }
     }

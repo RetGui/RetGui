@@ -351,7 +351,7 @@ impl ElementInternals for TextInputInner {
             }
             EventKind::PointerDown(pointer_button) if pointer_button.button == Some(PointerButton::Left) => {
                 self.focus();
-                self.set_pointer_capture(pointer_button.pointer.pointer_id.unwrap());
+                self.set_pointer_capture(pointer_button.pointer_id);
                 self.state.pointer_down(text_context, pointer_button.position, scroll_y);
             }
             EventKind::PointerUp(pointer_button) if pointer_button.button == Some(PointerButton::Left) => {

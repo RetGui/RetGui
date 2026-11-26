@@ -8,13 +8,11 @@ use issho::IsshoError;
 use winit::window::Window;
 
 use crate::elements::ElementInternals;
-use crate::events::EventDispatcher;
 use crate::text::text_context::TextContext;
 
 #[derive(Clone)]
 pub struct RetGuiAccessTree {
     tree: issho::AccessTree<Arc<dyn Window>, Weak<RefCell<dyn ElementInternals>>>,
-    pub(crate) event_dispatcher: Rc<RefCell<EventDispatcher>>,
     pub(crate) text_context: Rc<RefCell<Option<TextContext>>>,
 }
 
@@ -22,7 +20,6 @@ impl RetGuiAccessTree {
     pub(crate) fn new() -> Self {
         Self {
             tree: issho::AccessTree::new(),
-            event_dispatcher: Rc::new(RefCell::new(EventDispatcher::new())),
             text_context: Rc::new(RefCell::new(None)),
         }
     }
@@ -41,7 +38,6 @@ thread_local! {
         let tree = RetGuiAccessTree::new();
         tree.set_framework_name("RetGui");
         tree.set_native_platform();
-        let event_dispatcher = tree.event_dispatcher.clone();
         let text_context = tree.text_context.clone();
         tree.set_on_access_event(move |tree, node_id, event| -> Result<(), IsshoError> {
             let node = tree.get_node(node_id).ok_or(IsshoError::MissingAccessNode(node_id))?;
@@ -53,8 +49,16 @@ thread_local! {
                 crate::elements::scrollable::handle_accessibility_scroll_event(&mut *target, &event);
                 target.on_access_event(event)?;
             }
-            if let Some(context) = text_context.borrow_mut().as_mut() {
-                event_dispatcher.borrow_mut().dispatch_queued_events(context);
+            let window = target
+            .borrow()
+            .element_data()
+            .window
+            .as_ref()
+            .and_then(Weak::upgrade);
+            if let Some(window) = window
+                && let Some(context) = text_context.borrow_mut().as_mut()
+            {
+                crate::elements::Window { inner: window }.dispatch_queued_events(context);
             }
             Ok(())
         });
@@ -132,9 +136,10 @@ mod tests {
 
     #[test]
     fn access_events_drain_every_queued_event() {
-        while dequeue_event().is_some() {}
-
+        let window = Window::new("Accessibility test");
+        let other_window = Window::new("Other window");
         let button = Button::new();
+        window.inner.borrow_mut().push(DynElement::new(button.inner.clone()));
         let (tree, key) = {
             let button = button.inner.borrow();
             let data = button.element_data();
@@ -160,9 +165,21 @@ mod tests {
             })
         });
 
-        assert!(tree.dispatch_access_event(key, AccessEvent::Invoke).is_ok());
+        let other_target = DynElement::new(other_window.inner.clone());
+        queue_event(EventKind::Click(ClickEvent::new(other_target.clone(), ClickTrigger::Programmatic)));
+        queue_event(EventKind::Click(ClickEvent::new(other_target, ClickTrigger::Accessibility)));
+
+        let result = tree.dispatch_access_event(key, AccessEvent::Invoke);
+        let pending = dequeue_event(window);
+        let other_pending = (dequeue_event(other_window.clone()), dequeue_event(other_window.clone()), dequeue_event(other_window));
+        assert!(result.is_ok());
         assert_eq!(click_count.get(), 2);
-        assert!(dequeue_event().is_none());
+        assert!(pending.is_none());
+        assert!(matches!(other_pending, (
+            Some(EventKind::Click(ClickEvent { trigger: ClickTrigger::Programmatic, .. })),
+            Some(EventKind::Click(ClickEvent { trigger: ClickTrigger::Accessibility, .. })),
+            None,
+        )));
 
         *tree.text_context.borrow_mut() = None;
     }

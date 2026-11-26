@@ -72,13 +72,13 @@ fn pointer_capture_example() -> Container {
         .background_color(Color::from_rgba8(40, 40, 255, 100))
         .on_pointer_button_down(|event| {
             event.target().with_mut(|element| {
-                element.set_pointer_capture(event.pointer.pointer_id.unwrap());
+                element.set_pointer_capture(event.pointer_id);
             });
         })
         .on_pointer_moved(move |event| {
             let mouse_y = event.current.logical_position().x as f32;
             let half_size = draggable_text_clone.get_computed_box_transformed().size.width / 2.0;
-            if draggable_text_clone.has_pointer_capture(event.pointer.pointer_id.unwrap()) {
+            if draggable_text_clone.has_pointer_capture(event.pointer_id) {
                 draggable_text_clone.clone().position(Position::Relative).inset(
                     Unit::Px(0.0),
                     Unit::Px(0.0),
