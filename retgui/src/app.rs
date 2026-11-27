@@ -201,7 +201,7 @@ impl App {
         self.setup_text_context();
 
         // A custom window factory can register more windows while running.
-        let windows = WINDOW_MANAGER.with_borrow(|manager| manager.windows().to_vec());
+        let windows = WINDOW_MANAGER.with_borrow(WindowManager::clone_windows);
         for window in windows {
             window.create(self, event_loop);
             window.reset_animation_clock();
@@ -236,7 +236,7 @@ impl App {
         }
 
         // Event handlers can register windows, so release the manager before dispatch.
-        let windows = WINDOW_MANAGER.with_borrow(|manager| manager.windows().to_vec());
+        let windows = WINDOW_MANAGER.with_borrow(WindowManager::clone_windows);
         for window in &windows {
             if window.winit_window().is_none() {
                 window.create(self, event_loop);

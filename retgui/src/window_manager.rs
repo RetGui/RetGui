@@ -2,20 +2,22 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
+use smallvec::SmallVec;
+
 use winit::window::WindowId;
 
 use crate::app::{App, GUMMY_TREE};
 use crate::elements::{ElementData, ElementInternals, Window};
 
 pub(crate) struct WindowManager {
-    windows: Vec<Window>,
+    windows: SmallVec<[Window; 4]>,
     animating_elements: Vec<Weak<RefCell<dyn ElementInternals>>>,
 }
 
 impl WindowManager {
     pub(crate) fn new() -> Self {
         Self {
-            windows: Vec::new(),
+            windows: SmallVec::new(),
             animating_elements: Vec::new(),
         }
     }
@@ -26,6 +28,10 @@ impl WindowManager {
 
     pub(crate) fn windows(&self) -> &[Window] {
         &self.windows
+    }
+
+    pub(crate) fn clone_windows(&self) -> SmallVec<[Window; 4]> {
+        self.windows.clone()
     }
 
     /// Schedules an element for animation updates. If the window

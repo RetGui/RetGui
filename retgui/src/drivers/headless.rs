@@ -48,7 +48,7 @@ impl HeadlessDriver {
         }
 
         self.app.on_about_to_wait(None);
-        let windows = WINDOW_MANAGER.with_borrow(|manager| manager.windows().to_vec());
+        let windows = WINDOW_MANAGER.with_borrow(|manager| manager.clone_windows());
         for window in windows {
             window.wait_for_render();
         }
