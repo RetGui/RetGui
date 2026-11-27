@@ -1,5 +1,5 @@
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 #[cfg(not(target_arch = "wasm32"))]
 use retgui_renderer::RenderList;
@@ -10,54 +10,38 @@ use retgui_renderer::renderer::Renderer;
 use retgui_resource_manager::ResourceManager;
 
 #[cfg(not(target_arch = "wasm32"))]
-use retgui_runtime::sync::Mutex;
-
-#[cfg(not(target_arch = "wasm32"))]
 use crate::perf_stats::FrameStats;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct RenderBuffers {
-    slots: Mutex<[(bool, Option<RenderList>); 2]>,
+    slots: Mutex<[Option<RenderList>; 2]>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl RenderBuffers {
     pub(crate) fn new() -> Self {
         Self {
-            slots: Mutex::new(std::array::from_fn(|_| (true, Some(RenderList::new())))),
+            slots: Mutex::new(std::array::from_fn(|_| Some(RenderList::new()))),
         }
     }
 
     pub(crate) fn acquire(&self) -> Option<(usize, RenderList)> {
-        let mut slots = self.slots.try_lock().ok()?;
-        let index = slots.iter().position(|(available, _)| *available)?;
-        slots[index].0 = false;
-        Some((index, slots[index].1.take().unwrap()))
+        let mut slots = self.slots.lock().unwrap();
+        let index = slots.iter().position(Option::is_some)?;
+        Some((index, slots[index].take().unwrap()))
     }
 
     pub(crate) fn has_available(&self) -> bool {
-        self.slots
-            .try_lock()
-            .is_ok_and(|slots| slots.iter().any(|(available, _)| *available))
+        self.slots.lock().unwrap().iter().any(Option::is_some)
     }
 
-    pub(crate) async fn is_idle(&self) -> bool {
-        self.slots.lock().await.iter().all(|(available, _)| *available)
+    pub(crate) fn is_idle(&self) -> bool {
+        self.slots.lock().unwrap().iter().all(Option::is_some)
     }
 
-    pub(crate) async fn queue(&self, index: usize, list: RenderList) {
-        let mut slots = self.slots.lock().await;
-        slots[index].1 = Some(list);
-    }
-
-    pub(crate) async fn take_queued(&self, index: usize) -> RenderList {
-        let mut slots = self.slots.lock().await;
-        slots[index].1.take().unwrap()
-    }
-
-    pub(crate) async fn recycle(&self, index: usize, mut list: RenderList) {
+    pub(crate) fn recycle(&self, index: usize, mut list: RenderList) {
         list.clear();
-        self.slots.lock().await[index] = (true, Some(list));
+        self.slots.lock().unwrap()[index] = Some(list);
     }
 }
 
@@ -70,7 +54,7 @@ pub enum RenderMessage {
     /// Set the render thread's resource manager.
     SetResourceManager(Arc<ResourceManager>),
     /// Render a frame.
-    DoRender(usize, FrameRequest, retgui_primitives::geometry::Size<f32>),
+    DoRender(usize, RenderList, FrameRequest, retgui_primitives::geometry::Size<f32>),
     /// Control Vsync.
     SetVsync(bool),
     /// Take a screenshot.

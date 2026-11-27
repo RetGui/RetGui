@@ -21,14 +21,11 @@ use retgui_renderer::{RenderList, RendererType, TargetItem};
 
 use retgui_resource_manager::ResourceManager;
 
-use retgui_runtime::RetGuiRuntime;
 #[cfg(not(target_arch = "wasm32"))]
 use retgui_runtime::runtime::LocalRuntime;
 #[cfg(not(target_arch = "wasm32"))]
-use retgui_runtime::sync::mpsc::UnboundedSender;
+use retgui_runtime::sync::mpsc::{UnboundedSender, error::SendError};
 use retgui_runtime::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-#[cfg(not(target_arch = "wasm32"))]
-use retgui_runtime::{Receiver, Sender};
 
 #[cfg(target_arch = "wasm32")]
 use web_time::{Duration, Instant};
@@ -113,7 +110,7 @@ pub(crate) struct WindowInternal {
     last_frame_time: Instant,
 
     #[cfg(not(target_arch = "wasm32"))]
-    sender: Sender<RenderMessage>,
+    sender: UnboundedSender<RenderMessage>,
     #[cfg(not(target_arch = "wasm32"))]
     render_runtime: Option<retgui_runtime::RetGuiRuntimeHandle>,
     completed_frames: Option<UnboundedReceiver<RenderCompletion>>,
@@ -251,7 +248,7 @@ impl Window {
             let runtime = runtime.expect("window must be created before taking a screenshot");
             runtime.block_on_local(async move {
                 let (reply, result) = retgui_runtime::sync::oneshot::channel();
-                sender.send(RenderMessage::Screenshot(reply)).await.expect("render worker stopped");
+                sender.send(RenderMessage::Screenshot(reply)).expect("render worker stopped");
                 result.await.expect("render worker did not return a screenshot")
             })
         }
@@ -272,7 +269,7 @@ impl Window {
                 (runtime, inner.render_buffers.clone(), inner.completed_frames.take().unwrap())
             };
             let frames = runtime.block_on_local(async {
-                while !buffers.is_idle().await {
+                while !buffers.is_idle() {
                     let frame = frames.recv().await.expect("render worker stopped before completing the frame");
                     self.inner.borrow_mut().on_render_completed(frame);
                 }
@@ -448,7 +445,7 @@ impl WindowInternal {
         F: FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow> + 'static,
     {
         #[cfg(not(target_arch = "wasm32"))]
-        let (sender, receiver) = retgui_runtime::sync::mpsc::channel::<RenderMessage>(1);
+        let (sender, receiver) = unbounded_channel::<RenderMessage>();
         let (completed_sender, completed_frames) = unbounded_channel();
 
         let access_tree = crate::accessibility::access_tree();
@@ -702,12 +699,7 @@ impl WindowInternal {
             renderer.set_vsync(enabled);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        {
-            let sender = self.sender.clone();
-            RetGuiRuntime::spawn_local(async move {
-                sender.send(RenderMessage::SetVsync(enabled)).await.ok();
-            });
-        }
+        self.sender.send(RenderMessage::SetVsync(enabled)).ok();
         self.request_redraw();
         true
     }
@@ -841,12 +833,9 @@ impl WindowInternal {
             }
             #[cfg(not(target_arch = "wasm32"))]
             {
-                let sender = self.sender.clone();
                 let resources = retgui_app.resource_manager.clone();
-                retgui_app.runtime.maybe_block_on(async move {
-                    sender.send(RenderMessage::SetRenderer(renderer)).await.expect("render worker stopped");
-                    sender.send(RenderMessage::SetResourceManager(resources)).await.expect("render worker stopped");
-                });
+                self.sender.send(RenderMessage::SetRenderer(renderer)).expect("render worker stopped");
+                self.sender.send(RenderMessage::SetResourceManager(resources)).expect("render worker stopped");
             }
             self.resize_renderer_surface();
             self.on_redraw_requested(
@@ -894,16 +883,13 @@ impl WindowInternal {
                 retgui_app.runtime.borrow_tokio_runtime().block_on(async {
                     self.sender
                         .send(RenderMessage::SetEventLoopProxy(event_loop.create_proxy()))
-                        .await
                         .expect("Failed to send event loop proxy to renderer thread.");
                     let renderer: Box<dyn Renderer + Send> = renderer_type.create(winit_window.clone()).await;
                     self.sender
                         .send(RenderMessage::SetRenderer(renderer))
-                        .await
                         .expect("Failed to send renderer to renderer thread.");
                     self.sender
                         .send(RenderMessage::SetResourceManager(resource_manager))
-                        .await
                         .expect("Failed to send resource manager to renderer thread.");
                 });
             }
@@ -1057,20 +1043,16 @@ impl WindowInternal {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let sender = self.sender.clone();
-            let buffers = Arc::clone(&self.render_buffers);
             let size = self.window_size;
             let frame = crate::render_message::FrameRequest {
                 stats: frame,
                 synchronize_with_window: crate::platform::synchronize_presentation(self.winit_window.as_deref()),
             };
-            RetGuiRuntime::spawn_local(async move {
-                buffers.queue(_buffer_index, render_list).await;
-                if sender.send(RenderMessage::DoRender(_buffer_index, frame, size)).await.is_err() {
-                    let list = buffers.take_queued(_buffer_index).await;
-                    buffers.recycle(_buffer_index, list).await;
-                }
-            });
+            if let Err(SendError(RenderMessage::DoRender(index, list, ..))) =
+                self.sender.send(RenderMessage::DoRender(_buffer_index, render_list, frame, size))
+            {
+                self.render_buffers.recycle(index, list);
+            }
         }
 
         if self.perf_stats.is_enabled() {
@@ -1083,14 +1065,10 @@ impl WindowInternal {
         self.renderer.as_ref().expect("window must be created before taking a screenshot").screenshot()
     }
 
-    pub(crate) fn close_internal(&mut self, _runtime: &RetGuiRuntime) {
+    pub(crate) fn close_internal(&mut self) {
         cfg_select! {
             not(target_arch = "wasm32") => {
-                let sender = self.sender.clone();
-                _runtime.maybe_block_on(async move {
-                    info!("Sent");
-                    sender.send(RenderMessage::Close).await.ok();
-                })
+                self.sender.send(RenderMessage::Close).ok();
             }
             _ => self.renderer = None,
         }
@@ -1100,7 +1078,7 @@ impl WindowInternal {
     #[cfg(not(target_arch = "wasm32"))]
     fn start_render_thread(
         &self,
-        mut receiver: Receiver<RenderMessage>,
+        mut receiver: UnboundedReceiver<RenderMessage>,
         completed_sender: UnboundedSender<RenderCompletion>,
     ) {
         let buffers = Arc::clone(&self.render_buffers);
@@ -1130,9 +1108,8 @@ impl WindowInternal {
                         RenderMessage::Screenshot(reply) => {
                             reply.send(renderer.as_ref().expect("renderer is not initialized").screenshot()).ok();
                         }
-                        RenderMessage::DoRender(buffer_index, request, size) => {
+                        RenderMessage::DoRender(buffer_index, mut render_list, request, size) => {
                             let mut frame = request.stats;
-                            let mut render_list = buffers.take_queued(buffer_index).await;
                             if let Some(renderer) = &mut renderer
                                 && let Some(resource_manager) = &mut resource_manager
                             {
@@ -1160,11 +1137,11 @@ impl WindowInternal {
                                     }
                                 }
                                 let submit = start.elapsed();
-                                buffers.recycle(buffer_index, render_list).await;
+                                buffers.recycle(buffer_index, render_list);
                                 frame.finish_render(sort, prepare, submit);
                                 completed_sender.send(RenderCompletion::Frame(frame)).ok();
                             } else {
-                                buffers.recycle(buffer_index, render_list).await;
+                                buffers.recycle(buffer_index, render_list);
                             }
                             if let Some(proxy) = &event_loop_proxy {
                                 proxy.wake_up();

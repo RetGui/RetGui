@@ -180,7 +180,7 @@ impl App {
 
     fn close_window(&mut self, window: &Window) {
         WINDOW_MANAGER.with_borrow_mut(|window_manager| {
-            window_manager.close_window(window, &self.runtime);
+            window_manager.close_window(window);
             if window_manager.is_empty() {
                 self.on_close_requested();
                 self.close_requested = true;

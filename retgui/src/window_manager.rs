@@ -2,8 +2,6 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use retgui_runtime::RetGuiRuntime;
-
 use winit::window::WindowId;
 
 use crate::app::{App, GUMMY_TREE};
@@ -82,11 +80,11 @@ impl WindowManager {
         }
     }
 
-    pub fn close_window(&mut self, window: &Window, runtime: &RetGuiRuntime) {
+    pub fn close_window(&mut self, window: &Window) {
         self.windows.retain(|w| {
             let is_target = Rc::ptr_eq(&w.inner, &window.inner);
             if is_target {
-                window.inner.borrow_mut().close_internal(runtime);
+                window.inner.borrow_mut().close_internal();
             }
 
             !is_target
