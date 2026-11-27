@@ -12,7 +12,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopBuilder};
 use winit::platform::android::EventLoopBuilderExtAndroid;
 use winit::window::WindowId;
 
-use crate::app::{App, WINDOW_MANAGER};
+use crate::app::App;
 use crate::drivers::Driver;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -50,24 +50,10 @@ impl ApplicationHandler for WinitDriver {
         self.app.on_about_to_wait(Some(event_loop));
         self.maybe_exit(event_loop);
 
-        let perf_stats_enabled = WINDOW_MANAGER.with_borrow(|window_manager| window_manager.any_perf_stats_enabled());
         #[cfg(not(target_arch = "wasm32"))]
-        {
-            if perf_stats_enabled {
-                // Web redraws are paced by `requestAnimationFrame`. Do not schedule a
-                // competing timer while an animation frame is already pending.
-                //#[cfg(target_arch = "wasm32")]
-                //event_loop.set_control_flow(ControlFlow::Wait);
-                event_loop.set_control_flow(ControlFlow::Poll);
-            } else {
-                event_loop.set_control_flow(ControlFlow::WaitUntil(time::Instant::now() + WAIT_TIME));
-            }
-        }
+        event_loop.set_control_flow(ControlFlow::WaitUntil(time::Instant::now() + WAIT_TIME));
         #[cfg(target_arch = "wasm32")]
-        {
-            let _ = perf_stats_enabled;
-            event_loop.set_control_flow(ControlFlow::Wait);
-        }
+        event_loop.set_control_flow(ControlFlow::Wait);
     }
 
     fn suspended(&mut self, _event_loop: &dyn ActiveEventLoop) {

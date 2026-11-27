@@ -712,10 +712,6 @@ impl WindowInternal {
         true
     }
 
-    pub(crate) fn perf_stats_enabled(&self) -> bool {
-        self.perf_stats.is_enabled()
-    }
-
     pub(crate) fn update_modifiers(&mut self, modifiers: ModifiersState) {
         self.modifiers = modifiers;
     }
