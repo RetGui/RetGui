@@ -12,7 +12,6 @@ use peniko::kurbo::Shape;
 use peniko::{BlendMode, Compose, Fill, Mix};
 
 use retgui_primitives::Color;
-use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Rectangle, TOLERANCE};
 
 use retgui_resource_manager::ResourceManager;
@@ -20,7 +19,7 @@ use retgui_resource_manager::ResourceManager;
 use vello_common::filter_effects::{Filter, FilterFunction};
 use vello_common::{TextureId, kurbo, peniko};
 
-use vello_gpu::{RenderTarget, Renderer as VelloRenderer, Resources, Scene, TextureBindings};
+use vello_gpu::{ClearSettings, RenderOptions, RenderTarget, Renderer as VelloRenderer, Resources, Scene, TargetInit, TextureBindings};
 
 use wgpu::{CurrentSurfaceTexture, TextureFormat};
 
@@ -131,21 +130,7 @@ impl Renderer for VelloGpuRenderer {
         // Get the RenderSurface (surface + config)
         let surface = &render_state.surface;
 
-        // Get the window size
-        let width = surface.config.width;
-        let height = surface.config.height;
-
         self.scene.set_transform(Affine::IDENTITY);
-
-        // There is no way to clear the bg/clear color currently:
-        draw_rect(
-            &mut self.scene,
-            &DrawRectCmd {
-                rect: Rectangle::new(0.0, 0.0, width as f32, height as f32),
-                brush: Brush::Color(self.surface_clear_color),
-                transform: Affine::IDENTITY,
-            },
-        );
 
         let (_renderer, resources) = self.renderers[surface.dev_id].as_mut().unwrap();
         let device_handle = &self.context.devices[surface.dev_id];
@@ -258,6 +243,10 @@ impl Renderer for VelloGpuRenderer {
         let texture_view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut options = RenderOptions::default();
+        options.target_init = TargetInit::Clear(ClearSettings::Viewport {
+            color: self.surface_clear_color,
+        });
 
         let (renderer, resources) = self.renderers[surface.dev_id].as_mut().unwrap();
         renderer
@@ -270,7 +259,7 @@ impl Renderer for VelloGpuRenderer {
                     depth_view: None,
                 },
                 &self.texture_bindings,
-                Default::default(),
+                options,
             )
             .unwrap();
 
