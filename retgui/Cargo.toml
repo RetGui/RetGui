@@ -149,6 +149,11 @@ rev = "e787d754e96dd1d548e2c79c37a40dfc213995df"
 optional = true
 
 [[test]]
+name = "animation"
+path = "tests/animation.rs"
+required-features = ["integration_tests"]
+
+[[test]]
 name = "counter"
 path = "tests/counter.rs"
 required-features = ["integration_tests"]
