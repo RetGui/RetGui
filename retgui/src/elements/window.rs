@@ -85,6 +85,9 @@ pub(crate) struct WindowInternal {
     pub(crate) headless: bool,
     /// Whether the window has been requested to be redrawn.
     redraw_requested: Cell<bool>,
+    /// Whether a redraw event is queued or being handled.
+    redraw_scheduled: Cell<bool>,
+    #[cfg(not(target_arch = "wasm32"))]
     render_buffers: Arc<crate::render_message::RenderBuffers>,
 
     pub(crate) access_tree: RetGuiAccessTree,
@@ -311,16 +314,25 @@ impl Window {
         );
     }
 
+    pub(crate) fn on_redraw_event(&self, app: &mut App) {
+        self.inner.borrow().redraw_scheduled.set(true);
+        app.on_redraw_requested(self.clone());
+        let inner = self.inner.borrow();
+        inner.redraw_scheduled.set(false);
+        inner.schedule_redraw();
+    }
+
+    pub(crate) fn can_draw(&self) -> bool {
+        self.inner.borrow().can_draw()
+    }
+
     pub(crate) fn poll_completed_frames(&self) {
         self.inner.borrow_mut().poll_completed_frames();
     }
 
     pub(crate) fn on_about_to_wait(&self) {
         self.poll_completed_frames();
-        let inner = self.inner.borrow();
-        if inner.redraw_requested() && inner.render_buffers.has_available() {
-            inner.request_redraw();
-        }
+        self.inner.borrow().schedule_redraw();
     }
 
     /// Request the window to be redrawn.
@@ -456,6 +468,8 @@ impl WindowInternal {
                 winit_window: None,
                 headless: false,
                 redraw_requested: Cell::new(false),
+                redraw_scheduled: Cell::new(false),
+                #[cfg(not(target_arch = "wasm32"))]
                 render_buffers: Arc::new(crate::render_message::RenderBuffers::new()),
                 access_tree: access_tree.clone(),
                 advanced_window_fn: f.map(|f| Box::new(f) as WindowConstructor),
@@ -505,8 +519,24 @@ impl WindowInternal {
     /// Request the window to be redrawn.
     pub fn request_redraw(&self) {
         self.redraw_requested.set(true);
-        if let Some(winit_window) = &self.winit_window {
+        self.schedule_redraw();
+    }
+
+    fn schedule_redraw(&self) {
+        if self.redraw_requested.get()
+            && !self.redraw_scheduled.get()
+            && let Some(winit_window) = &self.winit_window
+            && self.can_draw()
+        {
+            self.redraw_scheduled.set(true);
             winit_window.request_redraw();
+        }
+    }
+
+    fn can_draw(&self) -> bool {
+        cfg_select! {
+            target_arch = "wasm32" => self.renderer.is_some(),
+            _ => self.render_buffers.has_available(),
         }
     }
 
@@ -857,6 +887,7 @@ impl WindowInternal {
                 .create_window(window_attributes)
                 .expect("Failed to create window")
         });
+        self.redraw_scheduled.set(false);
         self.winit_window = Some(winit_window.clone());
         self.on_scale_factor_changed(winit_window.scale_factor());
 
@@ -1138,6 +1169,9 @@ impl WindowInternal {
                                 completed_sender.send(RenderCompletion::Frame(frame)).ok();
                             } else {
                                 buffers.recycle(buffer_index, render_list).await;
+                            }
+                            if let Some(proxy) = &event_loop_proxy {
+                                proxy.wake_up();
                             }
                         }
                         RenderMessage::Close => {

@@ -158,7 +158,7 @@ impl App {
                 self.on_resize(window, Size::new(new_size.width as f32, new_size.height as f32));
             }
             WindowEvent::Ime(ime) => self.on_ime(window, ime),
-            WindowEvent::RedrawRequested => self.on_redraw_requested(window),
+            WindowEvent::RedrawRequested => window.on_redraw_event(self),
             WindowEvent::Moved(_) => self.on_move(window),
             WindowEvent::Focused(focused) => window.on_focused(focused),
             _ => {}
@@ -344,6 +344,11 @@ impl App {
 
     /// Updates the tree, layouts the elements, and draws the view.
     pub fn on_redraw_requested(&mut self, window: Window) {
+        if !window.can_draw() {
+            window.request_redraw();
+            return;
+        }
+
         let delta = window.animation_delta();
         let has_active_animations =
             WINDOW_MANAGER.with_borrow_mut(|window_manager| window_manager.animation_tick(&window, delta));

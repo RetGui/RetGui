@@ -1,6 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
+#[cfg(not(target_arch = "wasm32"))]
 use retgui_renderer::RenderList;
 #[cfg(not(target_arch = "wasm32"))]
 use retgui_renderer::renderer::Renderer;
@@ -8,15 +9,18 @@ use retgui_renderer::renderer::Renderer;
 #[cfg(not(target_arch = "wasm32"))]
 use retgui_resource_manager::ResourceManager;
 
+#[cfg(not(target_arch = "wasm32"))]
 use retgui_runtime::sync::Mutex;
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::perf_stats::FrameStats;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct RenderBuffers {
     slots: Mutex<[(bool, Option<RenderList>); 2]>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl RenderBuffers {
     pub(crate) fn new() -> Self {
         Self {
@@ -24,7 +28,6 @@ impl RenderBuffers {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn acquire(&self) -> Option<(usize, RenderList)> {
         let mut slots = self.slots.try_lock().ok()?;
         let index = slots.iter().position(|(available, _)| *available)?;
@@ -38,24 +41,20 @@ impl RenderBuffers {
             .is_ok_and(|slots| slots.iter().any(|(available, _)| *available))
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) async fn is_idle(&self) -> bool {
         self.slots.lock().await.iter().all(|(available, _)| *available)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) async fn queue(&self, index: usize, list: RenderList) {
         let mut slots = self.slots.lock().await;
         slots[index].1 = Some(list);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) async fn take_queued(&self, index: usize) -> RenderList {
         let mut slots = self.slots.lock().await;
         slots[index].1.take().unwrap()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) async fn recycle(&self, index: usize, mut list: RenderList) {
         list.clear();
         self.slots.lock().await[index] = (true, Some(list));
@@ -64,7 +63,7 @@ impl RenderBuffers {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub enum RenderMessage {
-    /// Wake the event loop when presentation work is ready.
+    /// Wake the event loop when presentation work or a render buffer is ready.
     SetEventLoopProxy(winit::event_loop::EventLoopProxy),
     /// Set the render thread's renderer.
     SetRenderer(Box<dyn Renderer + Send>),
