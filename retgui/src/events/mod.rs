@@ -302,7 +302,7 @@ impl PointerEnterEvent {
 #[derive(Clone)]
 pub struct PointerLeaveEvent {
     base: BaseEvent,
-    pointer_id: PointerId,
+    pub pointer_id: PointerId,
 }
 
 impl PointerLeaveEvent {

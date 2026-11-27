@@ -124,9 +124,9 @@ impl App {
             }
             WindowEvent::PointerLeft {
                 device_id,
-                position,
                 primary,
                 kind,
+                ..
             } => {
                 let pointer = PointerId::new(device_id, kind, primary);
                 self.on_pointer_left(window, pointer);
