@@ -14,6 +14,15 @@ use crate::text::text_context::TextContext;
 
 /// A helper to push children.
 pub fn push_child_to_element(parent: &mut dyn ElementInternals, child: Rc<RefCell<dyn ElementInternals>>) {
+    let layout_parent = parent.element_data().layout.gummy_node_id();
+    push_child_with_layout_parent(parent, child, layout_parent);
+}
+
+pub(crate) fn push_child_with_layout_parent(
+    parent: &mut dyn ElementInternals,
+    child: Rc<RefCell<dyn ElementInternals>>,
+    layout_parent: gummy::NodeId,
+) {
     let (me, me_window, scale_factor) = {
         let element_data = parent.element_data();
         (
@@ -30,10 +39,9 @@ pub fn push_child_to_element(parent: &mut dyn ElementInternals, child: Rc<RefCel
 
     // Add the children's gummy node.
     GUMMY_TREE.with_borrow_mut(|gummy_tree| {
-        let parent_id = parent.element_data().layout.gummy_node_id.unwrap();
         let child_id = child.borrow().element_data().layout.gummy_node_id;
         if let Some(child_id) = child_id {
-            gummy_tree.add_child(parent_id, child_id);
+            gummy_tree.add_child(layout_parent, child_id);
         }
         child.borrow_mut().on_post_add_layout_tree(gummy_tree);
     });

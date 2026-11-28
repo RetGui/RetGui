@@ -130,7 +130,7 @@ mod tests {
 
     use crate::app::{dequeue_event, queue_event};
     use crate::elements::ElementBuilder;
-    use crate::elements::{Button, Container, DynElement, ElementData as _, ElementInternals, Text, Window};
+    use crate::elements::{Button, Container, Dropdown, DynElement, ElementData as _, ElementInternals, Text, Window};
     use crate::events::{ClickEvent, ClickTrigger, EventKind};
     use crate::text::text_context::TextContext;
 

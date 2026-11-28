@@ -17,6 +17,7 @@ use winit::keyboard::KeyCode;
 
 use crate::app::{GUMMY_TREE, queue_event};
 use crate::elements::element_data::ElementData as ElementDataStruct;
+use crate::elements::internal_helpers::push_child_with_layout_parent;
 use crate::elements::scrollable::{apply_scroll_layout, draw_scrollbar, handle_scroll_logic_advance, set_scroll_y};
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementData, ElementInternals};
@@ -373,24 +374,8 @@ impl ElementInternals for DropdownInner {
     }
 
     fn push(&mut self, child: DynElement) {
-        let child = child.inner;
-        let me: Weak<RefCell<dyn ElementInternals>> = self.element_data.me.clone();
-        let me_window = self.element_data.window.clone();
-        child.borrow_mut().element_data_mut().parent = Some(me);
-        self.element_data.children.push(DynElement::new(child.clone()));
-        child.borrow_mut().element_data_mut().window = me_window;
-        child.borrow_mut().propagate_window_down();
-        child
-            .borrow_mut()
-            .set_scale_factor(self.element_data.applied_scale_factor);
-
-        // Add the children to the floating window layout.
-        GUMMY_TREE.with_borrow_mut(|gummy_tree| {
-            let parent_id = self.floating_window.layout.gummy_node_id.unwrap();
-            let child_id = child.borrow().element_data().layout.gummy_node_id();
-            gummy_tree.add_child(parent_id, child_id);
-        });
-        self.request_window_redraw();
+        let layout_parent = self.floating_window.layout.gummy_node_id();
+        push_child_with_layout_parent(self, child.inner, layout_parent);
     }
 
     fn draw_children(
