@@ -225,7 +225,7 @@ impl App {
         if let Some(context) = self.text_context.borrow_mut().as_mut() {
             self.clipboard.process(event_loop, context);
         }
-        self.poll_runtime();
+        self.runtime.poll_local_tasks_without_waker();
         self.process_resources();
 
         #[cfg(feature = "audio")]
@@ -266,14 +266,6 @@ impl App {
         {
             event_loop.create_proxy().wake_up();
         }
-    }
-
-    fn poll_runtime(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        self.runtime.maybe_block_on(async {
-            retgui_runtime::task::yield_now().await;
-        });
-        self.runtime.handle().update_local_set();
     }
 
     fn process_resources(&mut self) {

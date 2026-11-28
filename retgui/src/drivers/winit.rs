@@ -1,12 +1,22 @@
 //! Integration with the winit event loop.
 
 #[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
+use std::task::{Wake, Waker};
+#[cfg(not(target_arch = "wasm32"))]
 use std::time;
 
 use retgui_logging::info;
+#[cfg(not(target_arch = "wasm32"))]
+use retgui_runtime::RetGuiRuntime;
 
 use winit::application::ApplicationHandler;
 use winit::event::{StartCause, WindowEvent};
+#[cfg(not(target_arch = "wasm32"))]
+use winit::event_loop::EventLoopProxy;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoopBuilder};
 #[cfg(target_os = "android")]
 use winit::platform::android::EventLoopBuilderExtAndroid;
@@ -21,11 +31,34 @@ const WAIT_TIME: time::Duration = time::Duration::from_millis(10);
 /// A winit driver.
 pub struct WinitDriver {
     app: App,
+    #[cfg(not(target_arch = "wasm32"))]
+    local_task_wake: Option<Arc<LocalTaskWake>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct LocalTaskWake {
+    proxy: EventLoopProxy,
+    pending: AtomicBool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Wake for LocalTaskWake {
+    fn wake(self: Arc<Self>) {
+        self.wake_by_ref();
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        if !self.pending.swap(true, Ordering::AcqRel) {
+            self.proxy.wake_up();
+        }
+    }
 }
 
 impl ApplicationHandler for WinitDriver {
     fn proxy_wake_up(&mut self, _event_loop: &dyn ActiveEventLoop) {
         self.app.on_render_ready();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.poll_ready_local_tasks();
     }
 
     fn new_events(&mut self, _event_loop: &dyn ActiveEventLoop, cause: StartCause) {
@@ -34,6 +67,8 @@ impl ApplicationHandler for WinitDriver {
 
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.app.on_resume(Some(event_loop));
+        #[cfg(not(target_arch = "wasm32"))]
+        self.poll_ready_local_tasks();
     }
 
     fn window_event(&mut self, _event_loop: &dyn ActiveEventLoop, window_id: WindowId, event: WindowEvent) {
@@ -48,6 +83,8 @@ impl ApplicationHandler for WinitDriver {
             return;
         }
         self.app.on_about_to_wait(Some(event_loop));
+        #[cfg(not(target_arch = "wasm32"))]
+        self.poll_ready_local_tasks();
         self.maybe_exit(event_loop);
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -63,7 +100,11 @@ impl ApplicationHandler for WinitDriver {
 
 impl Driver for WinitDriver {
     fn new(app: App) -> Self {
-        Self { app }
+        Self {
+            app,
+            #[cfg(not(target_arch = "wasm32"))]
+            local_task_wake: None,
+        }
     }
 
     fn run(self) {
@@ -79,11 +120,35 @@ impl Driver for WinitDriver {
 
         let event_loop = event_loop_builder.build().expect("Failed to create winit event loop.");
         info!("Created winit event loop.");
-        event_loop.run_app(self).expect("run_app failed");
+        #[cfg(not(target_arch = "wasm32"))]
+        let result = {
+            let wake = Arc::new(LocalTaskWake {
+                proxy: event_loop.create_proxy(),
+                pending: AtomicBool::new(true),
+            });
+            let waker = Waker::from(wake.clone());
+            let driver = Self {
+                local_task_wake: Some(wake),
+                ..self
+            };
+            RetGuiRuntime::with_local_task_waker(waker, || event_loop.run_app(driver))
+        };
+        #[cfg(target_arch = "wasm32")]
+        let result = event_loop.run_app(self);
+        result.expect("run_app failed");
     }
 }
 
 impl WinitDriver {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_ready_local_tasks(&self) {
+        if let Some(wake) = &self.local_task_wake
+            && wake.pending.swap(false, Ordering::AcqRel)
+        {
+            self.app.runtime.poll_local_tasks();
+        }
+    }
+
     fn maybe_exit(&mut self, event_loop: &dyn ActiveEventLoop) {
         if self.app.close_requested() {
             info!("Exiting winit event loop");
