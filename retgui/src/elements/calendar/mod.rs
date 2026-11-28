@@ -153,6 +153,12 @@ impl ElementInternals for CalendarInner {
         let month_id = self.month_dropdown.with(|element| element.element_data().internal_id);
         if let EventKind::Click(click) = event {
             let target = click.target();
+
+            let target_is_current_target = Rc::ptr_eq(&target.inner, &click.current_target().inner);
+            if target_is_current_target {
+                return;
+            }
+
             if let Some(index) = self.day_cells.iter().zip(&self.days).position(|(cell, text)| {
                 let target_id = target.borrow().element_data().internal_id;
                 cell.with(|element| element.element_data().internal_id) == target_id
