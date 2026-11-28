@@ -21,11 +21,11 @@ use winit::event::{Ime, MouseButton as PointerButton};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData};
 
-use crate::app::{ELEMENTS, WINDOW_MANAGER, request_apply_layout};
+use crate::app::{ELEMENTS, request_apply_layout};
 use crate::elements::element_data::ElementData;
 use crate::elements::text_input::text_input_state::TextInputState;
 use crate::elements::traits::clone_element;
-use crate::elements::{AsElement, DynElement, Element, ElementInternals, scrollable};
+use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInternals};
 use crate::events::{Event, EventKind};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextInputContext, LayoutContext, TextHashKey};
@@ -557,9 +557,7 @@ impl TextInputInner {
             TimingFunction::Linear,
         ));
         if should_schedule {
-            WINDOW_MANAGER.with_borrow_mut(|window_manager| {
-                window_manager.schedule_element_animations(self.element_data.me.clone());
-            });
+            self.schedule_element_animations();
         }
         self.request_window_redraw();
     }
@@ -573,9 +571,7 @@ impl TextInputInner {
             .animations
             .retain(|animation| !animation.key_frames.is_empty());
         if had_animations && self.element_data.animations.is_empty() {
-            WINDOW_MANAGER.with_borrow_mut(|window_manager| {
-                window_manager.cancel_element_animations(&self.element_data.me);
-            });
+            self.cancel_element_animations();
         }
         self.request_window_redraw();
     }

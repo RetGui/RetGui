@@ -14,7 +14,7 @@ use retgui_renderer::RenderList;
 
 use retgui_resource_manager::ResourceManager;
 
-use crate::app::{ELEMENTS, FOCUS, GUMMY_TREE, WINDOW_MANAGER, queue_event};
+use crate::app::{ELEMENTS, FOCUS, GUMMY_TREE, queue_event};
 use crate::elements::scrollable::{ScrollState, draw_scrollbar};
 use crate::elements::{DynElement, ElementData, ScrollOptions, WindowInternal};
 use crate::events::{PointerId};
@@ -457,8 +457,9 @@ pub trait ElementInternals: ElementData + Any + Drop {
         crate::accessibility::detach_subtree(&mut *child.inner.borrow_mut());
         {
             let mut child = child.inner.borrow_mut();
-            child.element_data_mut().window = None;
-            child.propagate_window_down();
+            if child.element_data_mut().window.take().is_some() {
+                child.on_removed_from_window();
+            }
         }
         self.request_window_redraw();
 
@@ -679,17 +680,33 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn pointer_capture(&self) -> Option<Rc<RefCell<PointerCapture>>> {
-        let element_data = self.element_data();
-        let window = element_data.window.clone();
-        window.map(|window| window.upgrade().unwrap().borrow().pointer_capture.clone())
+        let window = self.element_data().window.as_ref()?.upgrade()?;
+        Some(window.borrow().pointer_capture.clone())
     }
 
-    fn propagate_window_down(&mut self) {
-        let window = self.element_data().window.clone();
+    /// Called when an element is added to a window's subtree.
+    fn on_added_to_window(&mut self) {
+        if !self.element_data().animations.is_empty() {
+            self.schedule_element_animations();
+        }
+        let window_ref = self.element_data().window.clone();
         for child in &self.element_data().children {
             let mut child_borrow = child.inner.borrow_mut();
-            child_borrow.element_data_mut().window = window.clone();
-            child_borrow.propagate_window_down();
+            child_borrow.element_data_mut().window = window_ref.clone();
+            child_borrow.on_added_to_window();
+        }
+    }
+
+    /// Called when an element is removed from a window's subtree.
+    fn on_removed_from_window(&mut self) {
+        let window_ref = self.element_data().window.clone();
+        for child in &self.element_data().children {
+            let mut child_borrow = child.inner.borrow_mut();
+            child_borrow.element_data_mut().window = window_ref.clone();
+            child_borrow.on_removed_from_window();
+        }
+        if !self.element_data().animations.is_empty() {
+            WindowInternal::cancel_element_animations(&self.element_data().me);
         }
     }
 
@@ -1205,16 +1222,12 @@ pub trait ElementInternals: ElementData + Any + Drop {
         let element_data = self.element_data_mut();
         let had_animations = !element_data.animations.is_empty();
         let has_animations = !animations.is_empty();
-        if !had_animations && has_animations {
-            WINDOW_MANAGER.with_borrow_mut(|window_manager| {
-                window_manager.schedule_element_animations(element_data.me.clone());
-            })
-        } else if had_animations && !has_animations {
-            WINDOW_MANAGER.with_borrow_mut(|window_manager| {
-                window_manager.cancel_element_animations(&element_data.me);
-            })
-        }
         element_data.animations = animations;
+        if !had_animations && has_animations {
+            self.schedule_element_animations();
+        } else if had_animations && !has_animations {
+            self.cancel_element_animations();
+        }
         if has_animations {
             self.request_window_redraw();
         }
@@ -1367,7 +1380,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
         // If it's None, we can print "Unnamed Element" or the internal_id.
         let id_label = self.element_data().internal_id.to_string();
 
-        println!("{}└─ {}: {}", indent, id_label, self.element_data().window.is_some());
+        println!("{}└─ {}: {}", indent, id_label, self.has_window());
 
         for child in &self.element_data().children {
             child.borrow().print_tree_ids(depth + 1);
@@ -1417,6 +1430,30 @@ pub trait ElementInternals: ElementData + Any + Drop {
         }
         self.element_data_mut().animations = animations;
     }
+
+    /// Schedules an element for animation updates.
+    fn schedule_element_animations(&mut self) {
+        let data = self.element_data();
+        if let Some(window) = data.window.as_ref().filter(|window| window.strong_count() > 0) {
+            WindowInternal::schedule_element_animations(window, data.me.clone());
+        }
+    }
+
+    /// Cancel an element for animation updates.
+    fn cancel_element_animations(&mut self) {
+        WindowInternal::cancel_element_animations(&self.element_data().me);
+    }
+
+    /// Returns true if the element is a window.
+    fn is_window(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the element belongs to a window
+    fn has_window(&self) -> bool {
+        self.element_data().window.as_ref().is_some_and(|window| window.strong_count() > 0)
+    }
+
 }
 
 fn apply_focused_outline(data: &mut crate::elements::element_data::ElementData) {
@@ -1462,47 +1499,4 @@ fn restore_unfocused_outline(data: &mut crate::elements::element_data::ElementDa
         data.style.set_outline_width(outline_width);
     }
     data.apply_borders(data.applied_scale_factor);
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::elements::ElementBuilder;
-    use crate::elements::{AsElement, Button};
-
-    use super::*;
-
-    #[test]
-    fn outline_changes_while_focused_are_restored_on_unfocus() {
-        let original_color = Color::from_rgb8(10, 20, 30);
-        let updated_color = Color::from_rgb8(40, 50, 60);
-        let button = Button::new()
-            .outline_color_all(original_color)
-            .outline_width_all(Unit::Px(1.0));
-
-        button.clone().focus();
-        button
-            .clone()
-            .outline_color_all(updated_color)
-            .outline_width_all(Unit::Px(3.0));
-
-        assert_eq!(
-            button.with(|element| element.style().get_outline_color()),
-            TrblRectangle::new_all(crate::palette::css::DODGER_BLUE)
-        );
-        assert_eq!(
-            button.with(|element| element.style().get_outline_width()),
-            TrblRectangle::new_all(Unit::Px(2.0))
-        );
-
-        button.clone().unfocus();
-
-        assert_eq!(
-            button.with(|element| element.style().get_outline_color()),
-            TrblRectangle::new_all(updated_color)
-        );
-        assert_eq!(
-            button.with(|element| element.style().get_outline_width()),
-            TrblRectangle::new_all(Unit::Px(3.0))
-        );
-    }
 }

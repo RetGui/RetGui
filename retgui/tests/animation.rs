@@ -82,3 +82,23 @@ fn animation_can_reveal_its_own_element() {
         element.set_animations(Vec::new());
     });
 }
+
+#[test]
+fn root_window_animation_can_be_set_sampled_and_cleared() {
+    run("root_window_animation", |test| {
+        let window = Window::new_with_renderer("Animation", RendererType::Blank);
+        test.open(&window, Size::new(200.0, 100.0));
+
+        let animation = Animation::new(Duration::ZERO, Repeat::Fixed(1), TimingFunction::Linear)
+            .push(KeyFrame::new(0.0).push(StyleVariant::Width(px(20))))
+            .push(KeyFrame::new(100.0).push(StyleVariant::Width(px(80))));
+        window.set_animations(vec![animation]);
+        test.frame(&window);
+        assert_eq!(window.with(|root| root.style().get_width()), px(80));
+
+        window.set_animations(Vec::new());
+        window.set_width(px(40));
+        test.frame(&window);
+        assert_eq!(window.with(|root| root.style().get_width()), px(40));
+    });
+}

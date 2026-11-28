@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use retgui_renderer::RenderList;
@@ -23,18 +23,23 @@ pub(crate) fn push_child_with_layout_parent(
     child: Rc<RefCell<dyn ElementInternals>>,
     layout_parent: gummy::NodeId,
 ) {
-    let (me, me_window, scale_factor) = {
-        let element_data = parent.element_data();
-        (
-            element_data.me.clone(),
-            element_data.window.clone(),
-            element_data.applied_scale_factor,
-        )
-    };
-    child.borrow_mut().element_data_mut().parent = Some(me);
-    child.borrow_mut().element_data_mut().window = me_window;
-    child.borrow_mut().propagate_window_down();
-    child.borrow_mut().set_scale_factor(scale_factor);
+    {
+        let parent_data = parent.element_data();
+        let mut child = child.borrow_mut();
+        let owner = parent_data.window.as_ref().filter(|window| window.strong_count() > 0);
+        let child_data = child.element_data_mut();
+        child_data.parent = Some(parent_data.me.clone());
+        if child_data.window.as_ref().map(Weak::as_ptr) != owner.map(Weak::as_ptr) {
+            if child_data.window.take().is_some() {
+                child.on_removed_from_window();
+            }
+            if let Some(owner) = owner {
+                child.element_data_mut().window = Some(owner.clone());
+                child.on_added_to_window();
+            }
+        }
+        child.set_scale_factor(parent_data.applied_scale_factor);
+    }
     parent.element_data_mut().children.push(DynElement::new(child.clone()));
 
     // Add the children's gummy node.

@@ -158,7 +158,7 @@ impl App {
                 self.on_resize(window, Size::new(new_size.width as f32, new_size.height as f32));
             }
             WindowEvent::Ime(ime) => self.on_ime(window, ime),
-            WindowEvent::RedrawRequested => window.on_redraw_event(self),
+            WindowEvent::RedrawRequested => self.on_redraw_requested(window),
             WindowEvent::Moved(_) => self.on_move(window),
             WindowEvent::Focused(focused) => window.on_focused(focused),
             _ => {}
@@ -192,6 +192,7 @@ impl App {
         info!("RetGui application is closing.");
     }
 
+    /// Called when the window scale factor changes.
     pub fn on_scale_factor_changed(&mut self, window: Window, scale_factor: f64) {
         window.on_scale_factor_changed(scale_factor);
     }
@@ -204,10 +205,7 @@ impl App {
         let windows = WINDOW_MANAGER.with_borrow(WindowManager::clone_windows);
         for window in windows {
             window.create(self, event_loop);
-            window.reset_animation_clock();
         }
-
-        WINDOW_MANAGER.with_borrow(WindowManager::request_animation_redraws);
     }
 
     pub(crate) fn on_render_ready(&mut self) {
@@ -238,7 +236,11 @@ impl App {
         // Event handlers can register windows, so release the manager before dispatch.
         let windows = WINDOW_MANAGER.with_borrow(WindowManager::clone_windows);
         for window in &windows {
-            if window.winit_window().is_none() {
+            let needs_creation = {
+                let inner = window.inner.borrow();
+                inner.winit_window.is_none() && (event_loop.is_some() || !inner.headless)
+            };
+            if needs_creation {
                 window.create(self, event_loop);
             }
         }
@@ -335,20 +337,7 @@ impl App {
 
     /// Updates the tree, layouts the elements, and draws the view.
     pub fn on_redraw_requested(&mut self, window: Window) {
-        if !window.can_draw() {
-            window.request_redraw();
-            return;
-        }
-
-        let delta = window.animation_delta();
-        let has_active_animations =
-            WINDOW_MANAGER.with_borrow_mut(|window_manager| window_manager.animation_tick(&window, delta));
-        self.update_resources();
-        window.on_redraw_requested(self);
-
-        if has_active_animations && window.winit_window().is_some() {
-            window.request_redraw();
-        }
+        window.on_redraw_event(self)
     }
 
     pub fn on_move(&mut self, _window: Window) {}
@@ -430,7 +419,7 @@ impl App {
         );
     }
 
-    fn update_resources(&mut self) {
+    pub fn update_resources(&mut self) {
         PENDING_RESOURCES.with_borrow_mut(|pending_resources| {
             IN_PROGRESS_RESOURCES.with_borrow_mut(|in_progress| {
                 for (resource, resource_type) in pending_resources.drain(..) {

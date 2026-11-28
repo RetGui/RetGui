@@ -51,9 +51,15 @@ use crate::perf_stats::{FrameStats, LayoutStats, PerfStats, RenderStats};
 use crate::render_message::{RenderBuffers, RenderCompletion};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::render_message::RenderMessage;
+use crate::style::StyleVariant;
 use crate::text::text_context::TextContext;
 
 pub type WindowConstructor = Box<dyn FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow>>;
+
+thread_local! {
+    static ANIMATIONS: RefCell<(Vec<(Weak<RefCell<WindowInternal>>, Weak<RefCell<dyn ElementInternals>>)>, usize)> =
+        const { RefCell::new((Vec::new(), 0)) };
+}
 
 /// A Window element.
 #[derive(Clone)]
@@ -64,7 +70,7 @@ pub struct Window {
 /// Zoom increment/decrement amount.
 const ZOOM_DELTA: f64 = 0.01;
 
-pub(crate) struct WindowInternal {
+pub struct WindowInternal {
     /// The physical window size from winit.
     pub(crate) window_size: Size<f32>,
     #[cfg(target_arch = "wasm32")]
@@ -157,12 +163,8 @@ impl crate::elements::ElementData for WindowInternal {
 }
 
 impl ElementInternals for WindowInternal {
-    fn request_window_redraw(&self) {
-        self.request_redraw();
-    }
-
-    fn pointer_capture(&self) -> Option<Rc<RefCell<PointerCapture>>> {
-        Some(self.pointer_capture.clone())
+    fn deep_clone(&self) -> DynElement {
+        todo!()
     }
 
     fn apply_layout(
@@ -193,8 +195,20 @@ impl ElementInternals for WindowInternal {
         push_child_to_element(self, child.inner);
     }
 
-    fn deep_clone(&self) -> DynElement {
-        todo!()
+    fn pointer_capture(&self) -> Option<Rc<RefCell<PointerCapture>>> {
+        Some(self.pointer_capture.clone())
+    }
+
+    fn request_window_redraw(&self) {
+        self.request_redraw();
+    }
+
+    // The window ticks its own animations directly.
+    fn schedule_element_animations(&mut self) {}
+
+    fn cancel_element_animations(&mut self) {}
+    fn is_window(&self) -> bool {
+        true
     }
 }
 
@@ -307,16 +321,9 @@ impl Window {
         );
     }
 
+    /// Called when the window should be redrawn.
     pub(crate) fn on_redraw_event(&self, app: &mut App) {
-        self.inner.borrow().redraw_scheduled.set(true);
-        app.on_redraw_requested(self.clone());
-        let inner = self.inner.borrow();
-        inner.redraw_scheduled.set(false);
-        inner.schedule_redraw();
-    }
-
-    pub(crate) fn can_draw(&self) -> bool {
-        self.inner.borrow().can_draw()
+        WindowInternal::on_redraw_event(&self.inner, app);
     }
 
     pub(crate) fn poll_completed_frames(&self) {
@@ -338,18 +345,6 @@ impl Window {
         self.inner.borrow().redraw_requested()
     }
 
-    pub(crate) fn animation_delta(&self) -> Duration {
-        let now = Instant::now();
-        let mut inner = self.inner.borrow_mut();
-        let delta = now - inner.last_frame_time;
-        inner.last_frame_time = now;
-        delta
-    }
-
-    pub(crate) fn reset_animation_clock(&self) {
-        self.inner.borrow_mut().last_frame_time = Instant::now();
-    }
-
     /// Set the zoom level. Must be positive.
     pub fn set_zoom(&self, zoom: f64) {
         self.inner.borrow_mut().set_zoom(zoom)
@@ -368,12 +363,14 @@ impl Window {
         self.inner.borrow_mut().set_mouse_position(point)
     }
 
+    /// Creates the underlying winit window and renderer.
     pub(crate) fn create(&self, retgui_app: &mut App, event_loop: Option<&dyn ActiveEventLoop>) {
         self.inner
             .borrow_mut()
             .create(retgui_app, event_loop, Rc::downgrade(&self.inner));
     }
 
+    /// Called when the window scale factor changes.
     pub(crate) fn on_scale_factor_changed(&self, scale_factor: f64) {
         self.inner.borrow_mut().on_scale_factor_changed(scale_factor);
     }
@@ -436,6 +433,78 @@ impl Window {
 }
 
 impl WindowInternal {
+
+    /// Called when the window should be redrawn.
+    fn on_redraw_event(window: &RefCell<Self>, app: &mut App) {
+        let delta = {
+            let mut window = window.borrow_mut();
+            window.redraw_scheduled.set(true);
+            if !window.can_draw() {
+                window.redraw_scheduled.set(false);
+                window.request_redraw();
+                return;
+            }
+            window.animation_delta()
+        };
+
+        let has_active_animations = Self::animation_tick(window, delta);
+        app.update_resources();
+
+        let mut window = window.borrow_mut();
+        window.on_redraw_requested(app.text_context.borrow_mut().as_mut().unwrap(), app.resource_manager.clone());
+        if has_active_animations && window.winit_window().is_some() {
+            window.request_redraw();
+        }
+        window.redraw_scheduled.set(false);
+        window.schedule_redraw();
+    }
+
+    /// Advances animations belonging to the window being redrawn and returns
+    /// whether that window still has active animations.
+    fn animation_tick(window: &RefCell<Self>, delta: Duration) -> bool {
+        let mut has_active_animations = {
+            let mut window = window.borrow_mut();
+            let sample_root = !window.element_data.animations.is_empty() && should_sample_animations(&*window);
+            tick_element_animations(&mut *window, delta, sample_root)
+        };
+
+        let window = std::ptr::from_ref(window);
+        let count = ANIMATIONS.with_borrow_mut(|(elements, ticks)| {
+            *ticks += 1;
+            elements.len()
+        });
+        for index in 0..count {
+            let animating = ANIMATIONS.with_borrow(|(elements, _)| {
+                let (owner, element) = &elements[index];
+                if owner.as_ptr() == window { element.upgrade() } else { None }
+            });
+            let Some(animating) = animating else {
+                continue;
+            };
+
+            let mut animating = animating.borrow_mut();
+            let belongs_to_window = animating
+                .element_data()
+                .window
+                .as_ref()
+                .is_some_and(|owner| owner.as_ptr() == window);
+            if belongs_to_window {
+                let sample = should_sample_animations(&*animating);
+                has_active_animations |= tick_element_animations(&mut *animating, delta, sample);
+            }
+        }
+
+        ANIMATIONS.with_borrow_mut(|(elements, ticks)| {
+            has_active_animations |= elements[count..].iter().any(|(owner, element)| {
+                owner.as_ptr() == window && element.strong_count() > 0
+            });
+            *ticks -= 1;
+            if *ticks == 0 {
+                elements.retain(|(owner, element)| owner.strong_count() > 0 && element.strong_count() > 0);
+            }
+        });
+        has_active_animations
+    }
 
     /// Creates a window.
     pub fn new<F>(f: Option<F>, title: Option<&str>, renderer_type: RendererType) -> Rc<RefCell<Self>>
@@ -523,6 +592,7 @@ impl WindowInternal {
         }
     }
 
+    /// Returns true if the renderer is available and we have a free render list.
     fn can_draw(&self) -> bool {
         #[cfg(target_arch = "wasm32")]
         if self.renderer.is_none() {
@@ -770,7 +840,7 @@ impl WindowInternal {
         }
     }
 
-    pub(crate) fn on_redraw_requested(
+    fn on_redraw_requested(
         &mut self,
         text_context: &mut TextContext,
         resource_manager: Arc<ResourceManager>,
@@ -792,7 +862,8 @@ impl WindowInternal {
         self.draw_window(text_context, resource_manager, frame_start, layout_stats, buffer);
     }
 
-    pub(crate) fn on_scale_factor_changed(&mut self, scale_factor: f64) {
+    /// Called when the window scale factor changes.
+    fn on_scale_factor_changed(&mut self, scale_factor: f64) {
         if self.scale_factor == scale_factor {
             return;
         }
@@ -800,21 +871,99 @@ impl WindowInternal {
         self.set_scale_factor(self.effective_scale_factor());
     }
 
-    pub(crate) fn create(
+    /// Creates the underlying winit window and renderer.
+    fn create(
         &mut self,
         retgui_app: &mut App,
         event_loop: Option<&dyn ActiveEventLoop>,
-        _window: Weak<RefCell<Self>>,
+        window: Weak<RefCell<Self>>,
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.render_runtime = Some(retgui_app.runtime.handle());
         }
-        let Some(event_loop) = event_loop else {
-            if self.headless {
-                return;
+        let window_ptr = window.as_ptr();
+        if let Some(event_loop) = event_loop {
+            self.headless = false;
+
+            let winit_window: Arc<dyn WinitWindow> = Arc::from(if let Some(window_fn) = &mut self.advanced_window_fn {
+                (*window_fn)(event_loop)
+            } else {
+                let window_attributes = WindowAttributes::default()
+                    .with_title(self.title.as_ref().unwrap())
+                    .with_visible(false);
+                #[cfg(target_arch = "wasm32")]
+                let window_attributes = {
+                    let canvas = web_sys::window()
+                        .unwrap()
+                        .document()
+                        .unwrap()
+                        .get_element_by_id("canvas")
+                        .unwrap()
+                        .dyn_into::<web_sys::HtmlCanvasElement>()
+                        .unwrap();
+
+                    window_attributes
+                        .with_platform_attributes(Box::new(WindowAttributesWeb::default().with_canvas(Some(canvas))))
+                };
+
+                event_loop
+                    .create_window(window_attributes)
+                    .expect("Failed to create window")
+            });
+            self.redraw_scheduled.set(false);
+            self.winit_window = Some(winit_window.clone());
+            self.on_scale_factor_changed(winit_window.scale_factor());
+
+            let renderer_type = self.renderer_type;
+            cfg_select! {
+                not(target_arch = "wasm32") => {
+                    let resource_manager = retgui_app.resource_manager.clone();
+                    retgui_app.runtime.borrow_tokio_runtime().block_on(async {
+                        self.sender
+                            .send(RenderMessage::SetEventLoopProxy(event_loop.create_proxy()))
+                            .expect("Failed to send event loop proxy to renderer thread.");
+                        let renderer: Box<dyn Renderer + Send> = renderer_type.create(winit_window.clone()).await;
+                        self.sender
+                            .send(RenderMessage::SetRenderer(renderer))
+                            .expect("Failed to send renderer to renderer thread.");
+                        self.sender
+                            .send(RenderMessage::SetResourceManager(resource_manager))
+                            .expect("Failed to send resource manager to renderer thread.");
+                    });
+                }
+                _ => {
+                    let window_copy_2 = winit_window.clone();
+                    retgui_app.runtime.runtime_spawn(async move {
+                        let renderer = renderer_type.create(window_copy_2.clone()).await;
+                        if let Some(window) = window.upgrade() {
+                            let size = Size::new(
+                                window_copy_2.surface_size().width as f32,
+                                window_copy_2.surface_size().height as f32,
+                            );
+                            window.borrow_mut().on_renderer_created(renderer, size);
+                        }
+                        info!("Created renderer")
+                    });
+                }
             }
 
+            {
+                self.on_redraw_requested(
+                    retgui_app.text_context.borrow_mut().as_mut().unwrap(),
+                    retgui_app.resource_manager.clone(),
+                );
+                let root = self
+                    .element_data
+                    .access_root
+                    .expect("window accessibility root is not attached");
+                self.access_tree.set_root_window(root, winit_window.clone());
+                self.access_tree.set_focus(root, Some(root));
+                self.access_tree.register_window(winit_window.clone());
+            }
+
+            winit_window.set_visible(true);
+        } else if !self.headless {
             self.headless = true;
             let renderer =
                 self.renderer_type
@@ -835,88 +984,16 @@ impl WindowInternal {
                 retgui_app.text_context.borrow_mut().as_mut().unwrap(),
                 retgui_app.resource_manager.clone(),
             );
-            return;
-        };
-
-        self.headless = false;
-
-        let winit_window: Arc<dyn WinitWindow> = Arc::from(if let Some(window_fn) = &mut self.advanced_window_fn {
-            (*window_fn)(event_loop)
-        } else {
-            let window_attributes = WindowAttributes::default()
-                .with_title(self.title.as_ref().unwrap())
-                .with_visible(false);
-            #[cfg(target_arch = "wasm32")]
-            let window_attributes = {
-                let canvas = web_sys::window()
-                    .unwrap()
-                    .document()
-                    .unwrap()
-                    .get_element_by_id("canvas")
-                    .unwrap()
-                    .dyn_into::<web_sys::HtmlCanvasElement>()
-                    .unwrap();
-
-                window_attributes
-                    .with_platform_attributes(Box::new(WindowAttributesWeb::default().with_canvas(Some(canvas))))
-            };
-
-            event_loop
-                .create_window(window_attributes)
-                .expect("Failed to create window")
-        });
-        self.redraw_scheduled.set(false);
-        self.winit_window = Some(winit_window.clone());
-        self.on_scale_factor_changed(winit_window.scale_factor());
-
-        let renderer_type = self.renderer_type;
-        cfg_select! {
-            not(target_arch = "wasm32") => {
-                let resource_manager = retgui_app.resource_manager.clone();
-                retgui_app.runtime.borrow_tokio_runtime().block_on(async {
-                    self.sender
-                        .send(RenderMessage::SetEventLoopProxy(event_loop.create_proxy()))
-                        .expect("Failed to send event loop proxy to renderer thread.");
-                    let renderer: Box<dyn Renderer + Send> = renderer_type.create(winit_window.clone()).await;
-                    self.sender
-                        .send(RenderMessage::SetRenderer(renderer))
-                        .expect("Failed to send renderer to renderer thread.");
-                    self.sender
-                        .send(RenderMessage::SetResourceManager(resource_manager))
-                        .expect("Failed to send resource manager to renderer thread.");
-                });
-            }
-            _ => {
-                let window_copy_2 = winit_window.clone();
-                retgui_app.runtime.runtime_spawn(async move {
-                    let renderer = renderer_type.create(window_copy_2.clone()).await;
-                    if let Some(window) = _window.upgrade() {
-                        let size = Size::new(
-                            window_copy_2.surface_size().width as f32,
-                            window_copy_2.surface_size().height as f32,
-                        );
-                        window.borrow_mut().on_renderer_created(renderer, size);
-                    }
-                    info!("Created renderer")
-                });
-            }
         }
 
-        {
-            self.on_redraw_requested(
-                retgui_app.text_context.borrow_mut().as_mut().unwrap(),
-                retgui_app.resource_manager.clone(),
-            );
-            let root = self
-                .element_data
-                .access_root
-                .expect("window accessibility root is not attached");
-            self.access_tree.set_root_window(root, winit_window.clone());
-            self.access_tree.set_focus(root, Some(root));
-            self.access_tree.register_window(winit_window.clone());
+        self.last_frame_time = Instant::now();
+        let has_animations = !self.element_data.animations.is_empty()
+            || ANIMATIONS.with_borrow(|(elements, _)| {
+                elements.iter().any(|(owner, element)| owner.as_ptr() == window_ptr && element.strong_count() > 0)
+            });
+        if has_animations {
+            self.request_redraw();
         }
-
-        winit_window.set_visible(true);
     }
 
     fn layout_window(&mut self, text_context: &mut TextContext, resource_manager: Arc<ResourceManager>) -> LayoutStats {
@@ -1051,7 +1128,14 @@ impl WindowInternal {
         self.renderer.as_ref().expect("window must be created before taking a screenshot").screenshot()
     }
 
-    pub(crate) fn close_internal(&mut self) {
+    pub fn animation_delta(&mut self) -> Duration {
+        let now = Instant::now();
+        let delta = now - self.last_frame_time;
+        self.last_frame_time = now;
+        delta
+    }
+
+    pub fn close_internal(&mut self) {
         cfg_select! {
             not(target_arch = "wasm32") => {
                 self.sender.send(RenderMessage::Close).ok();
@@ -1142,6 +1226,24 @@ impl WindowInternal {
             });
         });
     }
+
+    /// Schedules an element for animation updates.
+    pub fn schedule_element_animations(owner: &Weak<RefCell<Self>>, element: Weak<RefCell<dyn ElementInternals>>) {
+        ANIMATIONS.with_borrow_mut(|(elements, _)| elements.push((owner.clone(), element)));
+    }
+
+    /// Cancel an element for animation updates.
+    pub fn cancel_element_animations(element: &Weak<RefCell<dyn ElementInternals>>) {
+        ANIMATIONS.with_borrow_mut(|(elements, ticks)| {
+            elements.retain_mut(|(_, registered)| {
+                if !Weak::ptr_eq(registered, element) {
+                    return true;
+                }
+                *registered = Weak::<RefCell<Self>>::new();
+                *ticks > 0
+            });
+        });
+    }
 }
 
 fn collect_tab_navigation_elements(
@@ -1164,4 +1266,36 @@ fn collect_tab_navigation_elements(
         navigation_elements.push((child.inner.clone(), is_keyboard_focusable));
         collect_tab_navigation_elements(&grandchildren, navigation_elements);
     }
+}
+
+fn tick_element_animations(element: &mut dyn ElementInternals, delta: Duration, sample: bool) -> bool {
+    if sample {
+        element.animation_tick(delta);
+        element.element_data().animations.iter().any(|animation| !animation.is_finished())
+    } else {
+        for animation in &mut element.element_data_mut().animations {
+            animation.tick(delta);
+        }
+        false
+    }
+}
+
+fn should_sample_animations(element: &dyn ElementInternals) -> bool {
+    let mut parent = element.parent();
+    while let Some(ancestor) = parent {
+        let ancestor = ancestor.borrow();
+        if !ancestor.is_visible() {
+            return false;
+        }
+        parent = ancestor.parent();
+    }
+
+    element.is_visible()
+        || element
+        .element_data()
+        .animations
+        .iter()
+        .flat_map(|animation| &animation.key_frames)
+        .flat_map(|frame| frame.styles())
+        .any(|style| matches!(style, StyleVariant::Display(_) | StyleVariant::Visible(_)))
 }

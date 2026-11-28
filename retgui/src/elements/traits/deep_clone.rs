@@ -19,6 +19,7 @@ where
         new_data.internal_id = create_unique_element_id();
         new_data.me = Rc::downgrade(&new_element);
         new_data.parent = None;
+        new_data.window = None;
         if let Some(unfocused_outline_color) = new_data.unfocused_outline_color.take() {
             new_data.style.set_outline_color(unfocused_outline_color);
         }
