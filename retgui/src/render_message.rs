@@ -1,7 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
+use std::sync::Mutex;
 
-#[cfg(not(target_arch = "wasm32"))]
 use retgui_renderer::RenderList;
 #[cfg(not(target_arch = "wasm32"))]
 use retgui_renderer::renderer::Renderer;
@@ -12,12 +12,10 @@ use retgui_resource_manager::ResourceManager;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::perf_stats::FrameStats;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct RenderBuffers {
     slots: Mutex<[Option<RenderList>; 2]>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl RenderBuffers {
     pub(crate) fn new() -> Self {
         Self {
@@ -35,6 +33,7 @@ impl RenderBuffers {
         self.slots.lock().unwrap().iter().any(Option::is_some)
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn is_idle(&self) -> bool {
         self.slots.lock().unwrap().iter().all(Option::is_some)
     }

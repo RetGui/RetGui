@@ -48,7 +48,7 @@ use crate::events::pointer_capture::PointerCapture;
 use crate::events::{EventDispatcher, EventKind, Ime, KeyboardEvent, PointerKind, PointerScrollEvent};
 use crate::layout::GummyTree;
 use crate::perf_stats::{FrameStats, LayoutStats, PerfStats, RenderStats};
-use crate::render_message::RenderCompletion;
+use crate::render_message::{RenderBuffers, RenderCompletion};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::render_message::RenderMessage;
 use crate::text::text_context::TextContext;
@@ -69,9 +69,10 @@ pub(crate) struct WindowInternal {
     pub(crate) window_size: Size<f32>,
     #[cfg(target_arch = "wasm32")]
     pub(crate) renderer: Option<Box<dyn Renderer + Send>>,
-    #[cfg(target_arch = "wasm32")]
-    render_list: RenderList,
-
+    /// A pool of `RenderList` that will be used to render frames.
+    ///
+    /// A layout/render pass while the previous frame is being prepared and presented so we need at least 2 render lists.
+    render_buffers: Arc<RenderBuffers>,
     /// The underlying winit window. This will be empty when paused or when headless.
     pub(crate) winit_window: Option<Arc<dyn WinitWindow>>,
     /// True if the window has no underlying winit window.
@@ -80,12 +81,11 @@ pub(crate) struct WindowInternal {
     redraw_requested: Cell<bool>,
     /// Whether a redraw event is queued or being handled.
     redraw_scheduled: Cell<bool>,
-    #[cfg(not(target_arch = "wasm32"))]
-    render_buffers: Arc<crate::render_message::RenderBuffers>,
-
     pub(crate) access_tree: RetGuiAccessTree,
+    /// Per-device pointer capture status.
     pub(crate) pointer_capture: Rc<RefCell<PointerCapture>>,
     advanced_window_fn: Option<WindowConstructor>,
+    /// The window title.
     title: Option<String>,
     /// The type of renderer to use.
     ///
@@ -96,15 +96,16 @@ pub(crate) struct WindowInternal {
     scale_factor: f64,
     /// Zoom scale factor.
     zoom_scale_factor: f64,
+    /// Performance data used for the f3 overlay.
     perf_stats: PerfStats,
     mouse_positon: Option<Point>,
     element_data: ElementData,
+    /// Active keyboard modifiers. This is not scoped to a single device.
     pub(crate) modifiers: ModifiersState,
     pub(crate) ime_composing: Cell<bool>,
-
     /// The last time a frame was drawn.
     last_frame_time: Instant,
-
+    /// Sends messages to the renderer thread.
     #[cfg(not(target_arch = "wasm32"))]
     sender: UnboundedSender<RenderMessage>,
     /// An async runtime for the render thread.
@@ -377,6 +378,7 @@ impl Window {
         self.inner.borrow_mut().on_scale_factor_changed(scale_factor);
     }
 
+    /// Called when the window gains/loses focus.
     pub(crate) fn on_focused(&self, focused: bool) {
         self.inner.borrow().on_focused(focused);
     }
@@ -456,14 +458,11 @@ impl WindowInternal {
                 mouse_positon: None,
                 #[cfg(target_arch = "wasm32")]
                 renderer: None,
-                #[cfg(target_arch = "wasm32")]
-                render_list: RenderList::new(),
                 winit_window: None,
                 headless: false,
                 redraw_requested: Cell::new(false),
                 redraw_scheduled: Cell::new(false),
-                #[cfg(not(target_arch = "wasm32"))]
-                render_buffers: Arc::new(crate::render_message::RenderBuffers::new()),
+                render_buffers: Arc::new(RenderBuffers::new()),
                 access_tree: access_tree.clone(),
                 advanced_window_fn: f.map(|f| Box::new(f) as WindowConstructor),
                 title: title.map(|title| title.to_string()),
@@ -525,10 +524,11 @@ impl WindowInternal {
     }
 
     fn can_draw(&self) -> bool {
-        cfg_select! {
-            target_arch = "wasm32" => self.renderer.is_some(),
-            _ => self.render_buffers.has_available(),
+        #[cfg(target_arch = "wasm32")]
+        if self.renderer.is_none() {
+            return false;
         }
+        self.render_buffers.has_available()
     }
 
     /// Return if the window is currently queued for a redraw.
@@ -536,27 +536,26 @@ impl WindowInternal {
         self.redraw_requested.get()
     }
 
+    /// Called when the window gains/loses focus.
     pub(crate) fn on_focused(&self, focused: bool) {
-        {
-            let root = self
-                .element_data
-                .access_root
-                .expect("window accessibility root is not attached");
-            if focused {
-                let focus = crate::app::FOCUS.with(|focus| {
-                    focus.borrow().as_ref().and_then(Weak::upgrade).and_then(|element| {
-                        let element = element.borrow();
-                        let data = element.element_data();
-                        let belongs_to_window =
-                            data.access_tree.ptr_eq(&self.access_tree) && data.access_root == Some(root);
-                        belongs_to_window.then_some(data.access_key).flatten()
-                    })
-                });
-                self.access_tree.set_focus(root, Some(focus.unwrap_or(root)));
-            } else {
-                self.ime_composing.set(false);
-                self.access_tree.set_focus(root, None);
-            }
+        let root = self
+            .element_data
+            .access_root
+            .expect("window accessibility root is not attached");
+        if focused {
+            let focus = crate::app::FOCUS.with(|focus| {
+                focus.borrow().as_ref().and_then(Weak::upgrade).and_then(|element| {
+                    let element = element.borrow();
+                    let data = element.element_data();
+                    let belongs_to_window =
+                        data.access_tree.ptr_eq(&self.access_tree) && data.access_root == Some(root);
+                    belongs_to_window.then_some(data.access_key).flatten()
+                })
+            });
+            self.access_tree.set_focus(root, Some(focus.unwrap_or(root)));
+        } else {
+            self.ime_composing.set(false);
+            self.access_tree.set_focus(root, None);
         }
     }
 
@@ -620,6 +619,7 @@ impl WindowInternal {
         }
     }
 
+    /// Zooms in/out on ctl + =/-.
     fn maybe_zoom_keyboard(&mut self, keyboard_input: &KeyboardEvent) -> bool {
         if keyboard_input.modifiers.control_key() {
             if keyboard_input.key == "=" {
@@ -677,6 +677,8 @@ impl WindowInternal {
         next_index.map(|index| navigation_elements[index].0.clone())
     }
 
+
+    /// Enables/disables the performance overlay on F3.
     fn maybe_toggle_perf_stats(&mut self, keyboard_input: &KeyboardEvent) -> bool {
         if keyboard_input.repeat || !keyboard_input.state.is_pressed() {
             return false;
@@ -775,14 +777,11 @@ impl WindowInternal {
     ) {
         self.poll_completed_frames();
         #[cfg(target_arch = "wasm32")]
-        let buffer = {
-            if self.renderer.is_none() {
-                self.redraw_requested.set(true);
-                return;
-            }
-            (0, std::mem::take(&mut self.render_list))
-        };
-        #[cfg(not(target_arch = "wasm32"))]
+        if self.renderer.is_none() {
+            self.redraw_requested.set(true);
+            return;
+        }
+
         let Some(buffer) = self.render_buffers.acquire() else {
             self.redraw_requested.set(true);
             return;
@@ -975,7 +974,7 @@ impl WindowInternal {
         resource_manager: Arc<ResourceManager>,
         frame_start: Instant,
         layout_stats: LayoutStats,
-        (_buffer_index, mut render_list): (usize, RenderList),
+        (buffer_index, mut render_list): (usize, RenderList),
     ) {
         let total_start = Instant::now();
 
@@ -1026,8 +1025,7 @@ impl WindowInternal {
             renderer.submit();
             frame.finish_render(sort, prepare, start.elapsed());
             self.perf_stats.update_stats(frame.total, frame.layout, frame.render);
-            render_list.clear();
-            self.render_list = render_list;
+            self.render_buffers.recycle(buffer_index, render_list);
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -1037,7 +1035,7 @@ impl WindowInternal {
                 synchronize_with_window: crate::platform::synchronize_presentation(self.winit_window.as_deref()),
             };
             if let Err(SendError(RenderMessage::DoRender(index, list, ..))) =
-                self.sender.send(RenderMessage::DoRender(_buffer_index, render_list, frame, size))
+                self.sender.send(RenderMessage::DoRender(buffer_index, render_list, frame, size))
             {
                 self.render_buffers.recycle(index, list);
             }
