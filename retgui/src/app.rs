@@ -247,7 +247,7 @@ impl App {
             loop {
                 let mut dispatched = false;
                 for window in &windows {
-                    dispatched = window.dispatch_queued_events(text_context);
+                    dispatched |= window.dispatch_queued_events(text_context);
                 }
                 if !dispatched {
                     break;
