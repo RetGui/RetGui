@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::ops::DerefMut;
 use std::rc::{Rc, Weak};
 
@@ -7,14 +7,14 @@ use retgui_primitives::geometry::Point;
 
 use crate::app::{FOCUS, dequeue_event};
 use crate::elements::{DynElement, ElementInternals, Window};
-use crate::events::helpers::{call_user_event_handlers, find_target, freeze_target_list, nearest_common_ancestor};
+use crate::events::helpers::{TargetPath, call_user_event_handlers, find_target, freeze_target_list, nearest_common_ancestor};
 use crate::events::{ClickEvent, ClickTrigger, Event, EventKind, PointerEnterEvent, PointerLeaveEvent};
 use crate::events::{PointerButton, PointerId};
 use crate::text::text_context::TextContext;
 
 pub(super) fn dispatch_event(
     event: &mut EventKind,
-    targets: &VecDeque<Rc<RefCell<dyn ElementInternals>>>,
+    targets: &[Rc<RefCell<dyn ElementInternals>>],
     text_context: &mut TextContext,
 ) {
     // Capture Phase
@@ -65,7 +65,7 @@ pub(super) fn dispatch_event_once(event: &mut EventKind, text_context: &mut Text
 pub(crate) struct EventDispatcher {
     /// A "frozen" target list used to diff against the current target list.
     /// This is useful for pointer enter, leave, etc.
-    previous_targets: VecDeque<Weak<RefCell<dyn ElementInternals>>>,
+    previous_targets: Vec<Weak<RefCell<dyn ElementInternals>>>,
     active_pointer_targets: HashMap<PointerId, Weak<RefCell<dyn ElementInternals>>>,
 }
 
@@ -98,7 +98,7 @@ impl EventDispatcher {
         &self,
         pointer_id: PointerId,
         text_context: &mut TextContext,
-        targets: &VecDeque<Rc<RefCell<dyn ElementInternals>>>,
+        targets: &[Rc<RefCell<dyn ElementInternals>>],
     ) {
         for prev_target in self.previous_targets.iter() {
             let mut found = false;
@@ -184,7 +184,7 @@ impl EventDispatcher {
     pub(super) fn maybe_dispatch_pointer_enter(
         &self,
         text_context: &mut TextContext,
-        targets: &VecDeque<Rc<RefCell<dyn ElementInternals>>>,
+        targets: &[Rc<RefCell<dyn ElementInternals>>],
     ) {
         for target in targets.iter().rev() {
             let mut found = false;
@@ -235,7 +235,7 @@ impl EventDispatcher {
         let hit_test_targets = window.inner.borrow().hit_test_targets.clone();
         let target_scratch = window.inner.borrow().target_scratch.clone();
 
-        let mut targets: VecDeque<Rc<RefCell<dyn ElementInternals>>> = VecDeque::new();
+        let mut targets = TargetPath::new();
         let mut is_pointer_captured = false;
 
         if event_kind.is_system_pointer_event()
@@ -268,7 +268,7 @@ impl EventDispatcher {
         }
 
         if targets.is_empty() {
-            targets.push_back(root.clone());
+            targets.push(root.clone());
         }
 
         if event_kind.is_system_pointer_event() && let Some(pointer_id) = event_kind.pointer_id() {
@@ -323,7 +323,8 @@ impl EventDispatcher {
         );
 
         if event_kind.is_system_pointer_event() {
-            self.previous_targets = targets.iter().map(Rc::downgrade).collect();
+            self.previous_targets.clear();
+            self.previous_targets.extend(targets.iter().map(Rc::downgrade));
         }
 
         // Handle Semantic Events (DropdownItemSelected, Click, and etc.)

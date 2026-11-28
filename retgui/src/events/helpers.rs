@@ -1,6 +1,7 @@
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::rc::Rc;
+
+use smallvec::SmallVec;
 
 use retgui_primitives::geometry::Point;
 
@@ -12,16 +13,15 @@ use crate::events::PointerId;
 use crate::events::pointer_capture::PointerCapture;
 use crate::events::{Event, EventCallback, EventCallbackKind, EventKind};
 
-pub(super) fn freeze_target_list(
-    target: Rc<RefCell<dyn ElementInternals>>,
-) -> VecDeque<Rc<RefCell<dyn ElementInternals>>> {
-    let mut current_target = Some(Rc::clone(&target));
+pub(super) type TargetPath = SmallVec<[Rc<RefCell<dyn ElementInternals>>; 8]>;
 
-    // Gather and "freeze" the elements we will visit.
-    let mut targets: VecDeque<Rc<RefCell<dyn ElementInternals>>> = VecDeque::new();
+/// Gather and "freeze" the elements we will visit.
+pub(super) fn freeze_target_list(target: Rc<RefCell<dyn ElementInternals>>) -> TargetPath {
+    let mut current_target = Some(target);
+    let mut targets = TargetPath::new();
     while let Some(node) = current_target {
-        targets.push_back(Rc::clone(&node));
         current_target = node.borrow().parent().map(|parent| parent.inner);
+        targets.push(node);
     }
 
     targets

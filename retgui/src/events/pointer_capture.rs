@@ -1,10 +1,11 @@
 use std::cell::RefCell;
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use crate::elements::{DynElement, ElementInternals};
 use crate::events::PointerId;
 use crate::events::event_dispatch::dispatch_event;
+use crate::events::helpers::freeze_target_list;
 use crate::events::{EventKind, PointerCaptureEvent};
 use crate::text::text_context::TextContext;
 
@@ -70,12 +71,7 @@ impl PointerCapture {
             && Some(pointer_capture_val.as_ptr()) != pending_pointer_capture_val.clone().map(|w| w.as_ptr())
         {
             if let Some(target) = pointer_capture_val.upgrade() {
-                let mut targets: VecDeque<Rc<RefCell<dyn ElementInternals>>> = VecDeque::new();
-                let mut current_target = Some(Rc::clone(&target));
-                while let Some(node) = current_target {
-                    targets.push_back(Rc::clone(&node));
-                    current_target = node.borrow().parent().map(|parent| parent.inner);
-                }
+                let targets = freeze_target_list(target.clone());
 
                 let mut event =
                     EventKind::LostPointerCapture(PointerCaptureEvent::new(DynElement::new(target), *pointer_id));
@@ -91,12 +87,7 @@ impl PointerCapture {
             && Some(pending_pointer_capture_val.as_ptr()) != pointer_capture_val.map(|w| w.as_ptr())
         {
             if let Some(target) = pending_pointer_capture_val.upgrade() {
-                let mut targets: VecDeque<Rc<RefCell<dyn ElementInternals>>> = VecDeque::new();
-                let mut current_target = Some(Rc::clone(&target));
-                while let Some(node) = current_target {
-                    targets.push_back(Rc::clone(&node));
-                    current_target = node.borrow().parent().map(|parent| parent.inner);
-                }
+                let targets = freeze_target_list(target.clone());
 
                 let mut event =
                     EventKind::GotPointerCapture(PointerCaptureEvent::new(DynElement::new(target), *pointer_id));
