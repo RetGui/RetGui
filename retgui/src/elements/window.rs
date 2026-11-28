@@ -111,6 +111,7 @@ pub(crate) struct WindowInternal {
     #[cfg(not(target_arch = "wasm32"))]
     render_runtime: Option<retgui_runtime::RetGuiRuntimeHandle>,
     completed_frames: Option<UnboundedReceiver<RenderCompletion>>,
+    /// Dispatches events to the window.
     pub(crate) event_dispatcher: EventDispatcher,
 }
 
