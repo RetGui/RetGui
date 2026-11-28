@@ -8,6 +8,7 @@ use winit::window::WindowId;
 
 use crate::app::{App, GUMMY_TREE};
 use crate::elements::{ElementData, ElementInternals, Window};
+use crate::style::StyleVariant;
 
 pub(crate) struct WindowManager {
     windows: SmallVec<[Window; 4]>,
@@ -126,6 +127,12 @@ impl WindowManager {
                 .as_ref()
                 .is_some_and(|owner| Weak::ptr_eq(owner, &window));
             if belongs_to_window {
+                if !should_sample_animations(&*animating) {
+                    for animation in &mut animating.element_data_mut().animations {
+                        animation.tick(delta);
+                    }
+                    return true;
+                }
                 animating.animation_tick(delta);
                 has_active_animations |= animating
                     .element_data()
@@ -137,4 +144,24 @@ impl WindowManager {
         });
         has_active_animations
     }
+}
+
+fn should_sample_animations(element: &dyn ElementInternals) -> bool {
+    let mut parent = element.parent();
+    while let Some(ancestor) = parent {
+        let ancestor = ancestor.borrow();
+        if !ancestor.is_visible() {
+            return false;
+        }
+        parent = ancestor.parent();
+    }
+
+    element.is_visible()
+        || element
+            .element_data()
+            .animations
+            .iter()
+            .flat_map(|animation| &animation.key_frames)
+            .flat_map(|frame| frame.styles())
+            .any(|style| matches!(style, StyleVariant::Display(_) | StyleVariant::Visible(_)))
 }
