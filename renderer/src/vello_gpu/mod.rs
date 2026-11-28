@@ -27,6 +27,7 @@ use winit::window::Window;
 
 use crate::RenderCommand;
 use crate::helpers::brush_to_paint;
+use crate::redraw::request_redraw;
 use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
@@ -218,14 +219,24 @@ impl Renderer for VelloGpuRenderer {
         // Get the surface's texture
         let surface_texture = match surface.surface.get_current_texture() {
             CurrentSurfaceTexture::Success(surface_texture) => surface_texture,
-            CurrentSurfaceTexture::Outdated | CurrentSurfaceTexture::Suboptimal(_) => {
+            CurrentSurfaceTexture::Outdated => {
                 self.context.configure_surface(surface);
-                crate::redraw::request_redraw(&self.window);
+                request_redraw(&self.window);
+                self.scene.reset();
+                return;
+            }
+            CurrentSurfaceTexture::Suboptimal(current_surface) => {
+                // We must drop the current surface before configuring a new one.
+                // This bug only happens on Cosmic currently: https://github.com/gfx-rs/wgpu/issues/9360
+                // https://github.com/gfx-rs/wgpu/blob/bfa9aff16046e7e248e58129369d4bffeeb33d8d/examples/standalone/02_hello_window/src/main.rs#L91
+                drop(current_surface);
+                self.context.configure_surface(surface);
+                request_redraw(&self.window);
                 self.scene.reset();
                 return;
             }
             CurrentSurfaceTexture::Occluded | CurrentSurfaceTexture::Timeout => {
-                crate::redraw::request_redraw(&self.window);
+                request_redraw(&self.window);
                 self.scene.reset();
                 return;
             }
