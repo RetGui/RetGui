@@ -46,7 +46,7 @@ git = "https://github.com/RetGui/issho.git"
 rev = "d7bd5b98827bebc621d547addcd1ceb2b314a7ef"
 
 [dependencies.smallvec]
-version = "1.16.5"
+version = "1.16.6"
 default-features = false
 
 [dependencies.peniko]
@@ -56,7 +56,7 @@ workspace = true
 workspace = true
 
 [dependencies.rustc-hash]
-version = "2.1.1"
+version = "2.1.3"
 default-features = false
 features = ["std"]
 

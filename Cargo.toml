@@ -92,7 +92,7 @@ default-features = false
 features = []
 
 [workspace.dependencies.jiff]
-version = "1.0.0"
+version = "1.0.3"
 default-features = false
 features = ["default", "js"]
 
