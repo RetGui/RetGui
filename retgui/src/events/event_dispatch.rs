@@ -1,10 +1,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::ops::DerefMut;
 use std::rc::{Rc, Weak};
 
 use retgui_primitives::geometry::Point;
-
+use retgui_renderer::TargetItem;
 use crate::app::{FOCUS, dequeue_event};
 use crate::elements::{DynElement, ElementInternals, Window};
 use crate::events::helpers::{TargetPath, call_user_event_handlers, find_target, freeze_target_list, nearest_common_ancestor};
@@ -61,12 +60,19 @@ pub(super) fn dispatch_event_once(event: &mut EventKind, text_context: &mut Text
     }
 }
 
+/// Stores one or more elements.
+///
+/// If overflow is set to scroll, it will become scrollable.
+type TargetScratch = Vec<Rc<RefCell<dyn ElementInternals>>>;
+
 /// Responsible for dispatching events.
 pub(crate) struct EventDispatcher {
     /// A "frozen" target list used to diff against the current target list.
     /// This is useful for pointer enter, leave, etc.
     previous_targets: Vec<Weak<RefCell<dyn ElementInternals>>>,
     active_pointer_targets: HashMap<PointerId, Weak<RefCell<dyn ElementInternals>>>,
+    pub(crate) target_scratch: TargetScratch,
+    pub(crate) hit_test_targets: Vec<TargetItem>,
 }
 
 impl EventDispatcher {
@@ -75,7 +81,16 @@ impl EventDispatcher {
         Self {
             previous_targets: Default::default(),
             active_pointer_targets: Default::default(),
+            target_scratch: Vec::new(),
+            hit_test_targets: Vec::new(),
         }
+    }
+
+    /// Take the renderer hit test targets.
+    pub fn take_renderer_hit_test_targets(&mut self, targets: &mut Vec<TargetItem>) {
+        self.hit_test_targets.clear();
+        std::mem::swap(&mut self.hit_test_targets, targets);
+        TargetItem::sort_items_by_overlay_depth(&mut self.hit_test_targets);
     }
 
     /// Dispatch queued events for the given window and return whether any were dispatched.
@@ -232,8 +247,6 @@ impl EventDispatcher {
             .map(|inner| Window { inner })
             .expect("Could not get window");
         let pointer_capture = window.inner.borrow().pointer_capture.clone();
-        let hit_test_targets = window.inner.borrow().hit_test_targets.clone();
-        let target_scratch = window.inner.borrow().target_scratch.clone();
 
         let mut targets = TargetPath::new();
         let mut is_pointer_captured = false;
@@ -250,8 +263,8 @@ impl EventDispatcher {
                 &root,
                 mouse_position,
                 event_kind,
-                hit_test_targets.borrow().as_slice(),
-                target_scratch.borrow_mut().deref_mut(),
+                self.hit_test_targets.as_slice(),
+                &mut self.target_scratch,
                 &pointer_capture,
                 pointer_id,
             );
@@ -304,8 +317,8 @@ impl EventDispatcher {
                     &root,
                     mouse_position,
                     event_kind,
-                    hit_test_targets.borrow().as_slice(),
-                    target_scratch.borrow_mut().deref_mut(),
+                    self.hit_test_targets.as_slice(),
+                    &mut self.target_scratch,
                     &pointer_capture.borrow(),
                     &pointer_id,
                 );

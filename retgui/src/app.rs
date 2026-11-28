@@ -243,12 +243,11 @@ impl App {
             }
         }
 
-        if let Some(context) = self.text_context.borrow_mut().as_mut() {
+        if let Some(text_context) = self.text_context.borrow_mut().as_mut() {
             loop {
                 let mut dispatched = false;
                 for window in &windows {
-                    let event_dispatcher = window.inner.borrow().event_dispatcher.clone();
-                    dispatched |= event_dispatcher.borrow_mut().dispatch_queued_events(window, context);
+                    dispatched = window.dispatch_queued_events(text_context);
                 }
                 if !dispatched {
                     break;

@@ -17,7 +17,7 @@ use retgui_logging::info;
 use retgui_primitives::geometry::{Point, Rectangle, Size};
 
 use retgui_renderer::renderer::{Renderer, Screenshot};
-use retgui_renderer::{RenderList, RendererType, TargetItem};
+use retgui_renderer::{RenderList, RendererType};
 
 use retgui_resource_manager::ResourceManager;
 
@@ -61,11 +61,6 @@ pub struct Window {
     pub(crate) inner: Rc<RefCell<WindowInternal>>,
 }
 
-/// Stores one or more elements.
-///
-/// If overflow is set to scroll, it will become scrollable.
-type TargetScratch = Rc<RefCell<Vec<Rc<RefCell<dyn ElementInternals>>>>>;
-
 /// Zoom increment/decrement amount.
 const ZOOM_DELTA: f64 = 0.01;
 
@@ -77,8 +72,9 @@ pub(crate) struct WindowInternal {
     #[cfg(target_arch = "wasm32")]
     render_list: RenderList,
 
-    // Will be empty when paused.
+    /// The underlying winit window. This will be empty when paused or when headless.
     pub(crate) winit_window: Option<Arc<dyn WinitWindow>>,
+    /// True if the window has no underlying winit window.
     pub(crate) headless: bool,
     /// Whether the window has been requested to be redrawn.
     redraw_requested: Cell<bool>,
@@ -111,13 +107,11 @@ pub(crate) struct WindowInternal {
 
     #[cfg(not(target_arch = "wasm32"))]
     sender: UnboundedSender<RenderMessage>,
+    /// An async runtime for the render thread.
     #[cfg(not(target_arch = "wasm32"))]
     render_runtime: Option<retgui_runtime::RetGuiRuntimeHandle>,
     completed_frames: Option<UnboundedReceiver<RenderCompletion>>,
-
-    pub(crate) hit_test_targets: Rc<RefCell<Vec<TargetItem>>>,
-    pub(crate) target_scratch: TargetScratch,
-    pub(crate) event_dispatcher: Rc<RefCell<EventDispatcher>>,
+    pub(crate) event_dispatcher: EventDispatcher,
 }
 
 impl Clone for WindowInternal {
@@ -418,10 +412,9 @@ impl Window {
         }
 
         let mouse_position = self.mouse_position();
-        let event_dispatcher = self.inner.borrow().event_dispatcher.clone();
-        let prevent_defaults = event_dispatcher
-            .borrow_mut()
-            .dispatch_event(&mut event, mouse_position, self.inner.clone(), text_context);
+        let mut event_dispatcher = std::mem::replace(&mut self.inner.borrow_mut().event_dispatcher, EventDispatcher::new());
+        let prevent_defaults = event_dispatcher.dispatch_event(&mut event, mouse_position, self.inner.clone(), text_context);
+        self.inner.borrow_mut().event_dispatcher = event_dispatcher;
         if !prevent_defaults && let Some(target) = navigation_target {
             target.borrow_mut().focus();
             scrollable::handle_accessibility_scroll_event(&mut *target.borrow_mut(), &AccessEvent::ScrollIntoView);
@@ -431,9 +424,11 @@ impl Window {
     }
 
     /// Dispatch queued window events.
-    pub fn dispatch_queued_events(&self, text_context: &mut TextContext) {
-        let event_dispatcher = self.inner.borrow().event_dispatcher.clone();
-        event_dispatcher.borrow_mut().dispatch_queued_events(self, text_context);
+    pub fn dispatch_queued_events(&self, text_context: &mut TextContext) -> bool {
+        let mut event_dispatcher = std::mem::replace(&mut self.inner.borrow_mut().event_dispatcher, EventDispatcher::new());
+        let result =event_dispatcher.dispatch_queued_events(self, text_context);
+        self.inner.borrow_mut().event_dispatcher = event_dispatcher;
+        result
     }
 }
 
@@ -451,7 +446,7 @@ impl WindowInternal {
         let access_tree = crate::accessibility::access_tree();
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<Self>>| {
             RefCell::new(Self {
-                event_dispatcher: Rc::new(RefCell::new(EventDispatcher::new())),
+                event_dispatcher: EventDispatcher::new(),
                 element_data: ElementData::new(me.clone(), true),
                 window_size: Default::default(),
                 scale_factor: 1.0,
@@ -481,8 +476,6 @@ impl WindowInternal {
                 #[cfg(not(target_arch = "wasm32"))]
                 render_runtime: None,
                 completed_frames: Some(completed_frames),
-                hit_test_targets: Rc::new(RefCell::new(Vec::new())),
-                target_scratch: Rc::new(RefCell::new(Vec::new())),
             })
         });
 
@@ -1003,13 +996,7 @@ impl WindowInternal {
             winit_window.pre_present_notify();
         }
 
-        {
-            let mut targets = self.hit_test_targets.borrow_mut();
-            std::mem::swap(&mut *targets, &mut render_list.targets);
-            render_list.targets.clear();
-
-            TargetItem::sort_items_by_overlay_depth(&mut targets);
-        }
+        self.event_dispatcher.take_renderer_hit_test_targets(&mut render_list.targets);
         let frame = FrameStats {
             start: frame_start,
             total: Duration::ZERO,
