@@ -276,6 +276,14 @@ impl Renderer for VelloGpuRenderer {
 
         device_handle.queue.submit([encoder.finish()]);
 
+        /*
+            This has to be called before present. Current only works on Wayland.
+            https://github.com/gfx-rs/wgpu/blob/bfa9aff16046e7e248e58129369d4bffeeb33d8d/examples/standalone/02_hello_window/src/main.rs#L144
+            It throttles the redraw event to the compositor refresh rate, but still allows for other events to be processed.
+            TODO: Don't call this when the F3 menu is enabled / VSync is off.
+        */
+        self.window.pre_present_notify();
+
         // Queue the texture to be presented on the surface
         self.presentation.present(&device_handle.queue, surface_texture);
 
