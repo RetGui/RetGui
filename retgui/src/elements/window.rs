@@ -1069,10 +1069,6 @@ impl WindowInternal {
         self.perf_stats.draw(&mut render_list, text_context, scale_factor);
         let debug_overlay = debug_overlay_start.elapsed();
 
-        if let Some(winit_window) = &self.winit_window {
-            winit_window.pre_present_notify();
-        }
-
         self.event_dispatcher.take_renderer_hit_test_targets(&mut render_list.targets);
         let frame = FrameStats {
             start: frame_start,

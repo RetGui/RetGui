@@ -365,6 +365,14 @@ impl Renderer for VelloCpuRenderer {
         self.scene.render(&mut self.pixmap, &mut self.resources);
         if self.surface.is_some() {
             let buffer = self.copy_pixmap_to_softbuffer(self.pixmap.width() as usize, self.pixmap.height() as usize);
+
+            /*
+                This has to be called before present. Current only works on Wayland.
+                https://github.com/gfx-rs/wgpu/blob/bfa9aff16046e7e248e58129369d4bffeeb33d8d/examples/standalone/02_hello_window/src/main.rs#L144
+                It throttles the redraw event to the compositor refresh rate, but still allows for other events to be processed.
+                TODO: Don't call this when the F3 menu is enabled / VSync is off.
+            */
+            self.window.pre_present_notify();
             buffer.present().expect("Failed to present buffer");
         }
         self.scene.reset();
