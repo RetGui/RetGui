@@ -2,8 +2,6 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-#[cfg(all(feature = "audio", not(target_arch = "wasm32")))]
-use std::time::{Duration, Instant};
 
 use gummy::NodeId;
 
@@ -25,8 +23,6 @@ use winit::event_loop::ActiveEventLoop;
 
 use crate::RetGuiOptions;
 use crate::accessibility::ACCESS_TREE;
-#[cfg(feature = "audio")]
-use crate::elements::{AUDIO_CONTEXT, AudioInner};
 use crate::elements::{DynElement, ElementIdMap, ElementInternals, Window, set_focus_outline_visible};
 use crate::events::{DeviceId, Event, EventKind, ImeEvent, KeyboardEvent, PointerButtonEvent, PointerId, PointerLeaveEvent, PointerMovedEvent, PointerScrollEvent, PointerState};
 use crate::layout::GummyTree;
@@ -41,15 +37,6 @@ thread_local! {
     pub(crate) static WINDOW_MANAGER: RefCell<WindowManager> = RefCell::new(WindowManager::new());
     pub(crate) static GUMMY_TREE: RefCell<GummyTree> = RefCell::new(GummyTree::new());
     static EVENT_DISPATCH_QUEUE: RefCell<VecDeque<EventKind>> = RefCell::new(VecDeque::with_capacity(10));
-}
-
-/// Update interval for audio elements.
-#[cfg(feature = "audio")]
-const AUDIO_UI_UPDATE_INTERVAL: Duration = Duration::from_millis(250);
-
-#[cfg(feature = "audio")]
-fn audio_ui_update_due(last_update: Option<Instant>, now: Instant) -> bool {
-    last_update.is_none_or(|last_update| now.duration_since(last_update) >= AUDIO_UI_UPDATE_INTERVAL)
 }
 
 pub struct App {
@@ -71,9 +58,6 @@ pub struct App {
     pub(crate) active: bool,
     pub(crate) wait_cancelled: bool,
     pub(crate) close_requested: bool,
-
-    #[cfg(feature = "audio")]
-    pub(crate) last_audio_ui_update: Option<Instant>,
 }
 
 impl App {
@@ -96,8 +80,6 @@ impl App {
             active: false,
             wait_cancelled: false,
             close_requested: false,
-            #[cfg(feature = "audio")]
-            last_audio_ui_update: None,
         }
     }
 
@@ -226,9 +208,6 @@ impl App {
         self.runtime.poll_local_tasks_without_waker();
         self.process_resources();
 
-        #[cfg(feature = "audio")]
-        self.update_audio_ui();
-
         if !self.active {
             return;
         }
@@ -290,23 +269,6 @@ impl App {
                 window_manager.dirty_and_redraw_all_windows(self);
             });
         }
-    }
-
-    #[cfg(feature = "audio")]
-    fn update_audio_ui(&mut self) {
-        let now = Instant::now();
-        if !audio_ui_update_due(self.last_audio_ui_update, now) {
-            return;
-        }
-        self.last_audio_ui_update = Some(now);
-
-        AUDIO_CONTEXT.with(|audio_context| {
-            if let Some(ctx) = audio_context.get() {
-                for audio_element in &ctx.borrow().sounds {
-                    update_audio_element(*audio_element);
-                }
-            }
-        });
     }
 
     /// Suspends rendering until the application is resumed again.
@@ -452,21 +414,6 @@ impl App {
     }
 }
 
-#[cfg(feature = "audio")]
-fn update_audio_element(id: u64) {
-    use std::any::Any;
-
-    let Some(element) = ELEMENTS.with_borrow(|elements| elements.get(id).cloned()) else {
-        return;
-    };
-    let element = element.upgrade().unwrap();
-    let mut element = element.borrow_mut();
-    let audio = (&mut *element as &mut dyn Any)
-        .downcast_mut::<AudioInner>()
-        .expect("Failed to downcast");
-    audio.update();
-}
-
 #[cfg(any(target_arch = "wasm32", not(feature = "system_fonts")))]
 fn register_fallback_fonts(context: &mut TextContext) {
     let fonts: [&'static [u8]; 2] = [
@@ -478,26 +425,6 @@ fn register_fallback_fonts(context: &mut TextContext) {
         let blob = peniko::Blob::new(Arc::new(data));
         let families = collection.register_fonts(blob, None);
         collection.append_generic_families(parley::GenericFamily::SystemUi, families.iter().map(|family| family.0));
-    }
-}
-
-#[cfg(all(test, feature = "audio"))]
-mod tests {
-    use super::{AUDIO_UI_UPDATE_INTERVAL, Duration, Instant, audio_ui_update_due};
-
-    #[test]
-    fn audio_ui_updates_are_throttled() {
-        let first_update = Instant::now();
-
-        assert!(audio_ui_update_due(None, first_update));
-        assert!(!audio_ui_update_due(
-            Some(first_update),
-            first_update + AUDIO_UI_UPDATE_INTERVAL - Duration::from_millis(1),
-        ));
-        assert!(audio_ui_update_due(
-            Some(first_update),
-            first_update + AUDIO_UI_UPDATE_INTERVAL,
-        ));
     }
 }
 

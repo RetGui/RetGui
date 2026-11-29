@@ -22,10 +22,6 @@ pub use crate::elements::tinyvg::TinyVg;
 pub use crate::elements::traits::{AsElement, Element, ElementData, ElementInternals};
 pub use crate::elements::window::Window;
 
-#[cfg(feature = "audio")]
-pub(crate) use crate::elements::audio::AUDIO_CONTEXT;
-#[cfg(feature = "audio")]
-pub(crate) use crate::elements::audio::AudioInner;
 pub(crate) use crate::elements::element_id_map::ElementIdMap;
 pub(crate) use crate::elements::radio::RadioInner;
 pub(crate) use crate::elements::slider::SliderInner;

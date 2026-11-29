@@ -1,10 +1,11 @@
 //! Stores one or more elements.
 
+use std::any::Any;
 use std::cell::{OnceCell, RefCell};
-use std::collections::HashSet;
 use std::path::Path;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::time::Duration;
 
 use maudio::engine::Engine;
 use maudio::sound::Sound;
@@ -15,6 +16,9 @@ use retgui_primitives::brush::Brush;
 use retgui_renderer::RenderList;
 
 use retgui_resource_manager::{ResourceId, ResourceManager};
+
+use retgui_runtime::RetGuiRuntime;
+use retgui_runtime::time::sleep;
 
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
@@ -35,8 +39,11 @@ pub struct SoundData {
 
 pub struct AudioContext {
     pub engine: Engine,
-    pub sounds: HashSet<u64>,
 }
+
+/// Update interval for audio elements.
+#[cfg(feature = "audio")]
+const AUDIO_UI_UPDATE_INTERVAL: Duration = Duration::from_millis(250);
 
 thread_local! {
     pub static AUDIO_CONTEXT: OnceCell<Rc<RefCell<AudioContext>>> = const { OnceCell::new() };
@@ -248,7 +255,6 @@ fn get_context() -> Rc<RefCell<AudioContext>> {
             }
             Rc::new(RefCell::new(AudioContext {
                 engine: Engine::new().expect("Failed to create engine"),
-                sounds: HashSet::new(),
             }))
         })
         .clone()
@@ -275,7 +281,7 @@ impl AudioInner {
 
     fn set_sound(&mut self, path: &Path) {
         let ctx = get_context();
-        let mut ctx = ctx.borrow_mut();
+        let ctx = ctx.borrow_mut();
         let mut sound: Sound = ctx.engine.new_sound_from_file(path).unwrap();
         let end_notifier = sound.set_end_callback().unwrap();
         let duration = sound.length_seconds().unwrap_or_default() as f64;
@@ -284,7 +290,6 @@ impl AudioInner {
         let current_time = sound.cursor_seconds().unwrap() as u32;
         let time = format_time(current_time, duration as u32);
         self.duration.clone().set_text(&time);
-        ctx.sounds.insert(self.element_data.internal_id);
         // Todo: Clean up old sound data
         self.sound_data = Some(SoundData {
             sound: Rc::new(RefCell::new(sound)),
@@ -294,8 +299,12 @@ impl AudioInner {
         self.set_volume(self.volume_track.get_value() as f32)
     }
 
-    fn play(&self) {
+    fn play(&mut self) {
+        if self.is_playing() {
+            return;
+        }
         if let Some(sound_data) = &self.sound_data {
+            sound_data.end_notifier.clear();
             self.play_button.clone().accessibility_name("pause");
             self.play_button_icon.clone().resource_id(self.pause_icon.clone());
             sound_data
@@ -303,10 +312,24 @@ impl AudioInner {
                 .borrow_mut()
                 .play_sound()
                 .expect("Failed to play sound");
+            let me = self.element_data.me.clone();
+            RetGuiRuntime::spawn_local(async move {
+                loop {
+                    sleep(AUDIO_UI_UPDATE_INTERVAL).await;
+                    let Some(element) = me.upgrade() else { return };
+                    let element = element.borrow();
+                    let audio = (&*element as &dyn Any).downcast_ref::<AudioInner>().unwrap();
+                    let playing = audio.is_playing();
+                    audio.update();
+                    if !playing {
+                        return;
+                    }
+                }
+            });
         }
     }
 
-    fn pause(&self) {
+    fn pause(&mut self) {
         self.play_button.clone().accessibility_name("play");
         self.play_button_icon.clone().resource_id(self.play_icon.clone());
         if let Some(sound_data) = &self.sound_data {
@@ -315,6 +338,7 @@ impl AudioInner {
                 .borrow_mut()
                 .stop_sound()
                 .expect("Failed to pause sound");
+            self.update();
         }
     }
 
@@ -347,6 +371,7 @@ impl AudioInner {
                 self.play_button.clone().accessibility_name("play");
                 self.play_button_icon.clone().resource_id(self.play_icon.clone());
             });
+            self.request_window_redraw();
         }
     }
 
