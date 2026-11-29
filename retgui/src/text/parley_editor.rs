@@ -252,7 +252,9 @@ impl PlainEditor {
             TextCommand::Delete(delete) => {
                 let start = Cursor::from_byte_index(&self.layout, delete.range.start, delete.affinity);
                 self.set_selection(Selection::new(start, start));
-                self.driver(font_cx, layout_cx).backdelete(false);
+                if let Some(len) = NonZeroUsize::new(delete.range.len()) {
+                    self.driver(font_cx, layout_cx).delete_bytes_after_selection(len);
+                }
                 true
             }
             TextCommand::TextReplace(text_replace) => {
@@ -338,7 +340,6 @@ impl PlainEditorDriver<'_> {
     ///
     /// The deleted range is clamped to the end of the buffer.
     /// No-op if the end of the range is not a char boundary.
-    #[allow(dead_code)]
     pub fn delete_bytes_after_selection(&mut self, len: NonZeroUsize) {
         let selection_range = self.editor.selection.text_range();
         let range = selection_range.end

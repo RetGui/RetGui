@@ -6,6 +6,9 @@ use retgui::{RendererType, pct, px};
 
 use retgui_builder::ElementBuilder;
 
+use winit::event::{ElementState, KeyEvent};
+use winit::keyboard::{Key, KeyCode, KeyLocation, ModifiersState, NamedKey, PhysicalKey};
+
 #[cfg(test)]
 mod test_utils;
 
@@ -26,6 +29,60 @@ fn type_hello() {
 
         assert_eq!(text_input.get_text(), "Hello");
         test_utils::check_snapshot(test_utils::screenshot_rgb(test, &window), "text_input_hello.png");
+    });
+}
+
+#[test]
+fn undo_redo_forward_delete_after_moving_left() {
+    run("text_input_delete_history", |test| {
+        let input = TextInput::new("").width(px(300));
+        let window = Window::new_with_renderer("Delete history", RendererType::VelloCPU).push(input.clone());
+        test.open(&window, Size::new(800.0, 600.0));
+        test.click(&input);
+        let mut press = |key: Key, code: KeyCode, modifiers: ModifiersState| {
+            test.modifiers_changed(&window, modifiers);
+            for state in [ElementState::Pressed, ElementState::Released] {
+                test.keyboard_input(
+                    &window,
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(code),
+                        logical_key: key.clone(),
+                        text: None,
+                        location: KeyLocation::Standard,
+                        state,
+                        repeat: false,
+                        text_with_all_modifiers: None,
+                        key_without_modifiers: key.clone(),
+                    },
+                );
+            }
+        };
+        for (letter, code) in [("a", KeyCode::KeyA), ("b", KeyCode::KeyB), ("c", KeyCode::KeyC)] {
+            press(Key::Character(letter.into()), code, ModifiersState::empty());
+        }
+        assert_eq!(input.get_text(), "abc");
+
+        press(
+            Key::Named(NamedKey::ArrowLeft),
+            KeyCode::ArrowLeft,
+            ModifiersState::empty(),
+        );
+        press(Key::Named(NamedKey::Delete), KeyCode::Delete, ModifiersState::empty());
+        assert_eq!(input.get_text(), "ab", "Delete should remove c");
+
+        let action = if cfg!(target_os = "macos") {
+            ModifiersState::META
+        } else {
+            ModifiersState::CONTROL
+        };
+        press(Key::Character("z".into()), KeyCode::KeyZ, action);
+        assert_eq!(input.get_text(), "abc", "undo should restore c");
+        press(
+            Key::Character("z".into()),
+            KeyCode::KeyZ,
+            action | ModifiersState::SHIFT,
+        );
+        assert_eq!(input.get_text(), "ab", "redo should remove c again");
     });
 }
 
