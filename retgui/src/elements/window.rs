@@ -592,6 +592,7 @@ impl WindowInternal {
             return false;
         }
         self.render_buffers.has_available()
+            && self.winit_window.as_ref().and_then(|window| window.is_minimized()) != Some(true)
     }
 
     /// Return if the window is currently queued for a redraw.
@@ -940,7 +941,11 @@ impl WindowInternal {
             }
 
             {
-                self.render_frame(retgui_app);
+                if self.can_draw() {
+                    self.render_frame(retgui_app);
+                } else {
+                    self.redraw_requested.set(true);
+                }
                 let root = self
                     .element_data
                     .access_root

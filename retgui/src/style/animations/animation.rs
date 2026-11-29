@@ -85,7 +85,7 @@ impl Animation {
         }
 
         self.completed_loops = self.completed_loops.saturating_add(elapsed_loops);
-        self.current_duration -= self.duration * elapsed_loops;
+        self.current_duration = Duration::from_nanos_u128(self.current_duration.as_nanos() % self.duration.as_nanos());
     }
 
     /// Returns if the animation is finished.
