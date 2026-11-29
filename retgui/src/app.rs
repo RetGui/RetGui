@@ -337,7 +337,7 @@ impl App {
 
     /// Updates the tree, layouts the elements, and draws the view.
     pub fn on_redraw_requested(&mut self, window: Window) {
-        window.on_redraw_event(self)
+        window.on_redraw_requested(self)
     }
 
     pub fn on_move(&mut self, _window: Window) {}

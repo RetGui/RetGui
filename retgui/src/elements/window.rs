@@ -314,16 +314,9 @@ impl Window {
         self.inner.borrow().zoom_scale_factor()
     }
 
-    pub fn on_redraw_requested(&self, retgui_app: &mut App) {
-        self.inner.borrow_mut().on_redraw_requested(
-            retgui_app.text_context.borrow_mut().as_mut().unwrap(),
-            retgui_app.resource_manager.clone(),
-        );
-    }
-
     /// Called when the window should be redrawn.
-    pub(crate) fn on_redraw_event(&self, app: &mut App) {
-        WindowInternal::on_redraw_event(&self.inner, app);
+    pub fn on_redraw_requested(&self, app: &mut App) {
+        WindowInternal::on_redraw_requested(&self.inner, app);
     }
 
     pub(crate) fn poll_completed_frames(&self) {
@@ -435,7 +428,7 @@ impl Window {
 impl WindowInternal {
 
     /// Called when the window should be redrawn.
-    fn on_redraw_event(window: &RefCell<Self>, app: &mut App) {
+    fn on_redraw_requested(window: &RefCell<Self>, app: &mut App) {
         let delta = {
             let mut window = window.borrow_mut();
             window.redraw_scheduled.set(true);
@@ -451,7 +444,7 @@ impl WindowInternal {
         app.update_resources();
 
         let mut window = window.borrow_mut();
-        window.on_redraw_requested(app.text_context.borrow_mut().as_mut().unwrap(), app.resource_manager.clone());
+        window.render_frame(app);
         if has_active_animations && window.winit_window().is_some() {
             window.request_redraw();
         }
@@ -840,11 +833,7 @@ impl WindowInternal {
         }
     }
 
-    fn on_redraw_requested(
-        &mut self,
-        text_context: &mut TextContext,
-        resource_manager: Arc<ResourceManager>,
-    ) {
+    fn render_frame(&mut self, app: &App) {
         self.poll_completed_frames();
         #[cfg(target_arch = "wasm32")]
         if self.renderer.is_none() {
@@ -858,8 +847,10 @@ impl WindowInternal {
         };
         self.redraw_requested.set(false);
         let frame_start = Instant::now();
-        let layout_stats = self.layout_window(text_context, resource_manager.clone());
-        self.draw_window(text_context, resource_manager, frame_start, layout_stats, buffer);
+        let mut context = app.text_context.borrow_mut();
+        let text_context = context.as_mut().unwrap();
+        let layout_stats = self.layout_window(text_context, app.resource_manager.clone());
+        self.draw_window(text_context, app.resource_manager.clone(), frame_start, layout_stats, buffer);
     }
 
     /// Called when the window scale factor changes.
@@ -949,10 +940,7 @@ impl WindowInternal {
             }
 
             {
-                self.on_redraw_requested(
-                    retgui_app.text_context.borrow_mut().as_mut().unwrap(),
-                    retgui_app.resource_manager.clone(),
-                );
+                self.render_frame(retgui_app);
                 let root = self
                     .element_data
                     .access_root
@@ -980,10 +968,7 @@ impl WindowInternal {
                 self.sender.send(RenderMessage::SetResourceManager(resources)).expect("render worker stopped");
             }
             self.resize_renderer_surface();
-            self.on_redraw_requested(
-                retgui_app.text_context.borrow_mut().as_mut().unwrap(),
-                retgui_app.resource_manager.clone(),
-            );
+            self.render_frame(retgui_app);
         }
 
         self.last_frame_time = Instant::now();
