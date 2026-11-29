@@ -6,8 +6,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(not(target_arch = "wasm32"))]
 use std::task::{Wake, Waker};
-#[cfg(not(target_arch = "wasm32"))]
-use std::time;
 
 use retgui_logging::info;
 #[cfg(not(target_arch = "wasm32"))]
@@ -24,9 +22,6 @@ use winit::window::WindowId;
 
 use crate::app::App;
 use crate::drivers::Driver;
-
-#[cfg(not(target_arch = "wasm32"))]
-const WAIT_TIME: time::Duration = time::Duration::from_millis(10);
 
 /// A winit driver.
 pub struct WinitDriver {
@@ -88,7 +83,7 @@ impl ApplicationHandler for WinitDriver {
         self.maybe_exit(event_loop);
 
         #[cfg(not(target_arch = "wasm32"))]
-        event_loop.set_control_flow(ControlFlow::WaitUntil(time::Instant::now() + WAIT_TIME));
+        event_loop.set_control_flow(ControlFlow::Wait);
         #[cfg(target_arch = "wasm32")]
         event_loop.set_control_flow(ControlFlow::Wait);
     }
