@@ -1022,10 +1022,11 @@ impl PlainEditor {
         self.generation
     }
 
-    /// Replace the whole text buffer.
+    /// Replace the whole text buffer and clear undo and redo history.
     pub fn set_text(&mut self, is: &str) {
         self.buffer.clear();
         self.buffer.push_str(is);
+        self.undo_manager = UndoManager::new();
         self.layout_dirty = true;
         self.compose = None;
     }

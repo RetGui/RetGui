@@ -59,7 +59,17 @@ pub fn text_input() -> Container {
     container
         .display(Display::Block)
         .push(title("Text Input"))
-        .push(text_input)
+        .push(text_input.clone())
+        .push(
+            Button::new()
+                .padding(px(5.0), px(15.0), px(5.0), px(15.0))
+                .border_radius_all((4.0, 4.0))
+                .background_color(Color::from_rgb8(35, 127, 183))
+                .push(Text::new("set_text").color(Color::WHITE).selectable(false))
+                .on_click(move |_| {
+                    text_input.set_text("foo");
+                }),
+        )
 }
 
 pub fn dropdown() -> Container {
