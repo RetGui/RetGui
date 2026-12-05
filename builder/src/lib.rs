@@ -1,3 +1,4 @@
+pub use component::{Component, IntoElement};
 #[cfg(feature = "audio")]
 pub use constructors::audio;
 #[cfg(feature = "code_highlighting")]
@@ -10,6 +11,7 @@ pub use elements::{CalendarBuilder, DropdownBuilder, ImageBuilder, RadioBuilder,
 
 use retgui::elements::Element;
 
+mod component;
 mod constructors;
 mod element;
 mod elements;

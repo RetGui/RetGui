@@ -6,6 +6,7 @@ use retgui::text::RangedStyles;
 use retgui::{Brush, Color, Gradient, ResourceId};
 
 use crate::ElementBuilder;
+use crate::component::event_handler;
 
 pub trait TextBuilder: ElementBuilder<Element = Text> {
     /// Set whether the text is selectable.
@@ -114,8 +115,8 @@ pub trait DropdownBuilder: ElementBuilder<Element = Dropdown> {
 impl<B: ElementBuilder<Element = Dropdown>> DropdownBuilder for B {}
 
 pub trait CalendarBuilder: ElementBuilder<Element = Calendar> {
-    fn on_date_selected(self, handler: impl Fn(&mut CalendarDateSelectedEvent) + 'static) -> Self {
-        self.element().add_date_selected_listener(handler);
+    fn on_date_selected<Message: 'static>(self, handler: impl Fn(&mut CalendarDateSelectedEvent) -> Message + 'static) -> Self {
+        self.element().add_date_selected_listener(event_handler(handler));
         self
     }
     fn start_year(self, year: i32) -> Self {

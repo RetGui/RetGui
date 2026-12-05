@@ -1,73 +1,121 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use retgui::elements::{Container, Text, Window};
-use retgui::events::Event;
-use retgui::style::{AlignItems, BoxShadow, FlexDirection, JustifyContent};
-use retgui::{Color, RetGuiOptions, pct, px, retgui_main, rgb, rgba};
-
-use retgui_builder::{ElementBuilder, TextBuilder};
+use retgui::elements::{Button, Checkbox, Container, Element, Text, Window};
+use retgui::style::{AlignItems, Display, FlexDirection, FontWeight, JustifyContent};
+use retgui::{Color, RetGuiOptions, pct, px, retgui_main, rgb};
+use retgui_builder::{Component, ElementBuilder, IntoElement};
 
 use util::setup_logging;
 
-fn create_button(label: &str, base_color: Color, delta: i64, state: Rc<RefCell<i64>>, count_text: Text) -> Container {
-    let border_color = rgb(0, 0, 0);
-    Container::new()
-        .box_shadows(vec![
-            BoxShadow::new(false, 0.0, 5.0, 5.0, 0.0, rgba(0, 0, 0, 200)),
-            BoxShadow::new(false, 0.0, 25.0, 35.0, 0.0, rgba(0, 0, 0, 150)),
-            BoxShadow::new(true, 0.0, 4.0, 4.0, 0.0, rgba(255, 255, 255, 120)),
-        ])
-        .border_width_all(px(0))
-        .border_color_all(border_color)
-        .border_radius_all((8.0, 8.0))
-        .padding(px(15), px(30), px(15), px(30))
-        .justify_content(JustifyContent::Center)
-        .background_color(base_color)
-        .on_click(move |event| {
-            *state.borrow_mut() += delta;
-            count_text.clone().text(&format!("Count: {}", state.borrow()));
-            event.stop_propagation();
-        })
-        .push(Text::new(label).font_size(24.0).color(Color::WHITE).selectable(false))
+struct CounterState {
+    count: i32,
+    counter_display: Text,
+}
+
+enum CounterMessage {
+    Increment,
+    Decrement,
+}
+
+impl CounterState {
+    fn new() -> Self {
+        Self {
+            count: 0,
+            counter_display: Text::new("Count: 0"),
+        }
+    }
+}
+
+impl Component<Container> for CounterState {
+    type Message = CounterMessage;
+
+    fn view(&self) -> Container {
+        let controls = Container::new()
+            .column_gap(px(10))
+            .push(
+                Button::new()
+                    .padding(px(8), px(18), px(8), px(18))
+                    .border_radius_all((6.0, 6.0))
+                    .background_color(rgb(71, 85, 105))
+                    .push(Text::new("-1").color(Color::WHITE).set_selectable(false))
+                    .on_click(|_| Self::Message::Decrement),
+            )
+            .push(
+                Button::new()
+                    .padding(px(8), px(18), px(8), px(18))
+                    .border_radius_all((6.0, 6.0))
+                    .background_color(rgb(29, 78, 216))
+                    .push(Text::new("+1").color(Color::WHITE).set_selectable(false))
+                    .on_click(|_| Self::Message::Increment),
+            );
+
+        Container::new()
+            .flex_direction(FlexDirection::Column)
+            .align_items(AlignItems::Center)
+            .row_gap(px(16))
+            .push(
+                self.counter_display
+                    .clone()
+                    .font_size(32.0)
+                    .font_weight(FontWeight::BOLD)
+                    .color(rgb(30, 41, 59)),
+            )
+            .push(controls)
+    }
+
+    fn update(&mut self, message: Self::Message) {
+        let count = match message {
+            Self::Message::Increment => self.count + 1,
+            Self::Message::Decrement => self.count - 1,
+        };
+        self.count = count;
+        self.counter_display.clone().set_text(&format!("Count: {count}"));
+    }
+}
+
+struct CounterVisibility {
+    counter: Container,
+}
+
+enum VisibilityMessage {
+    SetCounterVisible(bool),
+}
+
+impl Component<Checkbox> for CounterVisibility {
+    type Message = VisibilityMessage;
+
+    fn view(&self) -> Checkbox {
+        Checkbox::new("Show counter", true)
+            .push(Text::new("Show counter").set_selectable(false))
+            .on_checkbox_toggled(|event| Self::Message::SetCounterVisible(event.status))
+    }
+
+    fn update(&mut self, message: Self::Message) {
+        let Self::Message::SetCounterVisible(visible) = message;
+        self.counter
+            .set_display(if visible { Display::Flex } else { Display::None });
+    }
 }
 
 pub fn counter() -> Container {
-    let count = Rc::new(RefCell::new(0));
-    let count_text = Text::new(&format!("Count: {}", count.borrow()));
-
+    let counter = CounterState::new().into_element();
     Container::new()
-        .flex_direction(FlexDirection::Column)
-        .justify_content(JustifyContent::Center)
-        .align_items(AlignItems::Center)
         .width(pct(100))
         .height(pct(100))
-        .row_gap(px(20))
-        .push(count_text.clone())
-        .push({
-            Container::new()
-                .column_gap(px(20))
-                .push(create_button(
-                    "-",
-                    rgb(244, 63, 94),
-                    -1,
-                    count.clone(),
-                    count_text.clone(),
-                ))
-                .push(create_button(
-                    "+",
-                    rgb(16, 185, 129),
-                    1,
-                    count.clone(),
-                    count_text.clone(),
-                ))
-        })
+        .flex_direction(FlexDirection::Column)
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::Center)
+        .row_gap(px(16))
+        .push(CounterVisibility { counter: counter.clone() })
+        .push(counter)
 }
 
 pub fn main() {
     setup_logging();
 
-    Window::new("Counter").width(pct(100)).height(pct(100)).push(counter());
+    Window::new("counter")
+        .width(pct(100))
+        .height(pct(100))
+        .background_color(rgb(248, 250, 252))
+        .push(counter());
 
     retgui_main(RetGuiOptions::basic("Counter"));
 }

@@ -1,0 +1,13 @@
+[package]
+name = "checklist"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "checklist"
+path = "main.rs"
+
+[dependencies]
+retgui = { path = "../../retgui" }
+retgui_builder = { path = "../../builder" }
