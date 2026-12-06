@@ -391,7 +391,7 @@ impl ElementInternals for TextInputInner {
                         text[..text.floor_char_boundary(byte_offset)].split(LINE_BREAKS).map(str::len).sum()
                     };
                     let cursor = cursor.map(|(start, end)| (filtered_offset(start), filtered_offset(end)));
-                    self.state.ime_pre_edit(text_context, &text.replace(LINE_BREAKS, " "), &cursor);
+                    self.state.ime_pre_edit(text_context, &text.replace(LINE_BREAKS, ""), &cursor);
                 }
                 Ime::Preedit(text, cursor) => self.state.ime_pre_edit(text_context, text, cursor),
                 Ime::DeleteSurrounding {
@@ -527,7 +527,7 @@ impl TextInputInner {
     }
 
     fn insert_text(&mut self, context: &mut TextContext, text: &str) {
-        let filtered = text.replace(LINE_BREAKS, " ");
+        let filtered = text.replace(LINE_BREAKS, "");
         if !text.is_empty() && filtered.is_empty() {
             return;
         }
@@ -710,7 +710,7 @@ impl TextInputInner {
     /// Updates the text content immediately. Mark layout and render caches as dirty. Layout and
     /// render caches will be computed in the next layout/render pass.
     pub fn set_text(&mut self, text: &str) -> &mut Self {
-        let text = text.replace(LINE_BREAKS, " ");
+        let text = text.replace(LINE_BREAKS, "");
         self.state.set_text(&text);
         self.mark_dirty();
         self.element_data.set_accessibility_value(text);
