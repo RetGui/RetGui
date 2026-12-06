@@ -72,7 +72,7 @@ impl Component<Container> for Counter {
             .align_items(AlignItems::Center)
             .justify_content(JustifyContent::Center)
             .row_gap(px(12))
-            .push(self.count_text.clone())
+            .push(&self.count_text)
             .push(
                 Container::new()
                     .column_gap(px(8))

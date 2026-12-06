@@ -46,7 +46,7 @@ fn counter() {
             .width(pct(100))
             .height(pct(100))
             .gap(px(20), px(20))
-            .push(count_text.clone())
+            .push(&count_text)
             .push({
                 Container::new()
                     .gap(px(20), px(20))
@@ -57,7 +57,7 @@ fn counter() {
                         count.clone(),
                         count_text.clone(),
                     ))
-                    .push(add_button.clone())
+                    .push(&add_button)
             });
 
         test.open(&window, Size::new(800.0, 600.0));
