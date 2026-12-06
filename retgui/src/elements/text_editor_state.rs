@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use gummy::{AvailableSpace, NodeId};
 
-use parley::{Affinity, ContentWidths, Cursor, Selection};
+use parley::{Affinity, BoundingBox, ContentWidths, Cursor, Selection};
 
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Point, Rectangle};
@@ -23,8 +23,7 @@ use winit::window::ImeSurroundingText;
 
 use crate::app::{GUMMY_TREE, queue_event, request_apply_layout};
 use crate::elements::element_data::ElementData;
-use crate::elements::text_input::parley_box_to_rect;
-use crate::elements::{DynElement, ElementInternals, TextInputInner};
+use crate::elements::DynElement;
 use crate::events::{EventKind, KeyboardEvent, TextInputChangedEvent};
 use crate::layout::layout_context::TextHashKey;
 use crate::style::{Style, TextStyleProperty};
@@ -32,7 +31,7 @@ use crate::text::parley_editor::{PlainEditor, PlainEditorDriver, PreparedLayout}
 use crate::text::text_context::TextContext;
 use crate::text::{RangedStyles, text_render_data};
 
-pub struct TextInputState {
+pub(crate) struct TextEditorState {
     pub(crate) multiline: bool,
     pub(crate) gummy_id: Option<NodeId>,
     origin: Point,
@@ -66,7 +65,7 @@ pub struct TextInputState {
     pub is_layout_dirty: bool,
 }
 
-impl Clone for TextInputState {
+impl Clone for TextEditorState {
     fn clone(&self) -> Self {
         Self {
             multiline: false,
@@ -95,9 +94,8 @@ impl Clone for TextInputState {
     }
 }
 
-impl Default for TextInputState {
-    fn default() -> Self {
-        let default_style = TextInputInner::get_default_style();
+impl TextEditorState {
+    pub(crate) fn new(default_style: &Style) -> Self {
         let mut editor = PlainEditor::new(default_style.get_font_size(), None);
         editor.set_scale(1.0);
         let style_set = editor.edit_styles();
@@ -134,7 +132,7 @@ pub(crate) struct ImeState {
     pub is_ime_active: bool,
 }
 
-impl TextInputState {
+impl TextEditorState {
     /// Returns the last known pointer position in editor-layout coordinates.
     ///
     /// Editor-layout coordinates are element-local and include the editor scale
@@ -301,8 +299,8 @@ impl TextInputState {
     }
 
     #[allow(dead_code)]
-    pub fn get_cursor_link(&self, cursor_pos: Point, element: &TextInputInner) -> Option<String> {
-        if let Some(ranged_styles) = &element.ranged_styles {
+    pub fn get_cursor_link(&self, cursor_pos: Point, ranged_styles: Option<&RangedStyles>) -> Option<String> {
+        if let Some(ranged_styles) = ranged_styles {
             let layout = self.editor.try_layout().unwrap();
             for (range, style) in ranged_styles.styles.iter() {
                 if let TextStyleProperty::Link(link) = style {
@@ -892,6 +890,15 @@ impl TextInputState {
         let color = style.get_cursor_brush().unwrap_or(style.get_text_brush());
         text_renderer.cursor = self.editor.cursor_geometry(1.0).map(|r| (parley_box_to_rect(r), color));
     }
+}
+
+fn parley_box_to_rect(bounding_box: BoundingBox) -> Rectangle {
+    Rectangle::new(
+        bounding_box.x0 as f32,
+        bounding_box.y0 as f32,
+        bounding_box.width() as f32,
+        bounding_box.height() as f32,
+    )
 }
 
 fn physical_width_constraint(

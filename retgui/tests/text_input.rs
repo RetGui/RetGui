@@ -1,5 +1,5 @@
 use retgui::drivers::headless::run;
-use retgui::elements::{Element, TextInput, Window};
+use retgui::elements::{Element, TextArea, TextInput, Window};
 use retgui::geometry::{Point, Size};
 use retgui::style::{AlignItems, JustifyContent};
 use retgui::{RendererType, pct, px};
@@ -29,6 +29,26 @@ fn type_hello() {
 
         assert_eq!(text_input.get_text(), "Hello");
         test_utils::check_snapshot(test_utils::screenshot_rgb(test, &window), "text_input_hello.png");
+    });
+}
+
+#[test]
+fn text_area_emits_text_input_changed() {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    run("text_area_changed", |test| {
+        let area = TextArea::new("").width(px(300));
+        let values = Rc::new(RefCell::new(Vec::new()));
+        let received = Rc::clone(&values);
+        area.add_text_input_changed_listener(move |event| received.borrow_mut().push(event.value.clone()));
+        let window = Window::new_with_renderer("Text area", RendererType::VelloCPU).push(area.clone());
+        test.open(&window, Size::new(800.0, 600.0));
+        test.click(&area);
+        test.type_text(&window, "Hello");
+
+        assert_eq!(area.get_text(), "Hello");
+        assert_eq!(values.borrow().as_slice(), &["Hello"]);
     });
 }
 

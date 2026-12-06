@@ -9,12 +9,17 @@ use retgui_resource_manager::{ResourceId, ResourceManager};
 
 use tinyvg_rs::TinyVg;
 
-use crate::elements::{TextInner, TextInputInner};
+use crate::elements::{TextAreaInner, TextInner, TextInputInner};
 use crate::text::text_context::TextContext;
 
 #[derive(Clone)]
 pub(crate) struct GummyTextContext {
     pub(crate) element: Weak<RefCell<TextInner>>,
+}
+
+#[derive(Clone)]
+pub(crate) struct GummyTextAreaContext {
+    pub(crate) element: Weak<RefCell<TextAreaInner>>,
 }
 
 #[derive(Clone)]
@@ -89,6 +94,7 @@ impl ImageContext {
 #[derive(Clone)]
 pub(crate) enum LayoutContext {
     Text(GummyTextContext),
+    TextArea(GummyTextAreaContext),
     TextInput(GummyTextInputContext),
     Image(ImageContext),
     TinyVg(TinyVgContext),
@@ -167,6 +173,15 @@ pub(crate) fn measure_content(
                 && let Ok(mut element) = element.try_borrow_mut()
             {
                 return element.measure(known_dimensions, available_space, text_context);
+            }
+            Size::ZERO
+        }
+        Some(LayoutContext::TextArea(gummy_text_area_context)) => {
+            let element = &gummy_text_area_context.element;
+            if let Some(element) = element.upgrade()
+                && let Ok(mut element) = element.try_borrow_mut()
+            {
+                return element.state.measure(known_dimensions, available_space, text_context);
             }
             Size::ZERO
         }

@@ -1,6 +1,6 @@
 #[cfg(feature = "audio")]
 use retgui::elements::Audio;
-use retgui::elements::{Calendar, Dropdown, Image, Radio, Slider, SliderDirection, Text, TextInput, TinyVg};
+use retgui::elements::{Calendar, Dropdown, Image, Radio, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg};
 use retgui::events::CalendarDateSelectedEvent;
 use retgui::text::RangedStyles;
 use retgui::{Brush, Color, Gradient, ResourceId};
@@ -21,6 +21,26 @@ pub trait TextBuilder: ElementBuilder<Element = Text> {
     }
 }
 impl<B: ElementBuilder<Element = Text>> TextBuilder for B {}
+
+pub trait TextAreaBuilder: ElementBuilder<Element = TextArea> {
+    fn disabled(self, disabled: bool) -> Self {
+        self.element().set_disabled(disabled);
+        self
+    }
+    fn multiline(self, multiline: bool) -> Self {
+        self.element().set_multiline(multiline);
+        self
+    }
+    fn text(self, text: &str) -> Self {
+        self.element().set_text(text);
+        self
+    }
+    fn ranged_styles(self, ranged_styles: RangedStyles) -> Self {
+        self.element().set_ranged_styles(ranged_styles);
+        self
+    }
+}
+impl<B: ElementBuilder<Element = TextArea>> TextAreaBuilder for B {}
 
 pub trait TextInputBuilder: ElementBuilder<Element = TextInput> {
     fn disabled(self, disabled: bool) -> Self {

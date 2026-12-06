@@ -6,7 +6,7 @@ use retgui::ResourceId;
 use retgui::elements::Audio;
 #[cfg(feature = "code_highlighting")]
 use retgui::elements::CodeEditor;
-use retgui::elements::{Button, Calendar, Checkbox, CheckboxGroup, Container, Dropdown, Image, Radio, RadioGroup, Slider, Text, TextInput, TinyVg, Window};
+use retgui::elements::{Button, Calendar, Checkbox, CheckboxGroup, Container, Dropdown, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window};
 
 use crate::Builder;
 
@@ -53,6 +53,10 @@ pub fn slider(thumb_size: f32) -> Builder<Slider> {
 /// Create a selectable text element with a given string.
 pub fn text(text: &str) -> Builder<Text> {
     Builder::new(Text::new(text))
+}
+
+pub fn text_area(text: &str) -> Builder<TextArea> {
+    Builder::new(TextArea::new(text))
 }
 
 pub fn text_input(text: &str) -> Builder<TextInput> {

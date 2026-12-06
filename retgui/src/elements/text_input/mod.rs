@@ -1,12 +1,8 @@
-mod text_input_state;
-
 use std::cell::RefCell;
 use std::ops::Deref;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
-
-use parley::BoundingBox;
 
 use retgui_primitives::Color;
 use retgui_primitives::geometry::{Rectangle, TrblRectangle};
@@ -23,7 +19,7 @@ use winit::window::{ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeR
 
 use crate::app::{ELEMENTS, request_apply_layout};
 use crate::elements::element_data::ElementData;
-use crate::elements::text_input::text_input_state::TextInputState;
+use crate::elements::text_editor_state::TextEditorState;
 use crate::elements::traits::clone_element;
 use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInternals};
 use crate::events::{Event, EventKind};
@@ -45,7 +41,7 @@ pub struct TextInputInner {
     pub(crate) element_data: ElementData,
     pub(crate) ranged_styles: Option<RangedStyles>,
     pub(crate) disabled: bool,
-    pub(crate) state: TextInputState,
+    pub(crate) state: TextEditorState,
     pub(crate) me: Weak<RefCell<Self>>,
 }
 
@@ -593,14 +589,12 @@ impl TextInputInner {
     pub fn new(text: &str) -> Rc<RefCell<Self>> {
         let default_style = TextInputInner::get_default_style();
 
-        let text_input_state = TextInputState::default();
-
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TextInputInner>>| {
             RefCell::new(TextInputInner {
                 element_data: ElementData::new(me.clone(), true),
                 ranged_styles: Some(RangedStyles::new(vec![])),
                 disabled: false,
-                state: text_input_state,
+                state: TextEditorState::new(&default_style),
                 me: me.clone(),
             })
         });
@@ -660,15 +654,6 @@ impl TextInputInner {
         self.mark_dirty();
         self
     }
-}
-
-fn parley_box_to_rect(bounding_box: BoundingBox) -> Rectangle {
-    Rectangle::new(
-        bounding_box.x0 as f32,
-        bounding_box.y0 as f32,
-        bounding_box.width() as f32,
-        bounding_box.height() as f32,
-    )
 }
 
 fn physical_text_scroll(scroll_y: f32, scroll_height: f32, scale_factor: f64) -> TextScroll {
