@@ -168,8 +168,8 @@ fn typing_undo_redo_and_new_edit_clears_redo() {
 #[test]
 fn unicode_paste_undo_redo() {
     history_case("paste_history", |test, window, input| {
-        let content = "\u{65e5}\u{672c}\u{8a9e} \u{1f600}\nsecond line";
-        test.set_clipboard_text(content);
+        let content = "\u{65e5}\u{672c}\u{8a9e} \u{1f600}second line";
+        test.set_clipboard_text("\u{65e5}\u{672c}\u{8a9e} \u{1f600}\r\n\u{2028}second\r \n\u{2029}line");
         send_key(test, window, "v", KeyCode::KeyV, action());
         assert_eq!(input.get_text(), content);
         for _ in 0..2 {

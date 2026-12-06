@@ -55,7 +55,7 @@ pub enum TextAreaMessage {
 }
 
 impl TextArea {
-    /// Creates a single line editable text input.
+    /// Creates an editable text area.
     pub fn new(text: &str) -> Self {
         Self {
             inner: TextAreaInner::new(text),
@@ -76,15 +76,6 @@ impl TextArea {
     /// Returns whether the element is disabled.
     pub fn get_disabled(&self) -> bool {
         self.inner.borrow().disabled
-    }
-
-    /// Returns whether the text input is multiline.
-    pub fn get_multiline(&self) -> bool {
-        self.inner.borrow().state.multiline
-    }
-
-    pub fn set_multiline(&self, multiline: bool) {
-        self.inner.borrow_mut().multiline(multiline);
     }
 
     /// Returns the text in the text input.
@@ -626,11 +617,6 @@ impl TextAreaInner {
     pub fn disabled(&mut self, disabled: bool) -> &mut Self {
         self.disabled = disabled;
         self.element_data.set_accessibility_enabled(!disabled);
-        self
-    }
-
-    pub fn multiline(&mut self, multiline: bool) -> &mut Self {
-        self.state.multiline = multiline;
         self
     }
 

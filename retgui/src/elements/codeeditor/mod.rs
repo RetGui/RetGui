@@ -14,7 +14,7 @@ use crate::elements::codeeditor::highlighter::compute_code_editor_style;
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
 use crate::elements::traits::clone_element;
-use crate::elements::{AsElement, DynElement, Element, ElementInternals, TextInput};
+use crate::elements::{AsElement, DynElement, Element, ElementInternals, TextArea};
 use crate::events::EventKind;
 use crate::layout::GummyTree;
 use crate::text::text_context::TextContext;
@@ -34,7 +34,7 @@ pub(crate) struct CodeEditorInner {
     element_data: ElementData,
     extension: String,
     theme: String,
-    text_input: TextInput,
+    text_area: TextArea,
     // TODO: Retain syntax_set and theme set.
 }
 
@@ -111,18 +111,18 @@ impl ElementInternals for CodeEditorInner {
 impl CodeEditor {
     pub fn new(code: &str, extension: &str, theme: &str) -> Self {
         println!("Extension: {}", extension);
-        let text_input = TextInput::new(code);
+        let text_area = TextArea::new(code);
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CodeEditorInner>>| {
             RefCell::new(CodeEditorInner {
                 element_data: ElementData::new(me.clone(), true),
                 extension: extension.to_string(),
                 theme: theme.to_string(),
-                text_input: text_input.clone(),
+                text_area: text_area.clone(),
             })
         });
         let mut inner_mut = inner.borrow_mut();
         inner_mut.element_data.create_layout_node(None);
-        inner_mut.push(DynElement::new(text_input.inner));
+        inner_mut.push(DynElement::new(text_area.inner));
         inner_mut.highlight();
         drop(inner_mut);
         Self { inner }
@@ -131,7 +131,7 @@ impl CodeEditor {
 
 impl CodeEditorInner {
     fn highlight(&mut self) {
-        let mut text = self.text_input.inner.borrow_mut();
+        let mut text = self.text_area.inner.borrow_mut();
         let code_editor = compute_code_editor_style(text.get_text(), None, None, &self.extension, &self.theme);
         text.set_ranged_styles(code_editor.ranged_styles);
         text.set_background_brush(Brush::Color(code_editor.background_color));

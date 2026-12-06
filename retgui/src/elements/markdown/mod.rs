@@ -8,7 +8,7 @@ use retgui_primitives::brush::Brush;
 use retgui_resource_manager::ResourceId;
 
 use crate::elements::traits::builder::ElementBuilder;
-use crate::elements::{CodeEditor, Container, DynElement, Element, Image, Text, TextInput};
+use crate::elements::{CodeEditor, Container, DynElement, Element, Image, Text, TextArea};
 use crate::style::{Display, FlexDirection, FontStyle, FontWeight, TextStyleProperty, Unit};
 use crate::text::RangedStyles;
 use crate::{Color, pct, px, rgb};
@@ -91,15 +91,15 @@ impl<'a> MarkdownRenderer<'a> {
         self.styled_text.text.push_str(text);
     }
 
-    pub fn push_rich_text(&mut self, text_input: Option<TextInput>) {
+    pub fn push_rich_text(&mut self, text_area: Option<TextArea>) {
         if self.styled_text.text.is_empty() {
             return;
         }
 
-        let mut text = if let Some(text_input) = text_input {
-            text_input.text(self.styled_text.text.as_str())
+        let mut text = if let Some(text_area) = text_area {
+            text_area.text(self.styled_text.text.as_str())
         } else {
-            TextInput::new(&self.styled_text.text)
+            TextArea::new(&self.styled_text.text)
                 .display(Display::Block)
                 .border_width_all(px(0))
                 .disabled(true)
@@ -256,11 +256,11 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                             HeadingLevel::H5 => 15,
                             HeadingLevel::H6 => 10,
                         };
-                        let text_input = TextInput::new("")
+                        let text_area = TextArea::new("")
                             .margin(px(margin), px(0), px(margin), px(0))
                             .border_width_all(px(0))
                             .disabled(true);
-                        renderer.push_rich_text(Some(text_input));
+                        renderer.push_rich_text(Some(text_area));
                         renderer.font_size = None;
                     }
                     TagEnd::BlockQuote(_) => {}

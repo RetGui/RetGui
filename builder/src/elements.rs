@@ -27,10 +27,6 @@ pub trait TextAreaBuilder: ElementBuilder<Element = TextArea> {
         self.element().set_disabled(disabled);
         self
     }
-    fn multiline(self, multiline: bool) -> Self {
-        self.element().set_multiline(multiline);
-        self
-    }
     fn text(self, text: &str) -> Self {
         self.element().set_text(text);
         self
@@ -45,10 +41,6 @@ impl<B: ElementBuilder<Element = TextArea>> TextAreaBuilder for B {}
 pub trait TextInputBuilder: ElementBuilder<Element = TextInput> {
     fn disabled(self, disabled: bool) -> Self {
         self.element().set_disabled(disabled);
-        self
-    }
-    fn multiline(self, multiline: bool) -> Self {
-        self.element().set_multiline(multiline);
         self
     }
     fn text(self, text: &str) -> Self {

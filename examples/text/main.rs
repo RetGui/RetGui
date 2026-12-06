@@ -1,4 +1,4 @@
-use retgui::elements::{Container, TextInput, Window};
+use retgui::elements::{Container, TextArea, Window};
 use retgui::rgb;
 use retgui::style::{AlignItems, Display, FlexDirection, JustifyContent, Overflow, Unit};
 
@@ -26,7 +26,7 @@ pub fn text() -> Container {
         .font_size(72.0)
         .color(rgb(50, 50, 50))
         .push(
-            TextInput::new(LOREM_IPSUM)
+            TextArea::new(LOREM_IPSUM)
                 .overflow_y(Overflow::Scroll)
                 .width(Unit::Px(600.0))
                 .height(Unit::Px(600.0))

@@ -29,6 +29,8 @@ use crate::style::{Animation, Display, Repeat, Style, TimingFunction, Unit};
 use crate::text::RangedStyles;
 use crate::text::text_context::TextContext;
 
+const LINE_BREAKS: [char; 4] = ['\r', '\n', '\u{2028}', '\u{2029}'];
+
 /// Editable text area.
 #[derive(Clone)]
 pub struct TextInput {
@@ -76,15 +78,6 @@ impl TextInput {
     /// Returns whether the element is disabled.
     pub fn get_disabled(&self) -> bool {
         self.inner.borrow().disabled
-    }
-
-    /// Returns whether the text input is multiline.
-    pub fn get_multiline(&self) -> bool {
-        self.inner.borrow().state.multiline
-    }
-
-    pub fn set_multiline(&self, multiline: bool) {
-        self.inner.borrow_mut().multiline(multiline);
     }
 
     /// Returns the text in the text input.
@@ -352,10 +345,11 @@ impl ElementInternals for TextInputInner {
                 } else {
                     keyboard_event.modifiers.control_key()
                 };
-                if action && matches!(&keyboard_event.key, Key::Character(c) if c.eq_ignore_ascii_case("v")) {
-                    self.request_paste();
-                } else {
-                    self.state.key_press(text_context, keyboard_event, &mut self.element_data);
+                match &keyboard_event.key {
+                    Key::Named(NamedKey::Enter) => {}
+                    Key::Character(c) if action && c.eq_ignore_ascii_case("v") => self.request_paste(),
+                    Key::Character(c) if c.contains(LINE_BREAKS) => self.insert_text(text_context, c),
+                    _ => self.state.key_press(text_context, keyboard_event, &mut self.element_data),
                 }
                 keyboard_event.stop_propagation();
             }
@@ -376,9 +370,13 @@ impl ElementInternals for TextInputInner {
                     self.state.ime_state.is_ime_active = false;
                     self.state.disable_ime(text_context);
                 }
-                Ime::Commit(text) => {
-                    self.state.insert_or_replace_selection(text_context, text);
-                    self.state.generate_text_changed_event(&self.element_data);
+                Ime::Commit(text) => self.insert_text(text_context, text),
+                Ime::Preedit(text, cursor) if text.contains(LINE_BREAKS) => {
+                    let filtered_offset = |byte_offset| {
+                        text[..text.floor_char_boundary(byte_offset)].split(LINE_BREAKS).map(str::len).sum()
+                    };
+                    let cursor = cursor.map(|(start, end)| (filtered_offset(start), filtered_offset(end)));
+                    self.state.ime_pre_edit(text_context, &text.replace(LINE_BREAKS, ""), &cursor);
                 }
                 Ime::Preedit(text, cursor) => self.state.ime_pre_edit(text_context, text, cursor),
                 Ime::DeleteSurrounding {
@@ -441,6 +439,7 @@ impl ElementInternals for TextInputInner {
     fn on_text_style_changed(&mut self) {
         let style = self.element_data.style.clone();
         self.state.set_style(&style);
+        self.disable_line_wrap();
     }
 
     fn animation_tick(&mut self, delta: Duration) {
@@ -465,6 +464,20 @@ impl ElementInternals for TextInputInner {
 }
 
 impl TextInputInner {
+    fn disable_line_wrap(&mut self) {
+        self.state.editor.edit_styles()
+            .insert(parley::StyleProperty::TextWrapMode(parley::TextWrapMode::NoWrap));
+    }
+
+    fn insert_text(&mut self, context: &mut TextContext, text: &str) {
+        let filtered = text.replace(LINE_BREAKS, "");
+        if !text.is_empty() && filtered.is_empty() {
+            return;
+        }
+        self.state.insert_or_replace_selection(context, &filtered);
+        self.state.generate_text_changed_event(&self.element_data);
+    }
+
     fn request_paste(&self) {
         let target = self.me.clone();
         let generation = self.state.editor().generation();
@@ -473,8 +486,7 @@ impl TextInputInner {
             let mut inner = target.borrow_mut();
             if inner.disabled || inner.state.editor().is_composing()
                 || inner.state.editor().generation() != generation { return; }
-            inner.state.insert_or_replace_selection(context, &text);
-            inner.state.generate_text_changed_event(&inner.element_data);
+            inner.insert_text(context, &text);
             inner.mark_dirty();
             inner.request_window_redraw();
             let value = inner.state.editor().raw_text().to_owned();
@@ -600,6 +612,7 @@ impl TextInputInner {
         });
         let mut inner_mut = inner.borrow_mut();
         inner_mut.element_data.style = default_style;
+        inner_mut.disable_line_wrap();
 
         {
             inner_mut.element_data.set_accessibility_role(issho::Role::TextInput);
@@ -629,11 +642,6 @@ impl TextInputInner {
         self
     }
 
-    pub fn multiline(&mut self, multiline: bool) -> &mut Self {
-        self.state.multiline = multiline;
-        self
-    }
-
     pub fn get_text(&self) -> &str {
         self.state.editor().raw_text()
     }
@@ -643,9 +651,10 @@ impl TextInputInner {
     /// Updates the text content immediately. Mark layout and render caches as dirty. Layout and
     /// render caches will be computed in the next layout/render pass.
     pub fn set_text(&mut self, text: &str) -> &mut Self {
-        self.state.set_text(text);
+        let text = text.replace(LINE_BREAKS, "");
+        self.state.set_text(&text);
         self.mark_dirty();
-        self.element_data.set_accessibility_value(text.to_owned());
+        self.element_data.set_accessibility_value(text);
         self
     }
 

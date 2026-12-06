@@ -32,7 +32,6 @@ use crate::text::text_context::TextContext;
 use crate::text::{RangedStyles, text_render_data};
 
 pub(crate) struct TextEditorState {
-    pub(crate) multiline: bool,
     pub(crate) gummy_id: Option<NodeId>,
     origin: Point,
 
@@ -68,7 +67,6 @@ pub(crate) struct TextEditorState {
 impl Clone for TextEditorState {
     fn clone(&self) -> Self {
         Self {
-            multiline: false,
             gummy_id: self.gummy_id,
             origin: self.origin,
             is_active: self.is_active,
@@ -101,7 +99,6 @@ impl TextEditorState {
         let style_set = editor.edit_styles();
         default_style.add_styles_to_style_set(style_set);
         Self {
-            multiline: false,
             gummy_id: None,
             origin: Default::default(),
             ime_state: ImeState::default(),

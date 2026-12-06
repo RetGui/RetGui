@@ -33,6 +33,27 @@ fn type_hello() {
 }
 
 #[test]
+fn single_line_input_strips_newlines_and_does_not_wrap() {
+    run("single_line_input", |test| {
+        let input = TextInput::new("a\r\u{2028}b\nc\r\n\u{2029}d").width(px(60));
+        assert_eq!(input.get_text(), "abcd");
+        input.set_text("one\r\n\u{2028}\u{2029}two");
+        assert_eq!(input.get_text(), "onetwo");
+        input.set_text("");
+        let window = Window::new_with_renderer("Single line", RendererType::VelloCPU)
+            .align_items(AlignItems::Center)
+            .push(input.clone());
+        test.open(&window, Size::new(800.0, 600.0));
+        test.click(&input);
+        test.type_text(&window, "A");
+        let height = input.get_computed_box_transformed().content_rectangle().height;
+        test.type_text(&window, " long\r\n line\n of\r text\u{2028} that exceeds\u{2029} the input width");
+        assert_eq!(input.get_text(), "A long line of text that exceeds the input width");
+        assert_eq!(input.get_computed_box_transformed().content_rectangle().height, height);
+    });
+}
+
+#[test]
 fn text_area_emits_text_input_changed() {
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -45,10 +66,11 @@ fn text_area_emits_text_input_changed() {
         let window = Window::new_with_renderer("Text area", RendererType::VelloCPU).push(area.clone());
         test.open(&window, Size::new(800.0, 600.0));
         test.click(&area);
-        test.type_text(&window, "Hello");
+        let text = "Hello\nworld\u{2028}line\u{2029}paragraph";
+        test.type_text(&window, text);
 
-        assert_eq!(area.get_text(), "Hello");
-        assert_eq!(values.borrow().as_slice(), &["Hello"]);
+        assert_eq!(area.get_text(), text);
+        assert_eq!(values.borrow().as_slice(), &[text]);
     });
 }
 
@@ -80,6 +102,9 @@ fn undo_redo_forward_delete_after_moving_left() {
         for (letter, code) in [("a", KeyCode::KeyA), ("b", KeyCode::KeyB), ("c", KeyCode::KeyC)] {
             press(Key::Character(letter.into()), code, ModifiersState::empty());
         }
+        assert_eq!(input.get_text(), "abc");
+
+        press(Key::Named(NamedKey::Enter), KeyCode::Enter, ModifiersState::empty());
         assert_eq!(input.get_text(), "abc");
 
         press(
