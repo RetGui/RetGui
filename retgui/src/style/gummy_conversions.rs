@@ -98,6 +98,9 @@ fn unit_to_gummy_dimension(unit: Unit) -> gummy::Dimension {
         Unit::Px(px) => gummy::Dimension::length(px),
         Unit::Percentage(percentage) => gummy::Dimension::percent(percentage / 100.0),
         Unit::Auto => gummy::Dimension::auto(),
+        Unit::MinContent => gummy::Dimension::min_content(),
+        Unit::MaxContent => gummy::Dimension::max_content(),
+        Unit::FitContent => gummy::Dimension::fit_content(),
     }
 }
 
@@ -106,6 +109,7 @@ fn unit_to_gummy_lengthpercentageauto(unit: Unit) -> gummy::LengthPercentageAuto
         Unit::Px(px) => gummy::LengthPercentageAuto::length(px),
         Unit::Percentage(percentage) => gummy::LengthPercentageAuto::percent(percentage / 100.0),
         Unit::Auto => gummy::LengthPercentageAuto::auto(),
+        _ => panic!("{unit} is not a valid value for LengthPercentageAuto"),
     }
 }
 
@@ -113,7 +117,7 @@ fn unit_to_gummy_length_percentage(unit: Unit) -> gummy::LengthPercentage {
     match unit {
         Unit::Px(px) => gummy::LengthPercentage::length(px),
         Unit::Percentage(percentage) => gummy::LengthPercentage::percent(percentage / 100.0),
-        Unit::Auto => panic!("Auto is not a valid value for LengthPercentage"),
+        _ => panic!("{unit} is not a valid value for LengthPercentage"),
     }
 }
 

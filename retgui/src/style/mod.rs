@@ -24,6 +24,9 @@ pub enum Unit {
     Px(f32),
     Percentage(f32),
     Auto,
+    MinContent,
+    MaxContent,
+    FitContent,
 }
 
 impl fmt::Display for Unit {
@@ -32,6 +35,9 @@ impl fmt::Display for Unit {
             Unit::Px(value) => write!(f, "{value}px"),
             Unit::Percentage(value) => write!(f, "{value}%"),
             Unit::Auto => write!(f, "auto"),
+            Unit::MinContent => write!(f, "min-content"),
+            Unit::MaxContent => write!(f, "max-content"),
+            Unit::FitContent => write!(f, "fit-content"),
         }
     }
 }
@@ -46,7 +52,7 @@ impl Unit {
         match self {
             Unit::Px(px) => *px,
             Unit::Percentage(pct) => *pct,
-            Unit::Auto => 0.0,
+            Unit::Auto | Unit::MinContent | Unit::MaxContent | Unit::FitContent => 0.0,
         }
     }
 }

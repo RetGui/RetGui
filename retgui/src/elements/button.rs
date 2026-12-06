@@ -19,6 +19,7 @@ use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementInternals};
 use crate::events::{ClickEvent, ClickTrigger, EventKind};
 use crate::layout::GummyTree;
+use crate::fit_content;
 use crate::text::text_context::TextContext;
 
 #[derive(Clone)]
@@ -152,6 +153,7 @@ impl Button {
             })
         });
         let mut inner_mut = inner.borrow_mut();
+        inner_mut.element_data.style.set_width(fit_content());
         inner_mut.element_data.create_layout_node(None);
         inner_mut.element_data.set_accessibility_role(Role::Button);
         drop(inner_mut);

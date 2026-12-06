@@ -26,3 +26,15 @@ where
 pub const fn auto() -> Unit {
     Unit::Auto
 }
+
+pub const fn min_content() -> Unit {
+    Unit::MinContent
+}
+
+pub const fn max_content() -> Unit {
+    Unit::MaxContent
+}
+
+pub const fn fit_content() -> Unit {
+    Unit::FitContent
+}

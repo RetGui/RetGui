@@ -636,7 +636,7 @@ impl Style {
 fn outline_unit_to_px(unit: Unit) -> f32 {
     match unit {
         Unit::Px(value) => value.max(0.0),
-        Unit::Percentage(_) | Unit::Auto => 0.0,
+        _ => 0.0,
     }
 }
 

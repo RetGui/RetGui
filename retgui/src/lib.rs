@@ -16,7 +16,7 @@ pub use winit;
 pub use crate::app::App;
 pub use crate::options::RetGuiOptions;
 pub use crate::utils::retgui_error::RetGuiError;
-pub use crate::utils::style_helpers::{auto, pct, px, rgb, rgba};
+pub use crate::utils::style_helpers::{auto, fit_content, max_content, min_content, pct, px, rgb, rgba};
 
 #[cfg(target_os = "android")]
 use std::cell::RefCell;
