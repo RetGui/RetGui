@@ -13,7 +13,7 @@ use crate::app::queue_event;
 use crate::elements::scrollable::{ScrollOptions, ScrollState};
 use crate::elements::{AsElement, DynElement};
 use crate::events::PointerId;
-use crate::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, UnfocusEvent};
+use crate::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, UnfocusEvent};
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Underline, Unit};
 
 pub trait Element: Clone + AsElement {
@@ -97,6 +97,11 @@ pub trait Element: Clone + AsElement {
     /// Adds a text intput changed listener.
     fn add_text_input_changed_listener(&self, on_text_input_changed: impl Fn(&mut TextInputChangedEvent) + 'static) {
         self.with_mut(|element| element.on_text_input_changed(Rc::new(on_text_input_changed)));
+    }
+
+    /// Runs when the user presses Enter in a single-line text input.
+    fn add_text_input_submitted_listener(&self, on_text_input_submitted: impl Fn(&mut TextInputSubmittedEvent) + 'static) {
+        self.with_mut(|element| element.on_text_input_submitted(Rc::new(on_text_input_submitted)));
     }
 
     /// Sets the element's user based id.

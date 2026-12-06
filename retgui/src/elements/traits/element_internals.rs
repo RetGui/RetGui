@@ -19,7 +19,7 @@ use crate::elements::scrollable::{ScrollState, draw_scrollbar};
 use crate::elements::{DynElement, ElementData, ScrollOptions, WindowInternal};
 use crate::events::{PointerId};
 use crate::events::pointer_capture::PointerCapture;
-use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, DropdownItemSelectedHandler, EventCallback, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, FocusHandler, KeyboardInputHandler, PointerCaptureHandler, PointerEnterHandler, PointerEventHandler, PointerLeaveHandler, PointerUpdateHandler, RadioValueChangedHandler, ScrollHandler, SliderValueChangedHandler, TextInputChangedHandler, UnfocusEvent, UnfocusHandler};
+use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, DropdownItemSelectedHandler, EventCallback, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, FocusHandler, KeyboardInputHandler, PointerCaptureHandler, PointerEnterHandler, PointerEventHandler, PointerLeaveHandler, PointerUpdateHandler, RadioValueChangedHandler, ScrollHandler, SliderValueChangedHandler, TextInputChangedHandler, TextInputSubmittedHandler, UnfocusEvent, UnfocusHandler};
 use crate::layout::GummyTree;
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, Style, StyleVariant, TextAlign, Underline, Unit};
 use crate::text::text_context::TextContext;
@@ -532,6 +532,13 @@ pub trait ElementInternals: ElementData + Any + Drop {
     fn on_text_input_changed(&mut self, on_text_input_changed: TextInputChangedHandler) {
         self.add_event_listener(
             EventCallbackKind::TextInputChanged(on_text_input_changed),
+            EventListenerOptions::default(),
+        );
+    }
+
+    fn on_text_input_submitted(&mut self, on_text_input_submitted: TextInputSubmittedHandler) {
+        self.add_event_listener(
+            EventCallbackKind::TextInputSubmitted(on_text_input_submitted),
             EventListenerOptions::default(),
         );
     }

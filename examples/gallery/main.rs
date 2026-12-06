@@ -52,15 +52,16 @@ pub fn animations() -> Text {
 pub fn text_input() -> Container {
     let container = Container::new();
 
-    let text_input = TextInput::new("An element for text input")
+    let text_area = TextArea::new("An element for text input")
         .width(px(200.0))
         .height(px(200.0));
     let sample = "First line\nSecond line\nThird line";
+    let submitted_text = Text::new("Press Enter to show the text here.");
 
     container
         .display(Display::Block)
         .push(title("Text Input"))
-        .push(text_input.clone())
+        .push(text_area.clone())
         .push(
             Button::new()
                 .padding(px(5.0), px(15.0), px(5.0), px(15.0))
@@ -68,13 +69,17 @@ pub fn text_input() -> Container {
                 .background_color(Color::from_rgb8(35, 127, 183))
                 .push(Text::new("set_text").color(Color::WHITE).selectable(false))
                 .on_click(move |_| {
-                    text_input.set_text("foo");
+                    text_area.set_text("foo");
                 }),
         )
         .push(Text::new("TextInput (single line)").margin_vertical(px(6.0)))
-        .push(TextInput::new(sample).width(px(200.0)))
+        .push(TextInput::new(sample).width(px(200.0)).on_text_input_submitted({
+            let submitted_text = submitted_text.clone();
+            move |event| submitted_text.set_text(&event.value)
+        }))
+        .push(submitted_text)
         .push(Text::new("TextArea (multiline)").margin_vertical(px(6.0)))
-        .push(TextArea::new(sample).width(px(200.0)).height(px(96.0)))
+        .push(TextArea::new(sample).width(px(200.0)).height(px(96.0)).overflow_y(Overflow::Scroll))
 }
 
 pub fn dropdown() -> Container {

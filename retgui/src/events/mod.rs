@@ -400,6 +400,21 @@ impl TextInputChangedEvent {
 }
 
 #[derive(Clone)]
+pub struct TextInputSubmittedEvent {
+    base: BaseEvent,
+    pub value: String,
+}
+
+impl TextInputSubmittedEvent {
+    pub fn new(target: DynElement, value: String) -> Self {
+        Self {
+            base: BaseEvent::new(target),
+            value,
+        }
+    }
+}
+
+#[derive(Clone)]
 pub struct LinkClickedEvent {
     base: BaseEvent,
     pub url: String,
@@ -681,6 +696,16 @@ impl Event for TextInputChangedEvent {
     }
 }
 
+impl Event for TextInputSubmittedEvent {
+    fn base(&self) -> &BaseEvent {
+        &self.base
+    }
+
+    fn base_mut(&mut self) -> &mut BaseEvent {
+        &mut self.base
+    }
+}
+
 impl Event for LinkClickedEvent {
     fn base(&self) -> &BaseEvent {
         &self.base
@@ -789,6 +814,7 @@ pub type RadioValueChangedHandler = Rc<dyn Fn(&mut RadioValueChangedEvent)>;
 pub type ScrollHandler = Rc<dyn Fn(&mut ScrollEvent)>;
 pub type SliderValueChangedHandler = Rc<dyn Fn(&mut SliderValueChangedEvent)>;
 pub type TextInputChangedHandler = Rc<dyn Fn(&mut TextInputChangedEvent)>;
+pub type TextInputSubmittedHandler = Rc<dyn Fn(&mut TextInputSubmittedEvent)>;
 pub type UnfocusHandler = Rc<dyn Fn(&mut UnfocusEvent)>;
 pub type UserEventData = dyn Any;
 
@@ -812,6 +838,7 @@ pub enum EventCallbackKind {
     Scroll(ScrollHandler),
     SliderValueChanged(SliderValueChangedHandler),
     TextInputChanged(TextInputChangedHandler),
+    TextInputSubmitted(TextInputSubmittedHandler),
     Unfocus(UnfocusHandler),
 }
 
@@ -847,6 +874,7 @@ pub enum EventKind {
     Scroll(ScrollEvent),
     Ime(ImeEvent),
     TextInputChanged(TextInputChangedEvent),
+    TextInputSubmitted(TextInputSubmittedEvent),
     LinkClicked(LinkClickedEvent),
     DropdownToggled(DropdownToggledEvent),
     DropdownItemSelected(DropdownItemSelectedEvent),
@@ -904,6 +932,7 @@ impl Event for EventKind {
             Self::Scroll(event) => event.base(),
             Self::Ime(event) => event.base(),
             Self::TextInputChanged(event) => event.base(),
+            Self::TextInputSubmitted(event) => event.base(),
             Self::LinkClicked(event) => event.base(),
             Self::DropdownToggled(event) => event.base(),
             Self::DropdownItemSelected(event) => event.base(),
@@ -934,6 +963,7 @@ impl Event for EventKind {
             Self::Scroll(event) => event.base_mut(),
             Self::Ime(event) => event.base_mut(),
             Self::TextInputChanged(event) => event.base_mut(),
+            Self::TextInputSubmitted(event) => event.base_mut(),
             Self::LinkClicked(event) => event.base_mut(),
             Self::DropdownToggled(event) => event.base_mut(),
             Self::DropdownItemSelected(event) => event.base_mut(),

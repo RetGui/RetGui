@@ -4,7 +4,7 @@ use retgui::Color;
 use retgui::Gradient;
 use retgui::elements::Element;
 use retgui::elements::{AsElement, ScrollOptions};
-use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, UnfocusEvent};
+use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, UnfocusEvent};
 use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
 
 use crate::component::{IntoElement, event_handler};
@@ -55,6 +55,11 @@ pub trait ElementBuilder: Sized {
 
     fn on_text_input_changed<Message: 'static>(self, on_text_input_changed: impl Fn(&mut TextInputChangedEvent) -> Message + 'static) -> Self {
         self.element().add_text_input_changed_listener(event_handler(on_text_input_changed));
+        self
+    }
+
+    fn on_text_input_submitted<Message: 'static>(self, on_text_input_submitted: impl Fn(&mut TextInputSubmittedEvent) -> Message + 'static) -> Self {
+        self.element().add_text_input_submitted_listener(event_handler(on_text_input_submitted));
         self
     }
 

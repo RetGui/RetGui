@@ -17,12 +17,12 @@ use winit::event::{Ime, MouseButton as PointerButton};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData};
 
-use crate::app::{ELEMENTS, request_apply_layout};
+use crate::app::{ELEMENTS, queue_event, request_apply_layout};
 use crate::elements::element_data::ElementData;
 use crate::elements::text_editor_state::TextEditorState;
 use crate::elements::traits::clone_element;
 use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInternals};
-use crate::events::{Event, EventKind};
+use crate::events::{Event, EventKind, TextInputSubmittedEvent};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextInputContext, LayoutContext, TextHashKey};
 use crate::style::{Animation, Display, Repeat, Style, TimingFunction, Unit};
@@ -353,7 +353,15 @@ impl ElementInternals for TextInputInner {
                     keyboard_event.modifiers.control_key()
                 };
                 match &keyboard_event.key {
-                    Key::Named(NamedKey::Enter) => {}
+                    Key::Named(NamedKey::Enter) => {
+                        if !keyboard_event.repeat {
+                            let target = self.element_data.me.upgrade().unwrap();
+                            queue_event(EventKind::TextInputSubmitted(TextInputSubmittedEvent::new(
+                                DynElement::new(target),
+                                self.get_text().to_owned(),
+                            )));
+                        }
+                    }
                     Key::Character(c) if action && c.eq_ignore_ascii_case("v") => self.request_paste(),
                     Key::Character(c) if c.contains(LINE_BREAKS) => self.insert_text(text_context, c),
                     _ => self.state.key_press(text_context, keyboard_event, &mut self.element_data),
@@ -383,7 +391,7 @@ impl ElementInternals for TextInputInner {
                         text[..text.floor_char_boundary(byte_offset)].split(LINE_BREAKS).map(str::len).sum()
                     };
                     let cursor = cursor.map(|(start, end)| (filtered_offset(start), filtered_offset(end)));
-                    self.state.ime_pre_edit(text_context, &text.replace(LINE_BREAKS, ""), &cursor);
+                    self.state.ime_pre_edit(text_context, &text.replace(LINE_BREAKS, " "), &cursor);
                 }
                 Ime::Preedit(text, cursor) => self.state.ime_pre_edit(text_context, text, cursor),
                 Ime::DeleteSurrounding {
@@ -519,7 +527,7 @@ impl TextInputInner {
     }
 
     fn insert_text(&mut self, context: &mut TextContext, text: &str) {
-        let filtered = text.replace(LINE_BREAKS, "");
+        let filtered = text.replace(LINE_BREAKS, " ");
         if !text.is_empty() && filtered.is_empty() {
             return;
         }
@@ -702,7 +710,7 @@ impl TextInputInner {
     /// Updates the text content immediately. Mark layout and render caches as dirty. Layout and
     /// render caches will be computed in the next layout/render pass.
     pub fn set_text(&mut self, text: &str) -> &mut Self {
-        let text = text.replace(LINE_BREAKS, "");
+        let text = text.replace(LINE_BREAKS, " ");
         self.state.set_text(&text);
         self.mark_dirty();
         self.element_data.set_accessibility_value(text);
