@@ -10,7 +10,7 @@ use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Con
 use retgui::events::Event;
 use retgui::geometry::Point;
 use retgui::style::{AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame, Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction};
-use retgui::{Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, pct, px, retgui_main, rgb, rgba};
+use retgui::{Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, fit_content, max_content, min_content, pct, px, retgui_main, rgb, rgba};
 
 use retgui_builder::{CalendarBuilder, DropdownBuilder, ElementBuilder, RadioBuilder, SliderBuilder, TextBuilder};
 
@@ -221,7 +221,8 @@ fn weather_description(code: u8) -> &'static str {
 
 pub fn async_weather() -> Container {
     let status = Text::new("Click the button for the current conditions.")
-        .width(px(280.0))
+        .width(fit_content())
+        .max_width(px(280.0))
         .font_size(14.0);
 
     let status_for_handler = status.clone();
@@ -478,7 +479,6 @@ pub fn scrollable() -> Container {
         .push(scrollable_container.clone())
         .push(
             Button::new()
-                .width(px(120.0))
                 .background_color(Color::from_rgb8(35, 127, 183))
                 .on_click(move |_e| {
                     scrollable_container.clone().scroll_to_top();
@@ -506,6 +506,8 @@ pub fn radio_buttons() -> Container {
         .push(title("Radio Button"))
         .push(
             RadioGroup::new("Pick a color")
+                .width(fit_content())
+                .max_width(pct(100))
                 .display(Display::Flex)
                 .flex_direction(FlexDirection::Column)
                 .justify_content(JustifyContent::Center)
@@ -533,6 +535,7 @@ pub fn checkbox() -> Container {
         .push(title("Checkbox"))
         .push(
             CheckboxGroup::new("Select your favorite foods")
+                .width(fit_content())
                 .on_checkbox_toggled(move |event| {
                     println!("checkbox toggled: {} - {}", event.label, event.status);
                 })
@@ -667,7 +670,8 @@ fn sidebar() -> Container {
         .display(Display::Flex)
         .flex_direction(FlexDirection::Column)
         .flex_shrink(0.0)
-        .width(px(220.0))
+        .width(max_content())
+        .max_width(pct(40))
         .height(pct(100))
         .padding(px(12.0), px(8.0), px(12.0), px(8.0))
         .row_gap(px(3.0))
@@ -682,6 +686,7 @@ fn content_pane() -> Container {
         .display(Display::Flex)
         .flex_direction(FlexDirection::Column)
         .flex_grow(1.0)
+        .min_width(px(0))
         .width(pct(100))
         .height(pct(100))
         .overflow(Overflow::Clip, Overflow::Clip)

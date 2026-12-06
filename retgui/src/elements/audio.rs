@@ -29,7 +29,7 @@ use crate::events::EventKind;
 use crate::layout::GummyTree;
 use crate::style::{AlignItems, Display, Unit};
 use crate::text::text_context::TextContext;
-use crate::{Color, rgb};
+use crate::{Color, fit_content, pct, rgb};
 
 #[derive(Clone)]
 pub struct SoundData {
@@ -177,6 +177,8 @@ impl Audio {
         let inner3 = inner.clone();
         let inner4 = inner.clone();
         let mut inner_mut = inner.borrow_mut();
+        inner_mut.set_width(fit_content());
+        inner_mut.set_max_width(pct(100));
         inner_mut.set_height(Unit::Px(24.0));
         inner_mut.set_align_items(AlignItems::Center);
         inner_mut.set_background_brush(Brush::Color(rgb(72, 72, 72)));

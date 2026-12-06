@@ -26,7 +26,7 @@ use crate::layout::GummyTree;
 use crate::layout::layout::Layout;
 use crate::style::{AlignItems, BoxShadow, Display, FlexDirection, Overflow, Position, Style, Unit};
 use crate::text::text_context::TextContext;
-use crate::{auto, px, rgba};
+use crate::{auto, max_content, px, rgba};
 
 /// An element to select a single item from a collapsable vertical list of options.
 ///
@@ -586,7 +586,7 @@ impl Dropdown {
             .floating_window
             .style
             .set_overflow([Overflow::Visible, Overflow::Scroll]);
-        inner.borrow_mut().floating_window.style.set_height(px(120.0));
+        inner.borrow_mut().floating_window.style.set_height(max_content());
         inner.borrow_mut().floating_window.style.set_max_height(px(100.0));
         inner
             .borrow_mut()

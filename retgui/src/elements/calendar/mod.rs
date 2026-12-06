@@ -24,7 +24,7 @@ use crate::events::{CalendarDateSelectedEvent, Event, EventCallbackKind, EventKi
 use crate::layout::GummyTree;
 use crate::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
 use crate::text::text_context::TextContext;
-use crate::{px, rgb};
+use crate::{fit_content, px, rgb};
 
 #[derive(Clone)]
 pub struct Calendar {
@@ -228,6 +228,7 @@ impl Calendar {
         let mut inner_mut = inner.borrow_mut();
         inner_mut.setup_years();
         inner_mut.setup_months();
+        inner_mut.element_data.style.set_width(fit_content());
         inner_mut.element_data.create_layout_node(None);
 
         let mut current_header_day = inner_mut.first_day;

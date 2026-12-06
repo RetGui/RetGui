@@ -3,7 +3,7 @@ use std::rc::Rc;
 use retgui::elements::{AsElement, Container, Element, Text, Window};
 use retgui::events::{Event, PointerEnterEvent, PointerLeaveEvent};
 use retgui::style::{AlignItems, Display, FlexDirection, JustifyContent, Overflow, Position, Unit};
-use retgui::{Color, pct};
+use retgui::{Color, fit_content, pct};
 
 use retgui_builder::ElementBuilder;
 
@@ -37,7 +37,7 @@ fn event_log() -> (Container, Rc<dyn Fn(String)>) {
         .border_width_all(Unit::Px(1.0))
         .border_radius_all((6.0, 6.0))
         .padding(Unit::Px(10.0), Unit::Px(25.0), Unit::Px(10.0), Unit::Px(25.0))
-        .width(Unit::Px(90.0))
+        .width(fit_content())
         .on_click(move |_e| {
             let to_remove = event_log_copy.get_children();
             for child in to_remove {
@@ -67,7 +67,8 @@ fn pointer_capture_example() -> Container {
     let draggable_text = draggable_text_clone
         .clone()
         .display(Display::Flex)
-        .width(Unit::Px(100.0))
+        .width(fit_content())
+        .padding_horizontal(Unit::Px(8.0))
         .color(Color::WHITE)
         .background_color(Color::from_rgba8(40, 40, 255, 100))
         .on_pointer_button_down(|event| {
