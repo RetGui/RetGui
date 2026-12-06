@@ -13,7 +13,6 @@ pub trait ElementBuilder: Sized {
     type Element: Element;
     fn element(&self) -> Self::Element;
 
-    /// Appends an existing element or builds and appends a component's retained root.
     fn push<Root: AsElement, const IS_COMPONENT: bool>(self, child: impl IntoElement<Root, IS_COMPONENT>) -> Self {
         self.element().push_child(child.into_element());
         self
