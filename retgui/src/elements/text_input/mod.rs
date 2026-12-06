@@ -67,8 +67,13 @@ impl TextInput {
     }
 
     /// Disables the text input.
-    pub(crate) fn disabled(self, disabled: bool) -> Self {
+    pub fn set_disabled(&self, disabled: bool) {
         self.inner.borrow_mut().disabled(disabled);
+    }
+
+    #[cfg(feature = "markdown")]
+    pub(crate) fn disabled(self, disabled: bool) -> Self {
+        self.set_disabled(disabled);
         self
     }
 
@@ -82,9 +87,8 @@ impl TextInput {
         self.inner.borrow().state.multiline
     }
 
-    pub(crate) fn multiline(self, multiline: bool) -> Self {
+    pub fn set_multiline(&self, multiline: bool) {
         self.inner.borrow_mut().multiline(multiline);
-        self
     }
 
     /// Returns the text in the text input.
@@ -98,14 +102,24 @@ impl TextInput {
     ///
     /// Updates the text content immediately. Mark layout and render caches as dirty. Layout and
     /// render caches will be computed in the next layout/render pass.
-    pub(crate) fn text(self, text: &str) -> Self {
+    pub fn set_text(&self, text: &str) {
         self.inner.borrow_mut().set_text(text);
+    }
+
+    #[cfg(feature = "markdown")]
+    pub(crate) fn text(self, text: &str) -> Self {
+        self.set_text(text);
         self
     }
 
     /// Styles the text along ranges.
-    pub(crate) fn ranged_styles(self, ranged_styles: RangedStyles) -> Self {
+    pub fn set_ranged_styles(&self, ranged_styles: RangedStyles) {
         self.inner.borrow_mut().set_ranged_styles(ranged_styles);
+    }
+
+    #[cfg(feature = "markdown")]
+    pub(crate) fn ranged_styles(self, ranged_styles: RangedStyles) -> Self {
+        self.set_ranged_styles(ranged_styles);
         self
     }
 
@@ -659,21 +673,4 @@ fn parley_box_to_rect(bounding_box: BoundingBox) -> Rectangle {
 
 fn physical_text_scroll(scroll_y: f32, scroll_height: f32, scale_factor: f64) -> TextScroll {
     TextScroll::new(scroll_y * scale_factor as f32, scroll_height * scale_factor as f32)
-}
-
-impl TextInput {
-    pub fn set_disabled(&self, disabled: bool) {
-        self.clone().disabled(disabled);
-    }
-    pub fn set_multiline(&self, multiline: bool) {
-        self.clone().multiline(multiline);
-    }
-}
-
-impl TextInput {
-    pub fn set_text(&self, text: &str) { self.clone().text(text); }
-}
-
-impl TextInput {
-    pub fn set_ranged_styles(&self, ranged_styles: RangedStyles) { self.clone().ranged_styles(ranged_styles); }
 }

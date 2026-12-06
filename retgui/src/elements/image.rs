@@ -133,9 +133,8 @@ impl Image {
     }
 
     /// Sets the resource id.
-    pub fn set_resource(self, resource_id: ResourceId) -> Self {
+    pub fn set_resource(&self, resource_id: ResourceId) {
         self.inner.borrow_mut().set_resource(resource_id);
-        self
     }
 
     /// Sets the resource. If the resource is not yet loaded, it will be loaded asynchronously.

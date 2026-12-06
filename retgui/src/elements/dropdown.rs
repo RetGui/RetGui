@@ -632,14 +632,11 @@ impl Dropdown {
         Self { inner }
     }
 
-    pub(crate) fn selected_item(self, index: usize) -> Self {
-        let binding = self.inner.clone();
-        let mut inner = binding.borrow_mut();
-        inner.set_selected_element(index);
-        self
+    pub fn set_selected_item(&self, index: usize) {
+        self.inner.borrow_mut().set_selected_element(index);
     }
 
-    pub fn get_selected_item(self) -> Option<usize> {
+    pub fn get_selected_item(&self) -> Option<usize> {
         self.inner.borrow().selected_element_index
     }
 }
@@ -931,11 +928,5 @@ impl DropdownInner {
             DynElement::new(target),
             index,
         )));
-    }
-}
-
-impl Dropdown {
-    pub fn set_selected_item(&self, index: usize) {
-        self.clone().selected_item(index);
     }
 }

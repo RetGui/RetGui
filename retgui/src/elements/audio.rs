@@ -148,16 +148,16 @@ impl Audio {
             .color(Color::WHITE)
             .width(Unit::Px(16.0))
             .height(Unit::Px(16.0));
-        let track = Slider::new(16.0)
-            .width(Unit::Px(200.0))
-            .thumb_color(Brush::Color(Color::WHITE));
-        let volume_track = Slider::new(16.0)
-            .thumb_color(Brush::Color(Color::WHITE))
-            .min(0.0)
-            .max(100.0)
-            .value(100.0)
-            .step(1.0);
-        let duration = Text::new("").set_selectable(false).line_height(0.5).color(Color::WHITE);
+        let track = Slider::new(16.0).width(Unit::Px(200.0));
+        track.set_thumb_color(Brush::Color(Color::WHITE));
+        let volume_track = Slider::new(16.0);
+        volume_track.set_thumb_color(Brush::Color(Color::WHITE));
+        volume_track.set_min(0.0);
+        volume_track.set_max(100.0);
+        volume_track.set_value(100.0);
+        volume_track.set_step(1.0);
+        let duration = Text::new("").line_height(0.5).color(Color::WHITE);
+        duration.set_selectable(false);
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<AudioInner>>| {
             RefCell::new(AudioInner {
                 element_data: ElementData::new(me.clone(), true),
@@ -214,9 +214,8 @@ impl Audio {
         Self { inner }
     }
 
-    pub(crate) fn controls(self, controls: bool) -> Self {
+    pub fn set_controls(&self, controls: bool) {
         self.inner.borrow_mut().set_controls(controls);
-        self
     }
 
     pub fn play(self) -> Self {
@@ -285,11 +284,11 @@ impl AudioInner {
         let mut sound: Sound = ctx.engine.new_sound_from_file(path).unwrap();
         let end_notifier = sound.set_end_callback().unwrap();
         let duration = sound.length_seconds().unwrap_or_default() as f64;
-        self.track.clone().max(duration);
+        self.track.set_max(duration);
 
         let current_time = sound.cursor_seconds().unwrap() as u32;
         let time = format_time(current_time, duration as u32);
-        self.duration.clone().set_text(&time);
+        self.duration.set_text(&time);
         // Todo: Clean up old sound data
         self.sound_data = Some(SoundData {
             sound: Rc::new(RefCell::new(sound)),
@@ -306,7 +305,7 @@ impl AudioInner {
         if let Some(sound_data) = &self.sound_data {
             sound_data.end_notifier.clear();
             self.play_button.clone().accessibility_name("pause");
-            self.play_button_icon.clone().resource_id(self.pause_icon.clone());
+            self.play_button_icon.set_resource_id(self.pause_icon.clone());
             sound_data
                 .sound
                 .borrow_mut()
@@ -331,7 +330,7 @@ impl AudioInner {
 
     fn pause(&mut self) {
         self.play_button.clone().accessibility_name("play");
-        self.play_button_icon.clone().resource_id(self.play_icon.clone());
+        self.play_button_icon.set_resource_id(self.play_icon.clone());
         if let Some(sound_data) = &self.sound_data {
             sound_data
                 .sound
@@ -359,17 +358,16 @@ impl AudioInner {
         if let Some(sound_data) = &self.sound_data {
             let sound = sound_data.sound.borrow_mut();
             let current_time = sound.cursor_seconds().unwrap() as f64;
-            let track = self.track.clone();
 
-            if track.get_value() != current_time {
-                track.value(current_time);
+            if self.track.get_value() != current_time {
+                self.track.set_value(current_time);
                 let total_time = sound.length_seconds().unwrap() as u32;
                 let time = format_time(current_time as u32, total_time);
-                self.duration.clone().set_text(&time);
+                self.duration.set_text(&time);
             }
             sound_data.end_notifier.take_with(|| {
                 self.play_button.clone().accessibility_name("play");
-                self.play_button_icon.clone().resource_id(self.play_icon.clone());
+                self.play_button_icon.set_resource_id(self.play_icon.clone());
             });
             self.request_window_redraw();
         }
@@ -405,8 +403,4 @@ fn format_time(current_time: u32, total_time: u32) -> String {
             current_minutes, current_seconds, total_minutes, total_seconds
         )
     }
-}
-
-impl Audio {
-    pub fn set_controls(&self, controls: bool) { self.clone().controls(controls); }
 }

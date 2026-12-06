@@ -11,7 +11,7 @@ use crate::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
 
 pub(crate) trait ElementBuilder: Sized {
     type Element: Element;
-    fn element(&self) -> Self::Element;
+    fn element(&self) -> &Self::Element;
 
     #[cfg(test)]
     fn on_pointer_button_up(self, on_pointer_button_up: impl Fn(&mut PointerButtonEvent) + 'static) -> Self {
@@ -94,11 +94,6 @@ pub(crate) trait ElementBuilder: Sized {
         self
     }
 
-    fn font_size(self, font_size: f32) -> Self {
-        self.element().set_font_size(font_size);
-        self
-    }
-
     #[cfg(feature = "audio")]
     fn line_height(self, line_height: f32) -> Self {
         self.element().set_line_height(line_height);
@@ -146,7 +141,7 @@ pub(crate) trait ElementBuilder: Sized {
 impl<E: Element> ElementBuilder for E {
     type Element = E;
 
-    fn element(&self) -> E {
-        self.clone()
+    fn element(&self) -> &E {
+        self
     }
 }

@@ -316,9 +316,8 @@ impl Text {
     }
 
     /// Set whether the text is selectable.
-    pub fn set_selectable(self, selectable: bool) -> Self {
+    pub fn set_selectable(&self, selectable: bool) {
         self.inner.borrow_mut().set_selectable(selectable);
-        self
     }
 
     /// Return whether the text is selectable.
@@ -332,15 +331,13 @@ impl Text {
     }
 
     /// Set the content of the text. Layout and render will happen during the next frame.
-    pub fn set_text(self, text: &str) -> Self {
+    pub fn set_text(&self, text: &str) {
         self.inner.borrow_mut().set_text(text);
-        self
     }
 
     /// Set the content of the text. Layout and render will happen during the next frame.
-    pub fn set_text_smol_str(self, text: SmolStr) -> Self {
+    pub fn set_text_smol_str(&self, text: SmolStr) {
         self.inner.borrow_mut().set_text_smol_str(text);
-        self
     }
 }
 

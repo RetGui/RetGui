@@ -299,7 +299,7 @@ impl Radio {
     }
 
     /// Hide the default circle radio button.
-    pub fn set_hide_radio(&mut self, value: bool) {
+    pub fn set_hide_radio(&self, value: bool) {
         // TODO: Hide in gummy.
         let mut inner = self.inner.borrow_mut();
         inner.hide_radio = value;

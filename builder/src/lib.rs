@@ -47,16 +47,16 @@ impl<E: Element> IntoBuilder for E {}
 impl<E: Element> ElementBuilder for Builder<E> {
     type Element = E;
 
-    fn element(&self) -> E {
-        self.element.clone()
+    fn element(&self) -> &E {
+        &self.element
     }
 }
 
 impl<E: Element> ElementBuilder for E {
     type Element = E;
 
-    fn element(&self) -> E {
-        self.clone()
+    fn element(&self) -> &E {
+        self
     }
 }
 

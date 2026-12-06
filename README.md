@@ -94,7 +94,7 @@ impl Component<Container> for Counter {
             CounterMessage::Increment => self.count += 1,
             CounterMessage::Decrement => self.count -= 1,
         }
-        self.count_text.clone().set_text(&format!("Count: {}", self.count));
+        self.count_text.set_text(&format!("Count: {}", self.count));
     }
 }
 

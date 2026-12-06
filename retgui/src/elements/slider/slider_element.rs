@@ -65,103 +65,92 @@ impl Slider {
         }
     }
 
-    pub(crate) fn value(self, value: f64) -> Self {
+    pub fn set_value(&self, value: f64) {
         self.inner.borrow_mut().set_value(value);
-        self
     }
 
     pub fn get_value(&self) -> f64 {
         self.inner.borrow().get_value()
     }
 
-    pub(crate) fn step(self, value: f64) -> Self {
+    pub fn set_step(&self, value: f64) {
         self.inner.borrow_mut().set_step(value);
-        self
     }
 
     pub fn get_step(&self) -> f64 {
         self.inner.borrow().get_step()
     }
 
-    pub(crate) fn min(self, min: f64) -> Self {
+    pub fn set_min(&self, min: f64) {
         self.inner.borrow_mut().set_min(min);
-        self
     }
 
     pub fn get_min(&self) -> f64 {
         self.inner.borrow().get_min()
     }
 
-    pub(crate) fn max(self, max: f64) -> Self {
+    pub fn set_max(&self, max: f64) {
         self.inner.borrow_mut().set_max(max);
-        self
     }
 
     pub fn get_max(&self) -> f64 {
         self.inner.borrow().get_max()
     }
 
-    pub(crate) fn direction(self, direction: SliderDirection) -> Self {
+    pub fn set_direction(&self, direction: SliderDirection) {
         self.inner.borrow_mut().set_direction(direction);
-        self
     }
 
     pub fn get_direction(&self) -> SliderDirection {
         self.inner.borrow().get_direction()
     }
 
-    pub(crate) fn thumb_size(self, thumb_size: f64) -> Self {
+    pub fn set_thumb_size(&self, thumb_size: f64) {
         self.inner.borrow_mut().set_thumb_size(thumb_size);
-        self
     }
 
     pub fn get_thumb_size(&self) -> f64 {
         self.inner.borrow().get_thumb_size()
     }
 
-    pub(crate) fn thumb_color(self, thumb_background_color: Brush) -> Self {
+    pub fn set_thumb_color(&self, thumb_background_color: Brush) {
         self.inner.borrow_mut().set_thumb_color(thumb_background_color);
-        self
     }
 
     pub fn get_thumb_brush(&self) -> Brush {
         self.inner.borrow().get_thumb_brush()
     }
 
-    pub(crate) fn thumb_border_radius(self, top: (f32, f32), right: (f32, f32), bottom: (f32, f32), left: (f32, f32)) -> Self {
+    pub fn set_thumb_border_radius(&self, top: (f32, f32), right: (f32, f32), bottom: (f32, f32), left: (f32, f32)) {
         self.inner
             .borrow_mut()
             .set_thumb_border_radius(top, right, bottom, left);
-        self
     }
 
     pub fn get_thumb_border_radius(&self) -> Option<[(f32, f32); 4]> {
         self.inner.borrow().get_thumb_border_radius()
     }
 
-    pub(crate) fn track_color(self, track_background_color: Color) -> Self {
+    pub fn set_track_color(&self, track_background_color: Color) {
         self.inner
             .borrow_mut()
             .set_track_brush(Brush::Color(track_background_color));
-        self
     }
 
-    pub(crate) fn track_gradient(self, track_background_gradient: Gradient) -> Self {
+    pub fn set_track_gradient(&self, track_background_gradient: Gradient) {
         self.inner
             .borrow_mut()
             .set_track_brush(Brush::Gradient(track_background_gradient));
-        self
     }
 
     pub fn get_track_brush(&self) -> Option<Brush> {
         self.inner.borrow().get_track_brush()
     }
 
-    pub(crate) fn track_border_radius(self, top: (f32, f32), right: (f32, f32), bottom: (f32, f32), left: (f32, f32)) -> Self {
+    pub fn set_track_border_radius(&self, top: (f32, f32), right: (f32, f32), bottom: (f32, f32), left: (f32, f32)) {
         self.inner
             .borrow_mut()
             .set_track_border_radius(top, right, bottom, left);
-        self
     }
 
     pub fn get_track_border_radius(&self) -> Option<[(f32, f32); 4]> {
@@ -508,49 +497,4 @@ impl ElementInternals for SliderInner {
         let contains = thumb_rect.contains(&point) || rect.contains(&point);
         contains && element_data.layout.clip_bounds.is_none_or(|clip| clip.contains(&point))
     }
-}
-
-impl Slider {
-    pub fn set_track_color(&self, track_background_color: Color) {
-        self.clone().track_color(track_background_color);
-    }
-    pub fn set_track_gradient(&self, track_background_gradient: Gradient) {
-        self.clone().track_gradient(track_background_gradient);
-    }
-}
-
-impl Slider {
-    pub fn set_value(&self, value: f64) { self.clone().value(value); }
-}
-
-impl Slider {
-    pub fn set_step(&self, value: f64) { self.clone().step(value); }
-}
-
-impl Slider {
-    pub fn set_min(&self, min: f64) { self.clone().min(min); }
-}
-
-impl Slider {
-    pub fn set_max(&self, max: f64) { self.clone().max(max); }
-}
-
-impl Slider {
-    pub fn set_direction(&self, direction: SliderDirection) { self.clone().direction(direction); }
-}
-
-impl Slider {
-    pub fn set_thumb_size(&self, thumb_size: f64) { self.clone().thumb_size(thumb_size); }
-}
-
-impl Slider {
-    pub fn set_thumb_color(&self, thumb_background_color: Brush) { self.clone().thumb_color(thumb_background_color); }
-}
-
-impl Slider {
-    pub fn set_thumb_border_radius(&self, top: (f32, f32), right: (f32, f32), bottom: (f32, f32), left: (f32, f32)) { self.clone().thumb_border_radius(top, right, bottom, left); }
-}
-
-impl Slider {
-    pub fn set_track_border_radius(&self, top: (f32, f32), right: (f32, f32), bottom: (f32, f32), left: (f32, f32)) { self.clone().track_border_radius(top, right, bottom, left); }
 }

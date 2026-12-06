@@ -11,7 +11,7 @@ use crate::component::{IntoElement, event_handler};
 
 pub trait ElementBuilder: Sized {
     type Element: Element;
-    fn element(&self) -> Self::Element;
+    fn element(&self) -> &Self::Element;
 
     fn push<Root: AsElement, const IS_COMPONENT: bool>(self, child: impl IntoElement<Root, IS_COMPONENT>) -> Self {
         self.element().push_child(child.into_element());

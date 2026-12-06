@@ -232,13 +232,14 @@ impl Calendar {
 
         let mut current_header_day = inner_mut.first_day;
         for _ in 0..COLUMNS {
-            let day = day_abbreviation(&inner_mut.locale, current_header_day);
+            let day = Text::new(day_abbreviation(&inner_mut.locale, current_header_day).as_str());
+            day.set_selectable(false);
             inner_mut.day_header.clone().push(
                 Container::new()
                     .display(Display::Flex)
                     .justify_content(JustifyContent::Center)
                     .align_items(AlignItems::Center)
-                    .push(Text::new(day.as_str()).set_selectable(false))
+                    .push(day)
                     .width(CELL_SIZE)
                     .height(CELL_SIZE),
             );
@@ -249,7 +250,8 @@ impl Calendar {
                 .display(Display::Flex)
                 .flex_direction(FlexDirection::Row);
             for _ in 0..COLUMNS {
-                let day_text = Text::new("").set_selectable(false);
+                let day_text = Text::new("");
+                day_text.set_selectable(false);
                 let day = Button::new()
                     .display(Display::Flex)
                     .border_radius_all((4.0, 4.0))
@@ -484,29 +486,29 @@ impl CalendarInner {
     }
 
     fn setup_years(&mut self) {
-        let dropdown = self.year_dropdown.clone();
+        let dropdown = &self.year_dropdown;
         dropdown.remove_all_children();
         for year in self.start_year..=self.end_year {
-            dropdown
-                .clone()
-                .push(Text::new(&year_name(&self.locale, year)).set_selectable(false))
-                .font_size(20.0);
+            let label = Text::new(&year_name(&self.locale, year));
+            label.set_selectable(false);
+            dropdown.push_child(label);
+            dropdown.set_font_size(20.0);
             if year == self.focus_year {
-                Self::select_dropdown(&dropdown, (year - self.start_year) as usize);
+                Self::select_dropdown(dropdown, (year - self.start_year) as usize);
             }
         }
     }
 
     fn setup_months(&mut self) {
-        let dropdown = self.month_dropdown.clone();
+        let dropdown = &self.month_dropdown;
         dropdown.remove_all_children();
         for month in 0..12 {
-            dropdown
-                .clone()
-                .push(Text::new(&month_name(&self.locale, Month::new(month + 1), self.focus_year)).set_selectable(false))
-                .font_size(20.0);
+            let label = Text::new(&month_name(&self.locale, Month::new(month + 1), self.focus_year));
+            label.set_selectable(false);
+            dropdown.push_child(label);
+            dropdown.set_font_size(20.0);
             if month + 1 == self.focus_month {
-                Self::select_dropdown(&dropdown, month as usize);
+                Self::select_dropdown(dropdown, month as usize);
             }
         }
     }
