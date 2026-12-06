@@ -10,7 +10,7 @@ use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Con
 use retgui::events::Event;
 use retgui::geometry::Point;
 use retgui::style::{AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame, Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction};
-use retgui::{Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, fit_content, max_content, min_content, pct, px, retgui_main, rgb, rgba};
+use retgui::{Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, fit_content, max_content, pct, px, retgui_main, rgb, rgba};
 
 use retgui_builder::{CalendarBuilder, DropdownBuilder, ElementBuilder, RadioBuilder, SliderBuilder, TextBuilder};
 
