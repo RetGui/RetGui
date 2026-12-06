@@ -4,8 +4,6 @@ use std::rc::Rc;
 
 use retgui::elements::AsElement;
 
-/// Converts a builder child into its retained root. The builder infers the root
-/// and whether the child is a component from the value passed to `push`.
 pub trait IntoElement<Root: AsElement, const IS_COMPONENT: bool> {
     fn into_element(self) -> Root;
 }
@@ -22,25 +20,13 @@ impl<Root: AsElement, C: Component<Root>> IntoElement<Root, true> for C {
     }
 }
 
-/// A retained component with its own model and message handlers.
-///
-/// During `view` and `update`, builder listeners that return `Self::Message` capture
-/// this instance. A listener delivers its result before the next listener runs.
-/// The builder checks non-unit return types against the active component at registration.
-/// Keep handles to the nodes that `update` edits. Storing a node that owns one of
-/// the component's listeners (or an ancestor of that node) creates a reference cycle.
 pub trait Component<Root: AsElement>: Sized + 'static {
-    /// The value returned by this component's event handlers.
     type Message: 'static;
 
-    /// Builds the subtree once per mount.
     fn view(&self) -> Root;
 
-    /// Applies a message synchronously with exclusive access to this instance.
-    /// Dispatching a listener back into the same instance during its `view` or `update` panics.
     fn update(&mut self, message: Self::Message);
 
-    /// Builds the retained root. Builder `push` does this automatically for component children.
     fn mount(self) -> Root {
         let instance = Rc::new(RefCell::new(self));
         let update: Update<Self::Message> = Box::new({
@@ -58,8 +44,6 @@ pub trait Component<Root: AsElement>: Sized + 'static {
 
 type Update<M> = Box<dyn Fn(M)>;
 
-// Used only to register listeners. Each listener keeps the typed update function
-// it captured, even when another instance uses the same message type.
 thread_local! {
     static ACTIVE_COMPONENT: RefCell<Option<Rc<dyn Any>>> = const { RefCell::new(None) };
 }
