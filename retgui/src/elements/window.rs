@@ -38,7 +38,7 @@ use winit::window::{Window as WinitWindow, WindowAttributes};
 #[cfg(target_arch = "wasm32")]
 use {wasm_bindgen::JsCast, winit::platform::web::WindowAttributesWeb};
 
-use crate::Color;
+use crate::{Color, pct};
 use crate::accessibility::RetGuiAccessTree;
 use crate::app::{App, GUMMY_TREE, WINDOW_MANAGER};
 use crate::elements::element_data::ElementData;
@@ -541,13 +541,12 @@ impl WindowInternal {
             })
         });
 
-        inner.borrow_mut().element_data.create_layout_node(None);
-
-        let me = Rc::downgrade(&inner);
-        inner.borrow_mut().element_data.window = Some(me);
-
         {
             let mut inner_mut = inner.borrow_mut();
+            inner_mut.element_data.create_layout_node(None);
+            inner_mut.set_width(pct(100));
+            inner_mut.set_height(pct(100));
+            inner_mut.element_data.window = Some(Rc::downgrade(&inner));
             inner_mut.element_data.set_accessibility_role(issho::Role::Window);
             if let Some(title) = inner_mut.title.clone() {
                 inner_mut.element_data.set_accessibility_name(title);

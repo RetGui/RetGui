@@ -1,16 +1,20 @@
+use std::rc::Rc;
+
 use retgui::Color;
 use retgui::Gradient;
 use retgui::elements::Element;
 use retgui::elements::{AsElement, ScrollOptions};
-use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, UnfocusEvent};
+use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, UnfocusEvent};
 use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
+
+use crate::component::{IntoElement, event_handler};
 
 pub trait ElementBuilder: Sized {
     type Element: Element;
     fn element(&self) -> Self::Element;
 
-    fn push(self, child: impl AsElement) -> Self {
-        self.element().push_child(child);
+    fn push<Root: AsElement, const IS_COMPONENT: bool>(self, child: impl IntoElement<Root, IS_COMPONENT>) -> Self {
+        self.element().push_child(child.into_element());
         self
     }
 
@@ -19,28 +23,38 @@ pub trait ElementBuilder: Sized {
         self
     }
 
-    fn on_pointer_enter(self, on_pointer_enter: impl Fn(&mut PointerEnterEvent) + 'static) -> Self {
-        self.element().add_pointer_enter_listener(on_pointer_enter);
+    fn on_pointer_enter<Message: 'static>(self, on_pointer_enter: impl Fn(&mut PointerEnterEvent) -> Message + 'static) -> Self {
+        self.element().add_pointer_enter_listener(event_handler(on_pointer_enter));
         self
     }
 
-    fn on_pointer_leave(self, on_pointer_leave: impl Fn(&mut PointerLeaveEvent) + 'static) -> Self {
-        self.element().add_pointer_leave_listener(on_pointer_leave);
+    fn on_pointer_leave<Message: 'static>(self, on_pointer_leave: impl Fn(&mut PointerLeaveEvent) -> Message + 'static) -> Self {
+        self.element().add_pointer_leave_listener(event_handler(on_pointer_leave));
         self
     }
 
-    fn on_radio_value_changed(self, on_radio_value_changed: impl Fn(&mut RadioValueChangedEvent) + 'static) -> Self {
-        self.element().add_radio_value_changed_listener(on_radio_value_changed);
+    fn on_radio_value_changed<Message: 'static>(self, on_radio_value_changed: impl Fn(&mut RadioValueChangedEvent) -> Message + 'static) -> Self {
+        self.element().add_radio_value_changed_listener(event_handler(on_radio_value_changed));
         self
     }
 
-    fn on_checkbox_toggled(self, on_checkbox_toggled: impl Fn(&mut CheckboxToggledEvent) + 'static) -> Self {
-        self.element().add_checkbox_toggled_listener(on_checkbox_toggled);
+    fn on_checkbox_toggled<Message: 'static>(self, on_checkbox_toggled: impl Fn(&mut CheckboxToggledEvent) -> Message + 'static) -> Self {
+        self.element().add_checkbox_toggled_listener(event_handler(on_checkbox_toggled));
         self
     }
 
-    fn on_text_input_changed(self, on_text_input_changed: impl Fn(&mut TextInputChangedEvent) + 'static) -> Self {
-        self.element().add_text_input_changed_listener(on_text_input_changed);
+    fn on_dropdown_item_selected<Message: 'static>(
+        self,
+        handler: impl Fn(&mut DropdownItemSelectedEvent) -> Message + 'static,
+    ) -> Self {
+        self.add_event_listener(
+            EventCallbackKind::DropdownItemSelected(Rc::new(event_handler(handler))),
+            EventListenerOptions::default(),
+        )
+    }
+
+    fn on_text_input_changed<Message: 'static>(self, on_text_input_changed: impl Fn(&mut TextInputChangedEvent) -> Message + 'static) -> Self {
+        self.element().add_text_input_changed_listener(event_handler(on_text_input_changed));
         self
     }
 
@@ -54,65 +68,65 @@ pub trait ElementBuilder: Sized {
         self
     }
 
-    fn on_pointer_button_down(self, on_pointer_button_down: impl Fn(&mut PointerButtonEvent) + 'static) -> Self {
-        self.element().add_pointer_button_down_listener(on_pointer_button_down);
+    fn on_pointer_button_down<Message: 'static>(self, on_pointer_button_down: impl Fn(&mut PointerButtonEvent) -> Message + 'static) -> Self {
+        self.element().add_pointer_button_down_listener(event_handler(on_pointer_button_down));
         self
     }
 
-    fn on_pointer_moved(self, on_pointer_moved: impl Fn(&mut PointerMovedEvent) + 'static) -> Self {
-        self.element().add_pointer_moved_listener(on_pointer_moved);
+    fn on_pointer_moved<Message: 'static>(self, on_pointer_moved: impl Fn(&mut PointerMovedEvent) -> Message + 'static) -> Self {
+        self.element().add_pointer_moved_listener(event_handler(on_pointer_moved));
         self
     }
 
-    fn on_pointer_button_up(self, on_pointer_button_up: impl Fn(&mut PointerButtonEvent) + 'static) -> Self {
-        self.element().add_pointer_button_up_listener(on_pointer_button_up);
+    fn on_pointer_button_up<Message: 'static>(self, on_pointer_button_up: impl Fn(&mut PointerButtonEvent) -> Message + 'static) -> Self {
+        self.element().add_pointer_button_up_listener(event_handler(on_pointer_button_up));
         self
     }
 
-    fn on_click(self, on_click: impl Fn(&mut ClickEvent) + 'static) -> Self {
-        self.element().add_click_listener(on_click);
+    fn on_click<Message: 'static>(self, on_click: impl Fn(&mut ClickEvent) -> Message + 'static) -> Self {
+        self.element().add_click_listener(event_handler(on_click));
         self
     }
 
-    fn on_custom_event(self, on_custom_event: impl Fn(&mut CustomEvent) + 'static) -> Self {
-        self.element().add_custom_event_listener(on_custom_event);
+    fn on_custom_event<Message: 'static>(self, on_custom_event: impl Fn(&mut CustomEvent) -> Message + 'static) -> Self {
+        self.element().add_custom_event_listener(event_handler(on_custom_event));
         self
     }
 
-    fn on_focus(self, on_focus: impl Fn(&mut FocusEvent) + 'static) -> Self {
-        self.element().add_focus_listener(on_focus);
+    fn on_focus<Message: 'static>(self, on_focus: impl Fn(&mut FocusEvent) -> Message + 'static) -> Self {
+        self.element().add_focus_listener(event_handler(on_focus));
         self
     }
 
-    fn on_unfocus(self, on_unfocus: impl Fn(&mut UnfocusEvent) + 'static) -> Self {
-        self.element().add_unfocus_listener(on_unfocus);
+    fn on_unfocus<Message: 'static>(self, on_unfocus: impl Fn(&mut UnfocusEvent) -> Message + 'static) -> Self {
+        self.element().add_unfocus_listener(event_handler(on_unfocus));
         self
     }
 
-    fn on_lost_pointer_capture(self, on_lost_pointer_capture: impl Fn(&mut PointerCaptureEvent) + 'static) -> Self {
+    fn on_lost_pointer_capture<Message: 'static>(self, on_lost_pointer_capture: impl Fn(&mut PointerCaptureEvent) -> Message + 'static) -> Self {
         self.element()
-            .add_lost_pointer_capture_listener(on_lost_pointer_capture);
+            .add_lost_pointer_capture_listener(event_handler(on_lost_pointer_capture));
         self
     }
 
-    fn on_got_pointer_capture(self, on_got_pointer_capture: impl Fn(&mut PointerCaptureEvent) + 'static) -> Self {
-        self.element().add_got_pointer_capture_listener(on_got_pointer_capture);
+    fn on_got_pointer_capture<Message: 'static>(self, on_got_pointer_capture: impl Fn(&mut PointerCaptureEvent) -> Message + 'static) -> Self {
+        self.element().add_got_pointer_capture_listener(event_handler(on_got_pointer_capture));
         self
     }
 
-    fn on_keyboard_input(self, on_keyboard_input: impl Fn(&mut KeyboardEvent) + 'static) -> Self {
-        self.element().add_keyboard_input_listener(on_keyboard_input);
+    fn on_keyboard_input<Message: 'static>(self, on_keyboard_input: impl Fn(&mut KeyboardEvent) -> Message + 'static) -> Self {
+        self.element().add_keyboard_input_listener(event_handler(on_keyboard_input));
         self
     }
 
-    fn on_slider_value_changed(self, on_slider_value_changed: impl Fn(&mut SliderValueChangedEvent) + 'static) -> Self {
+    fn on_slider_value_changed<Message: 'static>(self, on_slider_value_changed: impl Fn(&mut SliderValueChangedEvent) -> Message + 'static) -> Self {
         self.element()
-            .add_slider_value_changed_listener(on_slider_value_changed);
+            .add_slider_value_changed_listener(event_handler(on_slider_value_changed));
         self
     }
 
-    fn on_scroll(self, on_scroll: impl Fn(&mut ScrollEvent) + 'static) -> Self {
-        self.element().add_scroll_listener(on_scroll);
+    fn on_scroll<Message: 'static>(self, on_scroll: impl Fn(&mut ScrollEvent) -> Message + 'static) -> Self {
+        self.element().add_scroll_listener(event_handler(on_scroll));
         self
     }
 

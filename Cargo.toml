@@ -21,7 +21,6 @@ members = [
     "resource_manager",
     "runtime",
     "undo",
-    "website",
 ]
 
 [workspace.package]
