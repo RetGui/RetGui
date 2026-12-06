@@ -5048,19 +5048,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "website"
-version = "0.1.0"
-dependencies = [
- "console_error_panic_hook",
- "open",
- "retgui",
- "retgui_builder",
- "tracing-web",
- "util",
- "web-sys",
-]
-
-[[package]]
 name = "wesl"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

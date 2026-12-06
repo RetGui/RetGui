@@ -15,66 +15,96 @@ Add the following to your `Cargo.toml`:
 git = "https://github.com/RetGui/RetGui"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]
+
+[dependencies.retgui_builder]
+git = "https://github.com/RetGui/RetGui"
 ```
 
 ## Example
 
+The [counter example](./examples/counter/main.rs) uses an Elm-style component. Its buttons return `Increment` and `Decrement` messages. The component's `update` method changes the count and updates the existing text element.
+
+Run it from the repository root with `cargo run -p counter`.
+
 ```rust
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use retgui::elements::{Container, Element, Text, Window};
+use retgui::elements::{Button, Container, Text, Window};
+use retgui::events::Event;
 use retgui::style::{AlignItems, FlexDirection, JustifyContent};
-use retgui::{Color, RetGuiOptions, pct, px, rgb};
+use retgui::{RetGuiOptions, pct, px, retgui_main, rgb};
 
-fn create_button(label: &str, base_color: Color, delta: i64, state: Rc<RefCell<i64>>, count_text: Text) -> Container {
-    Container::new()
-        .border_width(px(1), px(2), px(3), px(4))
-        .border_color_all(rgb(0, 0, 0))
-        .border_radius_all((10.0, 10.0))
-        .padding(px(15), px(30), px(15), px(30))
-        .justify_content(JustifyContent::Center)
-        .background_color(base_color)
-        .on_click(move |event| {
-            *state.borrow_mut() += delta;
-            count_text.clone().text(&format!("Count: {}", state.borrow()));
-            event.stop_propagation();
-        })
-        .push(Text::new(label).font_size(24.0).color(Color::WHITE).selectable(false))
+use retgui_builder::{Component, ElementBuilder, TextBuilder};
+
+struct Counter {
+    count: i64,
+    count_text: Text,
 }
 
-fn main() {
-    let count = Rc::new(RefCell::new(0));
-    let count_text = Text::new(&format!("Count: {}", count.borrow()));
+impl Counter {
+    fn new() -> Self {
+        Self {
+            count: 0,
+            count_text: Text::new("Count: 0"),
+        }
+    }
+}
 
-    Window::new("Counter")
-        .flex_direction(FlexDirection::Column)
-        .justify_content(JustifyContent::Center)
-        .align_items(AlignItems::Center)
-        .width(pct(100))
-        .height(pct(100))
-        .gap(px(20), px(20))
-        .push(count_text.clone())
-        .push({
-            Container::new()
-                .gap(px(20), px(20))
-                .push(create_button(
-                    "-",
-                    rgb(244, 67, 54),
-                    -1,
-                    count.clone(),
-                    count_text.clone(),
-                ))
-                .push(create_button(
-                    "+",
-                    rgb(76, 175, 80),
-                    1,
-                    count.clone(),
-                    count_text.clone(),
-                ))
-        });
+#[derive(Clone, Copy)]
+enum CounterMessage {
+    Increment,
+    Decrement,
+}
 
-    retgui::retgui_main(RetGuiOptions::basic("Counter"));
+impl Component<Container> for Counter {
+    type Message = CounterMessage;
+
+    fn view(&self) -> Container {
+        let create_button = |label: &str, background, message: CounterMessage| {
+            Button::new()
+                .padding_all(px(6))
+                .background_color(background)
+                .on_click(move |event| {
+                    event.stop_propagation();
+                    message
+                })
+                .push(Text::new(label).color(rgb(32, 41, 46)).selectable(false))
+        };
+
+        Container::new()
+            .width(pct(100))
+            .height(pct(100))
+            .flex_direction(FlexDirection::Column)
+            .align_items(AlignItems::Center)
+            .justify_content(JustifyContent::Center)
+            .row_gap(px(12))
+            .push(self.count_text.clone())
+            .push(
+                Container::new()
+                    .column_gap(px(8))
+                    .push(create_button(
+                        "Decrement",
+                        rgb(255, 226, 216),
+                        CounterMessage::Decrement,
+                    ))
+                    .push(create_button(
+                        "Increment",
+                        rgb(212, 241, 229),
+                        CounterMessage::Increment,
+                    )),
+            )
+    }
+
+    fn update(&mut self, message: Self::Message) {
+        match message {
+            CounterMessage::Increment => self.count += 1,
+            CounterMessage::Decrement => self.count -= 1,
+        }
+        self.count_text.clone().set_text(&format!("Count: {}", self.count));
+    }
+}
+
+pub fn main() {
+    Window::new("Counter").push(Counter::new());
+    retgui_main(RetGuiOptions::basic("Counter"));
 }
 ```
 
