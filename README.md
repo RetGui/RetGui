@@ -22,10 +22,6 @@ git = "https://github.com/RetGui/RetGui"
 
 ## Example
 
-The [counter example](./examples/counter/main.rs) uses an Elm-style component. Its buttons return `Increment` and `Decrement` messages. The component's `update` method changes the count and updates the existing text element.
-
-Run it from the repository root with `cargo run -p counter`.
-
 ```rust
 use retgui::elements::{Button, Container, Text, Window};
 use retgui::events::Event;
