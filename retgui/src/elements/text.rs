@@ -614,14 +614,23 @@ impl TextState {
 
         self.text_align = style.get_text_align();
 
+        let max_height = self
+            .compute_constraints(known_dimensions, available_space)
+            .height
+            .map(|height| dpi::PhysicalUnit::new(height).to_logical::<f32>(self.scale_factor).0)
+            .unwrap_or(f32::MAX);
+        let known_dimensions = Size { height: None, ..known_dimensions };
+        let available_space = Size {
+            width: available_space.width.maybe_set(known_dimensions.width),
+            height: AvailableSpace::MaxContent,
+        };
         let key = TextHashKey::new(known_dimensions, available_space);
-
         self.last_requested_measure_key = Some(key);
-        if let Some(value) = self.measure_cache.get(&key) {
-            return *value;
-        }
-
-        self.layout(known_dimensions, available_space)
+        let natural = match self.measure_cache.get(&key) {
+            Some(&size) => size,
+            None => self.layout(known_dimensions, available_space),
+        };
+        Size { height: natural.height.min(max_height), ..natural }
     }
 
     /// Calculates the constraints from known dimensions and available space.
