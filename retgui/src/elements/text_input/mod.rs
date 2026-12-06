@@ -44,6 +44,7 @@ pub struct TextInputInner {
     pub(crate) ranged_styles: Option<RangedStyles>,
     pub(crate) disabled: bool,
     pub(crate) state: TextEditorState,
+    scroll_x: f32,
     pub(crate) me: Weak<RefCell<Self>>,
 }
 
@@ -210,6 +211,7 @@ impl ElementInternals for TextInputInner {
             }
         }
 
+        self.update_horizontal_scroll();
         self.state.render_text(self.element_data.style());
     }
 
@@ -217,38 +219,42 @@ impl ElementInternals for TextInputInner {
         &mut self,
         render_list: &mut RenderList,
         _resource_manager: Arc<ResourceManager>,
-        _scale_factor: f64,
+        scale_factor: f64,
         _text_context: &mut TextContext,
     ) {
         if !self.is_visible() {
             return;
         }
 
-        let text_position = self.get_computed_box_transformed().content_rectangle();
-        self.state.set_origin(&text_position.position());
+        self.update_text_origin();
         self.maybe_start_overlay(render_list);
-        self.add_hit_testable(render_list, true, _scale_factor);
-        let content_rectangle = self.element_data.layout.local_box().content_rectangle();
-        self.draw_borders(render_list, _scale_factor);
+        self.add_hit_testable(render_list, true, scale_factor);
+        let viewport = self.text_viewport();
+        self.draw_borders(render_list, scale_factor);
         let is_scrollable = self.element_data.is_scrollable();
         let element_data = &self.element_data;
         let padding_rectangle = element_data.layout.local_box().padding_rectangle();
-        render_list.push_layer(padding_rectangle.scale(_scale_factor));
+        let clip = Rectangle { x: viewport.x, width: viewport.width, ..padding_rectangle };
+        render_list.push_layer(clip.scale(scale_factor));
 
         let text_scroll = if is_scrollable {
             Some(physical_text_scroll(
                 self.element_data.scroll().scroll_y(),
                 self.element_data.layout.computed_scroll_track.height,
-                _scale_factor,
+                scale_factor,
             ))
         } else {
             None
         };
 
-        if self.state.text_render.as_ref().is_some() {
-            render_list.draw_text(
-                self.state.text_render.clone().unwrap(),
-                content_rectangle.scale(_scale_factor),
+        if let Some(text_render) = &self.state.text_render {
+            let viewport = viewport.scale(scale_factor);
+            let mut origin = viewport.position();
+            origin.x -= self.scroll_x as f64 * scale_factor;
+            render_list.draw_text_at(
+                text_render.clone(),
+                viewport,
+                origin,
                 text_scroll,
                 self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible(),
                 true,
@@ -256,7 +262,7 @@ impl ElementInternals for TextInputInner {
         }
 
         render_list.pop_layer();
-        self.draw_scrollbar(render_list, _scale_factor);
+        self.draw_scrollbar(render_list, scale_factor);
         self.maybe_end_overlay(render_list);
     }
 
@@ -320,6 +326,7 @@ impl ElementInternals for TextInputInner {
         match event {
             EventKind::Focus(_) => {
                 self.start_cursor_blink();
+                self.update_horizontal_scroll();
                 if !self.disabled {
                     self.set_ime_enabled(true);
                 }
@@ -395,6 +402,9 @@ impl ElementInternals for TextInputInner {
             _ => {}
         }
 
+        if self.state.editor().generation() != editor_generation {
+            self.update_horizontal_scroll();
+        }
         if self.state.is_layout_dirty {
             self.mark_dirty();
         } else if self.state.editor().generation() != editor_generation {
@@ -464,6 +474,45 @@ impl ElementInternals for TextInputInner {
 }
 
 impl TextInputInner {
+    fn text_viewport(&self) -> Rectangle {
+        let layout = &self.element_data.layout;
+        let mut viewport = layout.local_box().content_rectangle();
+        viewport.width = (viewport.width - layout.scrollbar_size.width).max(0.0);
+        viewport
+    }
+
+    fn update_text_origin(&mut self) {
+        let mut origin = self.get_computed_box_transformed().content_rectangle().position();
+        origin.x -= self.scroll_x as f64;
+        self.state.set_origin(&origin);
+    }
+
+    fn update_horizontal_scroll(&mut self) {
+        let editor = self.state.editor();
+        let Some(layout) = editor.try_layout() else { return };
+        let Some(line) = layout.get(0) else { return };
+        let scale = self.element_data.applied_scale_factor as f32;
+        let width = self.text_viewport().width;
+        let metrics = line.metrics();
+        
+        let min_scroll = (metrics.offset / scale).min(0.0);
+        let max_scroll = ((metrics.offset + metrics.advance + 1.0) / scale - width).max(0.0);
+        let mut scroll = self.scroll_x.clamp(min_scroll, max_scroll);
+
+        if self.is_focused() && width > 0.0 {
+            let caret = editor.raw_selection().focus().geometry(layout, 1.0);
+            let left = caret.x0 as f32 / scale;
+            let right = caret.x1 as f32 / scale;
+            if left < scroll {
+                scroll = left;
+            } else if right > scroll + width {
+                scroll = right - width;
+            }
+        }
+        self.scroll_x = scroll;
+        self.update_text_origin();
+    }
+
     fn disable_line_wrap(&mut self) {
         self.state.editor.edit_styles()
             .insert(parley::StyleProperty::TextWrapMode(parley::TextWrapMode::NoWrap));
@@ -487,6 +536,7 @@ impl TextInputInner {
             if inner.disabled || inner.state.editor().is_composing()
                 || inner.state.editor().generation() != generation { return; }
             inner.insert_text(context, &text);
+            inner.update_horizontal_scroll();
             inner.mark_dirty();
             inner.request_window_redraw();
             let value = inner.state.editor().raw_text().to_owned();
@@ -607,6 +657,7 @@ impl TextInputInner {
                 ranged_styles: Some(RangedStyles::new(vec![])),
                 disabled: false,
                 state: TextEditorState::new(&default_style),
+                scroll_x: 0.0,
                 me: me.clone(),
             })
         });

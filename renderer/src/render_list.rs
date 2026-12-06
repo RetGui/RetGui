@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Shape};
+use retgui_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
 
 use retgui_resource_manager::ResourceId;
 
@@ -185,13 +185,25 @@ impl RenderList {
         show_cursor: bool,
         use_glyph_cache: bool,
     ) {
+        self.draw_text_at(data, rect, rect.position(), text_scroll, show_cursor, use_glyph_cache);
+    }
+
+    pub fn draw_text_at(
+        &mut self,
+        data: Arc<TextRender>,
+        viewport: Rectangle,
+        origin: Point,
+        text_scroll: Option<TextScroll>,
+        show_cursor: bool,
+        use_glyph_cache: bool,
+    ) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if should_cull_rect(&transform, &viewport, self.cull.as_ref()) {
             return;
         }
 
         self.commands.push(RenderCommand::DrawText(DrawTextCmd {
-            rect,
+            rect: Rectangle { x: origin.x as f32, y: origin.y as f32, ..viewport },
             data,
             text_scroll,
             show_cursor,

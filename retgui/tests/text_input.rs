@@ -1,5 +1,5 @@
-use retgui::drivers::headless::run;
-use retgui::elements::{Element, TextArea, TextInput, Window};
+use retgui::drivers::headless::{HeadlessApp, run};
+use retgui::elements::{AsElement, Element, TextArea, TextInput, Window};
 use retgui::geometry::{Point, Size};
 use retgui::style::{AlignItems, JustifyContent};
 use retgui::{RendererType, pct, px};
@@ -50,6 +50,77 @@ fn single_line_input_strips_newlines_and_does_not_wrap() {
         test.type_text(&window, " long\r\n line\n of\r text\u{2028} that exceeds\u{2029} the input width");
         assert_eq!(input.get_text(), "A long line of text that exceeds the input width");
         assert_eq!(input.get_computed_box_transformed().content_rectangle().height, height);
+    });
+}
+
+#[test]
+fn overflowing_input_keeps_the_caret_visible_and_clicks_the_visible_text() {
+    run("single_line_caret_scroll", |test| {
+        let input = TextInput::new("").font_size(20.0).width(px(100));
+        input.with_mut(|element| element.set_cursor_brush(Some(retgui::Brush::Color(retgui::rgb(255, 0, 255)))));
+        let window = Window::new_with_renderer("Caret scrolling", RendererType::VelloCPU)
+            .align_items(AlignItems::Center)
+            .push(input.clone());
+        test.open(&window, Size::new(240.0, 100.0));
+        input.with_mut(|element| element.focus());
+        test.drive();
+
+        let content = input.get_computed_box_transformed().content_rectangle();
+        let midpoint = content.x + content.width / 2.0;
+        let caret_x = |test: &HeadlessApp| {
+            test_utils::screenshot_rgb(test, &window)
+                .enumerate_pixels()
+                .find(|(_, _, pixel)| {
+                    let [r, g, b] = pixel.0;
+                    r.saturating_sub(g) > 32 && b.saturating_sub(g) > 32
+                })
+                .map(|(x, _, _)| x as f32)
+                .expect("the caret should be visible inside the input")
+        };
+        let press = |test: &mut HeadlessApp, key: NamedKey, code| {
+            let key = Key::Named(key);
+            test.keyboard_input(
+                &window,
+                KeyEvent {
+                    physical_key: PhysicalKey::Code(code),
+                    logical_key: key.clone(),
+                    text: None,
+                    location: KeyLocation::Standard,
+                    state: ElementState::Pressed,
+                    repeat: false,
+                    text_with_all_modifiers: None,
+                    key_without_modifiers: key,
+                },
+            );
+        };
+
+        let text = "MMMMMMMMMMMMMMMMMMMMiiiiiiiiiiiiiiiiiiii";
+        assert!(caret_x(test) < midpoint, "empty input should show its caret at the start");
+        test.type_text(&window, text);
+        assert!(caret_x(test) > midpoint, "typing should reveal the end of the line");
+        let end_image = test_utils::screenshot_rgb(test, &window);
+        press(test, NamedKey::Home, KeyCode::Home);
+        assert!(caret_x(test) < midpoint, "Home should reveal the start");
+        let home_image = test_utils::screenshot_rgb(test, &window);
+        let center_column = midpoint as u32;
+        let center_glyphs_changed = (content.y as u32..(content.y + content.height) as u32).any(|y| {
+            (center_column - 5..center_column + 5).any(|x| end_image.get_pixel(x, y) != home_image.get_pixel(x, y))
+        });
+        assert!(center_glyphs_changed, "the visible glyphs should switch from the suffix to the prefix");
+        press(test, NamedKey::End, KeyCode::End);
+        assert!(caret_x(test) > midpoint, "End should reveal the end again");
+
+        test.pointer_move(&window, Point::new(midpoint as f64, (content.y + content.height / 2.0) as f64));
+        test.pointer_down(&window);
+        test.pointer_up(&window);
+        test.type_text(&window, "|");
+        let edited = input.get_text();
+        let index = edited.find('|').expect("click should place an insertion point");
+        assert!(index > text.len() / 2 && index < text.len(), "click should edit the visible suffix: {edited}");
+
+        input.set_text("A");
+        test.drive();
+        assert!(caret_x(test) < midpoint, "replacing the text with a short value should reset scrolling");
     });
 }
 

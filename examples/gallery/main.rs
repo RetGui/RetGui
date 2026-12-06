@@ -6,7 +6,7 @@ use std::time::Duration;
 
 #[cfg(feature = "audio")]
 use retgui::elements::Audio;
-use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Container, Dropdown, DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextInput, TinyVg, Window};
+use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Container, Dropdown, DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg, Window};
 use retgui::events::Event;
 use retgui::geometry::Point;
 use retgui::style::{AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame, Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction};
@@ -55,6 +55,7 @@ pub fn text_input() -> Container {
     let text_input = TextInput::new("An element for text input")
         .width(px(200.0))
         .height(px(200.0));
+    let sample = "First line\nSecond line\nThird line";
 
     container
         .display(Display::Block)
@@ -70,6 +71,10 @@ pub fn text_input() -> Container {
                     text_input.set_text("foo");
                 }),
         )
+        .push(Text::new("TextInput (single line)").margin_vertical(px(6.0)))
+        .push(TextInput::new(sample).width(px(200.0)))
+        .push(Text::new("TextArea (multiline)").margin_vertical(px(6.0)))
+        .push(TextArea::new(sample).width(px(200.0)).height(px(96.0)))
 }
 
 pub fn dropdown() -> Container {
