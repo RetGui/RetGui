@@ -8,7 +8,6 @@ members = [
     "logger",
     "xtask",
     "examples/util",
-    "examples/checklist",
     "examples/counter",
     "examples/custom_event",
     "examples/multiwindow",
