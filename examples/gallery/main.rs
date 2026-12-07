@@ -18,6 +18,30 @@ use serde::Deserialize;
 
 use util::setup_logging;
 
+#[cfg(all(
+    feature = "video",
+    any(
+        target_arch = "wasm32",
+        all(
+            target_pointer_width = "64",
+            any(target_arch = "x86_64", target_arch = "aarch64"),
+            any(
+                all(target_os = "windows", target_env = "msvc"),
+                all(target_os = "linux", target_env = "gnu"),
+                target_os = "macos"
+            )
+        )
+    )
+))]
+pub fn video() -> retgui::elements::Video {
+    let video = retgui::elements::Video::from_url(
+        "https://cdn.jsdelivr.net/gh/bower-media-samples/big-buck-bunny-1080p-30s@bbe70105f55cf103c25b92fe061a2ab28e9dd23a/video.mp4",
+    );
+    video.set_thumbnail(Some(ResourceId::StaticBytes(include_bytes!("big-buck-bunny-thumbnail.jpg"))));
+    video.set_frame_rate(Some(24.0));
+    video
+}
+
 pub fn title(str: &str) -> Text {
     Text::new(str)
         .font_weight(FontWeight::BOLD)
@@ -626,6 +650,22 @@ fn gallery_examples() -> Vec<GalleryExample> {
     vec![
         GalleryExample::new("Animations", animations()),
         GalleryExample::titled("Audio", audio()),
+        #[cfg(all(
+            feature = "video",
+            any(
+                target_arch = "wasm32",
+                all(
+                    target_pointer_width = "64",
+                    any(target_arch = "x86_64", target_arch = "aarch64"),
+                    any(
+                        all(target_os = "windows", target_env = "msvc"),
+                        all(target_os = "linux", target_env = "gnu"),
+                        target_os = "macos"
+                    )
+                )
+            )
+        ))]
+        GalleryExample::titled("Video", video()),
         GalleryExample::titled("Calendar", Calendar::new().start_year(1950)),
         GalleryExample::new("Text Input", text_input()),
         GalleryExample::new("Dropdown", dropdown()),

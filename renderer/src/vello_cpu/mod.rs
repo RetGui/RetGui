@@ -6,6 +6,8 @@ use std::num::{NonZero, NonZeroU32};
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
+#[cfg(feature = "video")]
+use image::draw_image_frame;
 use image::{draw_image, upload_image};
 
 use peniko::kurbo::{Affine, Shape};
@@ -329,6 +331,8 @@ impl Renderer for VelloCpuRenderer {
                         self.resources_seen.insert(resource);
                     }
                 }
+                #[cfg(feature = "video")]
+                RenderCommand::DrawImageFrame(cmd) => draw_image_frame(cmd, &mut self.scene),
                 RenderCommand::DrawText(cmd) => {
                     draw_text(cmd, &mut self.scene, &mut self.resources, &window);
                 }

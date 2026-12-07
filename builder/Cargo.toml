@@ -9,6 +9,7 @@ repository = "https://github.com/RetGui/retgui"
 [features]
 default = []
 audio = ["retgui/audio"]
+video = ["retgui/video"]
 code_highlighting = ["retgui/code_highlighting"]
 
 [dependencies]

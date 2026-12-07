@@ -5,6 +5,8 @@ use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Vec2};
 
 use retgui_resource_manager::ResourceId;
+#[cfg(feature = "video")]
+use retgui_resource_manager::image::ImageResource;
 
 use crate::text_renderer_data::{TextRender, TextScroll};
 
@@ -15,6 +17,8 @@ pub enum RenderCommand {
     DrawRect(DrawRectCmd),
     DrawRectOutline(DrawRectOutlineCmd),
     DrawImage(DrawImageCmd),
+    #[cfg(feature = "video")]
+    DrawImageFrame(DrawImageFrameCmd),
     DrawText(DrawTextCmd),
     PushLayer(PushLayerCmd),
     PopLayer,
@@ -57,6 +61,14 @@ pub struct DrawRectOutlineCmd {
 pub struct DrawImageCmd {
     pub rect: Rectangle,
     pub resource_id: ResourceId,
+    pub transform: Affine,
+}
+
+#[cfg(feature = "video")]
+#[derive(Clone)]
+pub struct DrawImageFrameCmd {
+    pub rect: Rectangle,
+    pub image: Arc<ImageResource>,
     pub transform: Affine,
 }
 

@@ -5,7 +5,7 @@ set -e
 #cargo install -f wasm-bindgen-cli
 #cargo install simple-http-server
 
-cargo build --target wasm32-unknown-unknown --package gallery --no-default-features --profile web-release
+cargo build --target wasm32-unknown-unknown --package gallery --no-default-features --features video --profile web-release
 
 wasm-bindgen target/wasm32-unknown-unknown/web-release/gallery.wasm --target web --no-typescript --out-dir target/generated --out-name gallery
 

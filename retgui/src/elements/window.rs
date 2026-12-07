@@ -70,6 +70,14 @@ pub struct Window {
 /// Zoom increment/decrement amount.
 const ZOOM_DELTA: f64 = 0.01;
 
+#[cfg(feature = "video")]
+struct FullscreenContent {
+    element: Weak<RefCell<dyn ElementInternals>>,
+    previous: Option<winit::monitor::Fullscreen>,
+    confirmed: bool,
+    on_exit: Box<dyn FnOnce()>,
+}
+
 pub struct WindowInternal {
     /// The physical window size from winit.
     pub(crate) window_size: Size<f32>,
@@ -120,6 +128,8 @@ pub struct WindowInternal {
     completed_frames: Option<UnboundedReceiver<RenderCompletion>>,
     /// Dispatches events to the window.
     pub(crate) event_dispatcher: EventDispatcher,
+    #[cfg(feature = "video")]
+    fullscreen_content: Option<FullscreenContent>,
 }
 
 impl Clone for WindowInternal {
@@ -184,6 +194,11 @@ impl ElementInternals for WindowInternal {
         scale_factor: f64,
         text_context: &mut TextContext,
     ) {
+        #[cfg(feature = "video")]
+        if let Some(content) = self.fullscreen_element() {
+            content.borrow_mut().draw_transformed(render_list, resource_manager, scale_factor, text_context);
+            return;
+        }
         draw_generic_container(self, render_list, resource_manager, text_context, scale_factor);
     }
 
@@ -385,6 +400,14 @@ impl Window {
             EventKind::KeyDown(key) | EventKind::KeyUp(key) => {
                 let handled_shortcut = {
                     let mut window = self.inner.borrow_mut();
+                    #[cfg(feature = "video")]
+                    if key.state.is_pressed()
+                        && key.key == Key::Named(NamedKey::Escape)
+                        && window.fullscreen_content.is_some()
+                    {
+                        window.exit_fullscreen_content();
+                        return true;
+                    }
                     window.maybe_toggle_perf_stats(key) || window.maybe_zoom_keyboard(key)
                 };
                 if handled_shortcut {
@@ -410,7 +433,13 @@ impl Window {
         self.inner.borrow_mut().event_dispatcher = event_dispatcher;
         if !prevent_defaults && let Some(target) = navigation_target {
             target.borrow_mut().focus();
-            scrollable::handle_accessibility_scroll_event(&mut *target.borrow_mut(), &AccessEvent::ScrollIntoView);
+            #[cfg(feature = "video")]
+            let should_scroll = self.inner.borrow().fullscreen_content.is_none();
+            #[cfg(not(feature = "video"))]
+            let should_scroll = true;
+            if should_scroll {
+                scrollable::handle_accessibility_scroll_event(&mut *target.borrow_mut(), &AccessEvent::ScrollIntoView);
+            }
             self.request_redraw();
         }
         prevent_defaults
@@ -512,6 +541,8 @@ impl WindowInternal {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<Self>>| {
             RefCell::new(Self {
                 event_dispatcher: EventDispatcher::new(),
+                #[cfg(feature = "video")]
+                fullscreen_content: None,
                 element_data: ElementData::new(me.clone(), true),
                 window_size: Default::default(),
                 scale_factor: 1.0,
@@ -710,7 +741,13 @@ impl WindowInternal {
         }
 
         let mut navigation_elements = Vec::new();
-        collect_tab_navigation_elements(&self.element_data.children, &mut navigation_elements);
+        #[cfg(feature = "video")]
+        let fullscreen_root = self.fullscreen_element().map(DynElement::new);
+        #[cfg(feature = "video")]
+        let roots = fullscreen_root.as_ref().map_or(self.element_data.children.as_slice(), std::slice::from_ref);
+        #[cfg(not(feature = "video"))]
+        let roots = &self.element_data.children;
+        collect_tab_navigation_elements(roots, &mut navigation_elements);
         if navigation_elements.is_empty() {
             return None;
         }
@@ -985,6 +1022,87 @@ impl WindowInternal {
         }
     }
 
+    #[cfg(feature = "video")]
+    pub(super) fn toggle_fullscreen_content(
+        &mut self,
+        element: Rc<RefCell<dyn ElementInternals>>,
+        on_exit: impl FnOnce() + 'static,
+    ) -> bool {
+        if let Some(content) = self.take_fullscreen_content() {
+            if !content.element.ptr_eq(&Rc::downgrade(&element)) {
+                (content.on_exit)();
+            }
+            return false;
+        }
+        let previous = self.winit_window.as_ref().and_then(|window| window.fullscreen());
+        if let Some(window) = &self.winit_window
+            && previous.is_none()
+        {
+            window.set_fullscreen(Some(winit::monitor::Fullscreen::Borderless(None)));
+        }
+        self.fullscreen_content = Some(FullscreenContent {
+            element: Rc::downgrade(&element),
+            confirmed: previous.is_some(),
+            previous,
+            on_exit: Box::new(on_exit),
+        });
+        self.request_redraw();
+        true
+    }
+
+    #[cfg(feature = "video")]
+    fn exit_fullscreen_content(&mut self) {
+        if let Some(content) = self.take_fullscreen_content() {
+            (content.on_exit)();
+        }
+    }
+
+    #[cfg(feature = "video")]
+    fn take_fullscreen_content(&mut self) -> Option<FullscreenContent> {
+        let content = self.fullscreen_content.take()?;
+        if let Some(window) = &self.winit_window {
+            window.set_fullscreen(content.previous.clone());
+        }
+        self.request_redraw();
+        Some(content)
+    }
+
+    #[cfg(feature = "video")]
+    fn fullscreen_element(&self) -> Option<Rc<RefCell<dyn ElementInternals>>> {
+        let element = self.fullscreen_content.as_ref()?.element.upgrade()?;
+        let valid = {
+            let content = element.borrow();
+            content.is_visible()
+                && content
+                    .element_data()
+                    .window
+                    .as_ref()
+                    .zip(self.element_data.window.as_ref())
+                    .is_some_and(|(owner, window)| Weak::ptr_eq(owner, window))
+        };
+        valid.then_some(element)
+    }
+
+    #[cfg(feature = "video")]
+    fn fullscreen_layout_element(&mut self) -> Option<Rc<RefCell<dyn ElementInternals>>> {
+        let element = self.fullscreen_element();
+        if self.fullscreen_content.is_some() && element.is_none() {
+            self.exit_fullscreen_content();
+        }
+        let content = self.fullscreen_content.as_mut()?;
+        if let Some(window) = &self.winit_window {
+            if window.fullscreen().is_some() {
+                content.confirmed = true;
+            } else if content.confirmed {
+                // The OS or browser has already exited fullscreen.
+                let content = self.fullscreen_content.take().unwrap();
+                (content.on_exit)();
+                return None;
+            }
+        }
+        element
+    }
+
     fn layout_window(&mut self, text_context: &mut TextContext, resource_manager: Arc<ResourceManager>) -> LayoutStats {
         let total_start = Instant::now();
         let mut compute = Duration::from_secs(0);
@@ -1001,6 +1119,42 @@ impl WindowInternal {
             width: AvailableSpace::Definite(window_size.width),
             height: AvailableSpace::Definite(window_size.height),
         };
+
+        #[cfg(feature = "video")]
+        if let Some(content) = self.fullscreen_layout_element() {
+            let compute_start = Instant::now();
+            GUMMY_TREE.with_borrow_mut(|tree| {
+                let (node, original) = {
+                    let element = content.borrow();
+                    (element.element_data().layout.gummy_node_id(), element.style().to_gummy_style())
+                };
+                let mut style = original.clone();
+                let dimensions = gummy::Size {
+                    width: gummy::Dimension::length(window_size.width),
+                    height: gummy::Dimension::length(window_size.height),
+                };
+                style.position = gummy::Position::Relative;
+                style.margin = gummy::Rect::zero();
+                style.inset = gummy::Rect::auto();
+                style.size = dimensions;
+                style.min_size = dimensions;
+                style.max_size = dimensions;
+                tree.set_style(node, style);
+                tree.compute_layout(node, available_space, text_context, resource_manager);
+                compute = compute_start.elapsed();
+
+                let apply_start = Instant::now();
+                let scale_factor = self.effective_scale_factor();
+                for (_, owner, mut order) in tree.take_layout_owners(node, true) {
+                    owner.borrow_mut().apply_layout(tree, &mut order, text_context, scale_factor);
+                }
+                tree.apply_layout(node);
+                // Keep the normal tree dirty so it is laid out again when fullscreen ends.
+                tree.set_style(node, original);
+                apply = apply_start.elapsed();
+            });
+            return LayoutStats::new(total_start.elapsed(), compute, apply);
+        }
 
         GUMMY_TREE.with_borrow_mut(|gummy_tree| {
             let root_dirty = gummy_tree.is_layout_dirty(root_node);

@@ -4,6 +4,11 @@ use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
 
 use retgui_resource_manager::ResourceId;
+#[cfg(feature = "video")]
+use retgui_resource_manager::image::ImageResource;
+
+#[cfg(feature = "video")]
+use crate::render_command::DrawImageFrameCmd;
 
 use crate::render_command::{BoxShadowCmd, DrawBoxShadow, DrawCircleCmd, DrawCircleOutlineCmd, DrawImageCmd, DrawRectCmd, DrawRectOutlineCmd, DrawTextCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::text_renderer_data::{TextRender, TextScroll};
@@ -236,6 +241,20 @@ impl RenderList {
         self.record(RenderCommand::DrawImage(DrawImageCmd {
             rect,
             resource_id,
+            transform,
+        }));
+    }
+
+    #[cfg(feature = "video")]
+    pub fn draw_image_frame(&mut self, rect: Rectangle, image: &Arc<ImageResource>) {
+        let transform = self.get_transform();
+        if self.culls_rect(rect) {
+            return;
+        }
+
+        self.record(RenderCommand::DrawImageFrame(DrawImageFrameCmd {
+            rect,
+            image: Arc::clone(image),
             transform,
         }));
     }

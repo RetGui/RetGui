@@ -1,3 +1,19 @@
+#[cfg(all(
+    feature = "video",
+    any(
+        target_arch = "wasm32",
+        all(
+            target_pointer_width = "64",
+            any(target_arch = "x86_64", target_arch = "aarch64"),
+            any(
+                all(target_os = "windows", target_env = "msvc"),
+                all(target_os = "linux", target_env = "gnu"),
+                target_os = "macos"
+            )
+        )
+    )
+))]
+pub use video::Video;
 #[cfg(feature = "audio")]
 pub use crate::elements::audio::Audio;
 pub use crate::elements::button::Button;
@@ -63,3 +79,20 @@ mod window;
 
 #[cfg(test)]
 pub(crate) use traits::builder::ElementBuilder;
+
+#[cfg(all(
+    feature = "video",
+    any(
+        target_arch = "wasm32",
+        all(
+            target_pointer_width = "64",
+            any(target_arch = "x86_64", target_arch = "aarch64"),
+            any(
+                all(target_os = "windows", target_env = "msvc"),
+                all(target_os = "linux", target_env = "gnu"),
+                target_os = "macos"
+            )
+        )
+    )
+))]
+mod video;

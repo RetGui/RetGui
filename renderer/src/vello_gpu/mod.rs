@@ -32,6 +32,8 @@ use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, D
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
+#[cfg(feature = "video")]
+use crate::vello_gpu::image::draw_image_frame;
 use crate::vello_gpu::image::{draw_image, upload_image};
 use crate::vello_gpu::render_context::{RenderContext, RenderSurface, create_vello_renderer};
 use crate::vello_gpu::text::draw_text;
@@ -73,6 +75,8 @@ pub struct VelloGpuRenderer {
     window: Arc<dyn Window>,
 
     texture_bindings: TextureBindings,
+    #[cfg(feature = "video")]
+    frame_textures: Vec<TextureId>,
     presentation: presentation::WindowPresentation,
 
 }
@@ -126,6 +130,10 @@ impl Renderer for VelloGpuRenderer {
         };
 
         self.resources_seen.clear();
+        #[cfg(feature = "video")]
+        for id in self.frame_textures.drain(..) {
+            self.texture_bindings.remove(id);
+        }
 
         // Get the RenderSurface (surface + config)
         let surface = &render_state.surface;
@@ -155,6 +163,13 @@ impl Renderer for VelloGpuRenderer {
                     // Track the resources used.
                     if let Some(resource) = self.resource_mapper.get(&cmd.resource_id) {
                         self.resources_seen.insert(resource);
+                    }
+                }
+                #[cfg(feature = "video")]
+                RenderCommand::DrawImageFrame(cmd) => {
+                    let id = TextureId(u64::MAX - self.frame_textures.len() as u64);
+                    if draw_image_frame(cmd, &mut self.scene, id, &mut self.texture_bindings, device_handle).is_some() {
+                        self.frame_textures.push(id);
                     }
                 }
                 RenderCommand::DrawText(cmd) => {
@@ -306,6 +321,8 @@ impl VelloGpuRenderer {
             resources_seen: HashSet::with_capacity(20),
             window: window.clone(),
             texture_bindings: Default::default(),
+            #[cfg(feature = "video")]
+            frame_textures: Vec::new(),
             presentation: Default::default(),
         };
 

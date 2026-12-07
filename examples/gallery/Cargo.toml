@@ -9,7 +9,8 @@ path = "main.rs"
 
 [features]
 audio = ["retgui/audio"]
-default = ["audio"]
+video = ["retgui/video"]
+default = ["audio", "video"]
 
 [dependencies]
 retgui_builder = { path = "../../builder" }

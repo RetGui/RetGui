@@ -32,6 +32,13 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
 
+      - name: Test static video playback and fullscreen controls
+        env:
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/retgui-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/retgui-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/retgui-video-registry.bin
+        run: cargo test -p retgui --no-default-features --features video --lib elements::video::
+
   build-linux:
     runs-on: ubuntu-latest
     steps:
@@ -61,6 +68,12 @@ jobs:
         run: cargo build --verbose
       - name: Build Counter Example
         run: cargo build --package counter
+      - name: Test static video playback and fullscreen controls
+        env:
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/retgui-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/retgui-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/retgui-video-registry.bin
+        run: cargo test -p retgui --no-default-features --features video --lib elements::video::
 
   build-windows:
     runs-on: windows-latest
@@ -73,6 +86,13 @@ jobs:
           toolchain: ${{ env.RUST_STABLE_VER }}
       - name: Build Counter Example
         run: cargo build --bin counter
+      - name: Test static video playback and fullscreen controls
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/retgui-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/retgui-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/retgui-video-registry.bin
+        run: cargo test -p retgui --no-default-features --features video --lib elements::video::
 
   build-android:
     runs-on: ubuntu-latest

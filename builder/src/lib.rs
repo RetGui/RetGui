@@ -69,3 +69,56 @@ impl<E: Element> retgui::elements::AsElement for Builder<E> {
         self.element.with_mut(callback)
     }
 }
+
+#[cfg(all(
+    feature = "video",
+    any(
+        target_arch = "wasm32",
+        all(
+            target_pointer_width = "64",
+            any(target_arch = "x86_64", target_arch = "aarch64"),
+            any(
+                all(target_os = "windows", target_env = "msvc"),
+                all(target_os = "linux", target_env = "gnu"),
+                target_os = "macos"
+            )
+        )
+    )
+))]
+mod video_support {
+    use std::path::Path;
+
+    use retgui::elements::Video;
+
+    use crate::{Builder, ElementBuilder};
+
+    pub fn video(path: &Path) -> Builder<Video> {
+        Builder::new(Video::new(path))
+    }
+
+    pub trait VideoBuilder: ElementBuilder<Element = Video> {
+        fn controls(self, controls: bool) -> Self {
+            self.element().set_controls(controls);
+            self
+        }
+    }
+
+    impl<B: ElementBuilder<Element = Video>> VideoBuilder for B {}
+}
+
+#[cfg(all(
+    feature = "video",
+    any(
+        target_arch = "wasm32",
+        all(
+            target_pointer_width = "64",
+            any(target_arch = "x86_64", target_arch = "aarch64"),
+            any(
+                all(target_os = "windows", target_env = "msvc"),
+                all(target_os = "linux", target_env = "gnu"),
+                target_os = "macos"
+            )
+        )
+    )
+))]
+pub use video_support::{VideoBuilder, video};
