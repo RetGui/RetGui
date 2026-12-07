@@ -80,9 +80,17 @@ impl RenderList {
         self.current_clip
     }
 
+    /// Tests a physical rectangle in the current local coordinate system against the window.
+    #[inline(always)]
+    pub fn culls_rect(&self, rect: Rectangle) -> bool {
+        let Some(window) = self.cull else { return false };
+        let bounds = self.transform.transform_rect_bbox(rect.to_kurbo());
+        !bounds.overlaps(window.to_kurbo())
+    }
+
     pub fn draw_circle(&mut self, circle: Circle, brush: Brush) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &circle.bounding_box(), self.cull.as_ref()) {
+        if self.culls_rect(circle.bounding_box()) {
             return;
         }
 
@@ -95,7 +103,7 @@ impl RenderList {
 
     pub fn draw_circle_outline(&mut self, circle: Circle, outline_brush: Brush, thickness: f32) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &circle.bounding_box(), self.cull.as_ref()) {
+        if self.culls_rect(circle.bounding_box()) {
             return;
         }
 
@@ -110,7 +118,7 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_rect(&mut self, rect: Rectangle, brush: Brush) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if self.culls_rect(rect) {
             return;
         }
 
@@ -124,7 +132,7 @@ impl RenderList {
     #[inline(always)]
     pub fn push_hit_testable(&mut self, id: u64, bounding_box: Rectangle) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &bounding_box, self.cull.as_ref()) {
+        if self.culls_rect(bounding_box) {
             return;
         }
 
@@ -142,7 +150,7 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_rect_outline(&mut self, rect: Rectangle, outline_brush: Brush, thickness: f64) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if self.culls_rect(rect) {
             return;
         }
 
@@ -204,7 +212,7 @@ impl RenderList {
         use_glyph_cache: bool,
     ) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &viewport, self.cull.as_ref()) {
+        if self.culls_rect(viewport) {
             return;
         }
 
@@ -221,7 +229,7 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_image(&mut self, rect: Rectangle, resource_id: ResourceId) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if self.culls_rect(rect) {
             return;
         }
 
@@ -331,20 +339,6 @@ impl RenderList {
 fn should_cull_bez_path(transform: &Affine, path: &BezPath, cull: Option<&Rectangle>) -> bool {
     if let Some(cull) = cull {
         let bb = path.bounding_box();
-        let bb_transformed = transform.transform_rect_bbox(bb);
-
-        if !bb_transformed.overlaps(cull.to_kurbo()) {
-            return true;
-        }
-    }
-
-    false
-}
-
-#[inline(always)]
-fn should_cull_rect(transform: &Affine, rect: &Rectangle, cull: Option<&Rectangle>) -> bool {
-    if let Some(cull) = cull {
-        let bb = rect.to_kurbo();
         let bb_transformed = transform.transform_rect_bbox(bb);
 
         if !bb_transformed.overlaps(cull.to_kurbo()) {

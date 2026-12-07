@@ -231,7 +231,7 @@ impl ElementInternals for TextInner {
         _scale_factor: f64,
         _text_context: &mut TextContext,
     ) {
-        if !self.is_visible() {
+        if !self.is_visible() || self.element_data.layout.box_is_offscreen(render_list, _scale_factor) {
             return;
         }
         self.maybe_start_overlay(render_list);

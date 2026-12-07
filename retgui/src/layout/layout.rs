@@ -432,6 +432,25 @@ impl Layout {
         }
     }
 
+    /// Cull the element's own paint only when every rectangle it submits misses the window.
+    pub(crate) fn box_is_offscreen(&self, render_list: &RenderList, scale_factor: f64) -> bool {
+        if !matches!(self.computed_border, ComputedBorder::Simple)
+            || self.computed_outline.is_some()
+            || self.cache_box_shadows.as_ref().is_some_and(|shadows| !shadows.box_shadows.is_empty())
+        {
+            return false;
+        }
+        let local = self.local_box();
+        let border = local.border_rectangle();
+        let culled = |rect: Rectangle| render_list.culls_rect(rect.scale(scale_factor));
+        if !culled(border) {
+            return false;
+        }
+        let padding = local.padding_rectangle();
+        let content = local.content_rectangle();
+        (padding == border || culled(padding)) && (content == padding || culled(content))
+    }
+
     pub fn draw_borders(&self, render_list: &mut RenderList, current_style: &Style, scale_factor: f64) {
         if let Some(cache_box_shadows) = &self.cache_box_shadows {
             for shadow in &cache_box_shadows.box_shadows {
@@ -563,6 +582,24 @@ fn from_gummy_point(p: gummy::Point<f32>) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offscreen_box_checks_the_text_viewport_and_window_edges() {
+        let mut layout = Layout::default();
+        layout.computed_border = ComputedBorder::Simple;
+        layout.computed_box.size = Size::new(10.0, 10.0);
+        let mut list = RenderList::new();
+        list.set_cull(Some(Rectangle::new(0.0, 0.0, 20.0, 20.0)));
+
+        list.set_transform(Affine::translate((20.0, 0.0)));
+        assert!(!layout.box_is_offscreen(&list, 1.25));
+        list.set_transform(Affine::translate((40.0, 0.0)));
+        assert!(layout.box_is_offscreen(&list, 1.25));
+
+        // A narrow box can have a reversed content rectangle after padding.
+        layout.computed_box.padding.right = 60.0;
+        assert!(!layout.box_is_offscreen(&list, 1.25));
+    }
 
     #[test]
     fn local_geometry_is_independent_of_world_position() {
