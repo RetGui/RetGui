@@ -230,7 +230,7 @@ impl ElementInternals for TextInner {
         let content_rectangle = self.element_data.layout.local_box().content_rectangle();
         self.draw_borders(render_list, _scale_factor);
         render_list.draw_text(
-            self.state.text_render.clone().unwrap(),
+            self.state.text_render.as_ref().unwrap(),
             content_rectangle.scale(_scale_factor),
             None,
             false,

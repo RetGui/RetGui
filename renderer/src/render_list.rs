@@ -185,7 +185,7 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_text(
         &mut self,
-        data: Arc<TextRender>,
+        data: &Arc<TextRender>,
         rect: Rectangle,
         text_scroll: Option<TextScroll>,
         show_cursor: bool,
@@ -196,7 +196,7 @@ impl RenderList {
 
     pub fn draw_text_at(
         &mut self,
-        data: Arc<TextRender>,
+        data: &Arc<TextRender>,
         viewport: Rectangle,
         origin: Point,
         text_scroll: Option<TextScroll>,
@@ -210,7 +210,7 @@ impl RenderList {
 
         self.record(RenderCommand::DrawText(DrawTextCmd {
             rect: Rectangle { x: origin.x as f32, y: origin.y as f32, ..viewport },
-            data,
+            data: Arc::clone(data),
             text_scroll,
             show_cursor,
             use_glyph_cache,

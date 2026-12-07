@@ -243,9 +243,9 @@ impl ElementInternals for TextAreaInner {
             None
         };
 
-        if self.state.text_render.as_ref().is_some() {
+        if let Some(text_render) = &self.state.text_render {
             render_list.draw_text(
-                self.state.text_render.clone().unwrap(),
+                text_render,
                 content_rectangle.scale(_scale_factor),
                 text_scroll,
                 self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible(),

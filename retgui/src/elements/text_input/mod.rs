@@ -252,7 +252,7 @@ impl ElementInternals for TextInputInner {
             let mut origin = viewport.position();
             origin.x -= self.scroll_x as f64 * scale_factor;
             render_list.draw_text_at(
-                text_render.clone(),
+                text_render,
                 viewport,
                 origin,
                 text_scroll,

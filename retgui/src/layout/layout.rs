@@ -466,14 +466,8 @@ impl Layout {
         match &self.computed_border {
             ComputedBorder::None => {}
             ComputedBorder::Simple => {
-                let padding_rect = self.local_box().padding_rectangle().scale(scale_factor);
-                let border_rect = self.local_box().border_rectangle().scale(scale_factor);
-                // Draw the background.
-                if let Brush::Color(bg_color) = &background_color {
-                    if bg_color.components[3] != 0.0 {
-                        render_list.draw_rect(padding_rect, Brush::Color(*bg_color));
-                    }
-                } else {
+                if !matches!(&background_color, Brush::Color(color) if color.components[3] == 0.0) {
+                    let padding_rect = self.local_box().padding_rectangle().scale(scale_factor);
                     render_list.draw_rect(padding_rect, background_color);
                 }
 
@@ -482,6 +476,7 @@ impl Layout {
                 let border_color = current_style.get_border_color().top;
 
                 if thickness != 0.0 && border_color.components[3] != 0.0 {
+                    let border_rect = self.local_box().border_rectangle().scale(scale_factor);
                     render_list.draw_rect_outline(
                         border_rect,
                         Brush::Color(border_color),

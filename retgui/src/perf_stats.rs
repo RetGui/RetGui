@@ -194,7 +194,7 @@ impl PerfStats {
             text_size.width,
             text_size.height,
         );
-        render_list.draw_text(self.text_data.clone(), text_rect.scale(scale_factor), None, false, true);
+        render_list.draw_text(&self.text_data, text_rect.scale(scale_factor), None, false, true);
         render_list.end_overlay();
     }
 
