@@ -31,4 +31,4 @@ pub use retgui_primitives::brush::Brush;
 
 pub use screenshot::Screenshot;
 
-pub use target_item::TargetItem;
+pub use target_item::{HitTestTargets, TargetItem};

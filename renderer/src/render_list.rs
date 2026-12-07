@@ -7,7 +7,7 @@ use retgui_resource_manager::ResourceId;
 
 use crate::render_command::{BoxShadowCmd, DrawBoxShadow, DrawCircleCmd, DrawCircleOutlineCmd, DrawImageCmd, DrawRectCmd, DrawRectOutlineCmd, DrawTextCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::text_renderer_data::{TextRender, TextScroll};
-use crate::{RenderCommand, TargetItem};
+use crate::{HitTestTargets, RenderCommand, TargetItem};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RenderLayer {
@@ -16,10 +16,14 @@ pub enum RenderLayer {
     Popup,
 }
 
+impl RenderLayer {
+    pub const COUNT: usize = Self::Popup as usize + 1;
+}
+
 pub struct RenderList {
     active_layer: RenderLayer,
-    commands: [Vec<RenderCommand>; RenderLayer::Popup as usize + 1],
-    pub targets: Vec<TargetItem>,
+    commands: [Vec<RenderCommand>; RenderLayer::COUNT],
+    pub targets: HitTestTargets,
     pub cull: Option<Rectangle>,
     pub transform: Affine,
     /// Effective world-space clip while the render list is being built.
@@ -38,7 +42,7 @@ impl RenderList {
     pub fn new() -> Self {
         Self {
             active_layer: RenderLayer::Normal,
-            targets: Vec::new(),
+            targets: HitTestTargets::default(),
             commands: Default::default(),
             cull: None,
             transform: Affine::IDENTITY,
@@ -132,7 +136,7 @@ impl RenderList {
             bounding_box = clipped;
         }
 
-        self.targets.push(TargetItem::new(id, bounding_box, self.active_layer));
+        self.targets.push(self.active_layer, TargetItem::new(id, bounding_box));
     }
 
     #[inline(always)]

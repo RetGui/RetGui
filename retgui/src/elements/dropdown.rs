@@ -760,10 +760,10 @@ impl DropdownInner {
         scale_factor: f64,
     ) {
         if let Some(selected_element) = &self.selected_element {
-            let target_count = render_list.targets.len();
+            let target_lengths = render_list.targets.layer_lengths();
             let mut binding = selected_element.borrow_mut();
             binding.draw_transformed(render_list, resource_manager.clone(), scale_factor, text_context);
-            render_list.targets.truncate(target_count);
+            render_list.targets.truncate(target_lengths);
         }
     }
 

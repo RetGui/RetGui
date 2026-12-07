@@ -304,6 +304,46 @@ mod harness_tests {
     }
 
     #[test]
+    fn pointer_capture_keeps_overlay_target_until_release() {
+        use retgui_primitives::geometry::Point;
+        use crate::elements::{AsElement, Element};
+        use crate::events::Event;
+        use crate::style::Position;
+
+        run("overlay pointer capture", |test| {
+            let overlay = Container::new().width(px(40)).height(px(40));
+            overlay.set_overlay(true);
+            overlay.set_position(Position::Absolute);
+            overlay.add_pointer_button_down_listener(|event| {
+                event.target().with_mut(|element| element.set_pointer_capture(event.pointer_id));
+            });
+            let content = Container::new().width(px(100)).height(px(40));
+            let window = Window::new_with_renderer("Capture", RendererType::Blank)
+                .width(px(100))
+                .height(px(40))
+                .push(overlay.clone())
+                .push(content.clone());
+            let last_target = Rc::new(Cell::new(None));
+            let observed = last_target.clone();
+            window.add_pointer_moved_listener(move |event| {
+                observed.set(Some(event.target().with(|element| element.id())));
+            });
+
+            test.open(&window, Size::new(100.0, 40.0));
+            let overlay_id = overlay.with(|element| element.id());
+            test.pointer_move(&window, Point::new(10.0, 10.0));
+            assert_eq!(last_target.get(), Some(overlay_id));
+            test.pointer_down(&window);
+            last_target.set(None);
+            test.pointer_move(&window, Point::new(75.0, 10.0));
+            assert_eq!(last_target.get(), Some(overlay_id));
+            test.pointer_up(&window);
+            test.pointer_move(&window, Point::new(76.0, 10.0));
+            assert_eq!(last_target.get(), Some(content.with(|element| element.id())));
+        });
+    }
+
+    #[test]
     fn headless_click_is_routed_to_the_associated_window() {
         run("headless multi-window click", |test| {
             let first_clicked = Rc::new(Cell::new(false));

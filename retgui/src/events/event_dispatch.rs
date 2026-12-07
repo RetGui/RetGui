@@ -3,10 +3,10 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use retgui_primitives::geometry::Point;
-use retgui_renderer::TargetItem;
+use retgui_renderer::HitTestTargets;
 use crate::app::{FOCUS, dequeue_event};
 use crate::elements::{DynElement, ElementInternals, Window};
-use crate::events::helpers::{TargetPath, call_user_event_handlers, find_target, freeze_target_list, nearest_common_ancestor};
+use crate::events::helpers::{TargetPath, call_user_event_handlers, freeze_target_list, find_target, nearest_common_ancestor};
 use crate::events::{ClickEvent, ClickTrigger, Event, EventKind, PointerEnterEvent, PointerLeaveEvent};
 use crate::events::{PointerButton, PointerId};
 use crate::text::text_context::TextContext;
@@ -60,19 +60,13 @@ pub(super) fn dispatch_event_once(event: &mut EventKind, text_context: &mut Text
     }
 }
 
-/// Stores one or more elements.
-///
-/// If overflow is set to scroll, it will become scrollable.
-type TargetScratch = Vec<Rc<RefCell<dyn ElementInternals>>>;
-
 /// Responsible for dispatching events.
 pub(crate) struct EventDispatcher {
     /// A "frozen" target list used to diff against the current target list.
     /// This is useful for pointer enter, leave, etc.
     previous_targets: Vec<Weak<RefCell<dyn ElementInternals>>>,
     active_pointer_targets: HashMap<PointerId, Weak<RefCell<dyn ElementInternals>>>,
-    pub(crate) target_scratch: TargetScratch,
-    pub(crate) hit_test_targets: Vec<TargetItem>,
+    hit_test_targets: HitTestTargets,
 }
 
 impl EventDispatcher {
@@ -81,16 +75,14 @@ impl EventDispatcher {
         Self {
             previous_targets: Default::default(),
             active_pointer_targets: Default::default(),
-            target_scratch: Vec::new(),
-            hit_test_targets: Vec::new(),
+            hit_test_targets: HitTestTargets::default(),
         }
     }
 
     /// Take the renderer hit test targets.
-    pub fn take_renderer_hit_test_targets(&mut self, targets: &mut Vec<TargetItem>) {
+    pub fn take_renderer_hit_test_targets(&mut self, targets: &mut HitTestTargets) {
         self.hit_test_targets.clear();
         std::mem::swap(&mut self.hit_test_targets, targets);
-        TargetItem::sort_by_layer(&mut self.hit_test_targets);
     }
 
     /// Dispatch queued events for the given window and return whether any were dispatched.
@@ -254,20 +246,10 @@ impl EventDispatcher {
         if event_kind.is_system_pointer_event()
             && let Some(pointer_id) = &event_kind.pointer_id()
         {
-            let pointer_capture = pointer_capture.borrow();
-            is_pointer_captured = pointer_capture
-                .find_pointer_capture_target(event_kind, pointer_id)
-                .is_some();
+            let captured = pointer_capture.borrow().find_pointer_capture_target(event_kind, pointer_id);
+            is_pointer_captured = captured.is_some();
             // Find the target and freeze the list, so the same set of elements are visited across sub event dispatches.
-            let target: Rc<RefCell<dyn ElementInternals>> = find_target(
-                &root,
-                mouse_position,
-                event_kind,
-                self.hit_test_targets.as_slice(),
-                &mut self.target_scratch,
-                &pointer_capture,
-                pointer_id,
-            );
+            let target = captured.unwrap_or_else(|| find_target(&root, mouse_position, &self.hit_test_targets));
             targets = freeze_target_list(target);
         } else if event_kind.is_keyboard_event() {
             FOCUS.with(|f| {
@@ -313,15 +295,8 @@ impl EventDispatcher {
                 .maybe_handle_implicit_pointer_capture_release(event_kind, text_context, &pointer_id);
 
             if did_pointer_capture_change {
-                let target: Rc<RefCell<dyn ElementInternals>> = find_target(
-                    &root,
-                    mouse_position,
-                    event_kind,
-                    self.hit_test_targets.as_slice(),
-                    &mut self.target_scratch,
-                    &pointer_capture.borrow(),
-                    &pointer_id,
-                );
+                let captured = pointer_capture.borrow().find_pointer_capture_target(event_kind, &pointer_id);
+                let target = captured.unwrap_or_else(|| find_target(&root, mouse_position, &self.hit_test_targets));
                 targets = freeze_target_list(target);
                 self.maybe_dispatch_pointer_leave(pointer_id, text_context, &targets);
                 self.maybe_dispatch_pointer_enter(text_context, &targets);
