@@ -6,7 +6,7 @@ use rand::seq::IndexedRandom;
 
 use retgui::elements::{Button, Container, DynElement, Element, Text, Window};
 use retgui::events::Event;
-use retgui::style::{AlignItems, FlexDirection, FlexWrap, FontWeight, JustifyContent, Overflow};
+use retgui::style::{AlignItems, Display, FlexDirection, FlexWrap, FontWeight, JustifyContent, Overflow};
 use retgui::{Color, RetGuiOptions, pct, px, retgui_main, rgb};
 
 use retgui_builder::{Component, ElementBuilder, TextBuilder};
@@ -36,8 +36,9 @@ impl Row {
         let select = Button::new()
             .id(&format!("select-{id}"))
             .accessibility_name(&format!("Select row {id}"))
+            .display(Display::Block)
             .width(pct(100.0 / 3.0))
-            .min_width(px(180))
+            .min_width(px(100))
             .padding_all(px(8))
             .push(label_text.clone());
         let remove = Button::new()
@@ -112,7 +113,7 @@ impl Benchmark {
             hovered: None,
             data_list: Container::new()
                 .id("tbody")
-                .flex_direction(FlexDirection::Column)
+                .display(Display::Block)
                 .width(pct(100)),
         }
     }
@@ -236,8 +237,8 @@ impl Component<Container> for Benchmark {
             Message::Append(count) => self.append_rows(count),
             Message::UpdateEveryTenth => {
                 for row in self.rows.iter_mut().step_by(10) {
-                    row.label.push_str(" !!!");
-                    row.label_text.clone().set_text(&row.label);
+                    row.label.push_str(" \u{200B}!!!");
+                    row.label_text.set_text(&row.label);
                 }
             }
             Message::Clear => self.clear(),
@@ -255,9 +256,11 @@ impl Component<Container> for Benchmark {
                 }
             }
             Message::Select(id) => {
-                let previous = self.selected.replace(id);
-                self.refresh_row(previous);
-                self.refresh_row(self.selected);
+                if self.selected != Some(id) {
+                    let previous = self.selected.replace(id);
+                    self.refresh_row(previous);
+                    self.refresh_row(self.selected);
+                }
             }
             Message::Hover(id) => {
                 if self.hovered != id {
