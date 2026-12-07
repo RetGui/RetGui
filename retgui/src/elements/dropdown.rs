@@ -362,7 +362,8 @@ impl ElementInternals for DropdownInner {
         // Handle updating the scroll state.
         // TODO: The dropdown scroll logic needs refactoring.
         let floating_window = &mut self.floating_window;
-        let result = handle_scroll_logic_advance(&floating_window.style, &mut floating_window.layout, event);
+        let line_step = floating_window.layout.scroll_state.line_step(None);
+        let result = handle_scroll_logic_advance(&floating_window.style, &mut floating_window.layout, line_step, event);
         if result.scroll_changed {
             self.request_window_redraw();
         }

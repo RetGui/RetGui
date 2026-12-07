@@ -18,7 +18,7 @@ use crate::elements::element_data::ElementData;
 use crate::elements::{DynElement, ElementInternals};
 use crate::events::{Event, EventKind, PointerButton, PointerId, PointerKind, ScrollDelta, ScrollEvent as RetGuiScrollEvent};
 use crate::layout::layout::{CssComputedBorder, Layout, draw_borders_generic};
-use crate::style::{Overflow, Style};
+use crate::style::{DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, Overflow, Style, TextStyle};
 
 /**
 
@@ -64,10 +64,13 @@ impl ScrollOptions {
 }
 
 /// Stores state for elements with a scrollbar.
-#[derive(Debug, Clone, Default, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct ScrollState {
     /// The total amount of vertical scroll.
     scroll_y: f32,
+    // Non-text scrollables use these metrics for a one-line scroll.
+    scroll_font_size: f32,
+    scroll_line_height: f32,
 
     /// Where the scrollbar was clicked.
     pub(crate) scroll_click: Option<Point>,
@@ -76,7 +79,35 @@ pub struct ScrollState {
     is_new: bool,
 }
 
+impl Default for ScrollState {
+    fn default() -> Self {
+        Self {
+            scroll_y: 0.0,
+            scroll_font_size: DEFAULT_FONT_SIZE,
+            scroll_line_height: DEFAULT_LINE_HEIGHT,
+            scroll_click: None,
+            is_new: false,
+        }
+    }
+}
+
 impl ScrollState {
+    pub(crate) fn set_scroll_font_size(&mut self, size: f32) {
+        self.scroll_font_size = size;
+    }
+
+    pub(crate) fn set_scroll_line_height(&mut self, height: f32) {
+        self.scroll_line_height = height;
+    }
+
+    pub(crate) fn line_step(&self, text_style: Option<&TextStyle>) -> f32 {
+        let (size, height) = match text_style {
+            Some(text) => (text.font_size, text.line_height),
+            None => (self.scroll_font_size, self.scroll_line_height),
+        };
+        size.max(12.0) * height
+    }
+
     /// Returns the total amount of vertical scroll.
     pub fn scroll_y(&self) -> f32 {
         self.scroll_y
@@ -301,8 +332,11 @@ fn handle_scroll_logic_internal(
     event: &mut EventKind,
     focus_on_pointer_down: bool,
 ) {
+    let data = element.element_data();
+    if !data.is_scrollable() {
+        return;
+    }
     let focus_on_pointer_down = focus_on_pointer_down
-        && element.element_data().is_scrollable()
         && event.target() == event.current_target()
         && matches!(
             event,
@@ -311,8 +345,9 @@ fn handle_scroll_logic_internal(
         );
 
     let result = {
+        let line_step = data.layout.scroll_state.line_step(element.text_style());
         let element_data = element.element_data_mut();
-        handle_scroll_logic_advance(&element_data.style, &mut element_data.layout, event)
+        handle_scroll_logic_advance(&element_data.style, &mut element_data.layout, line_step, event)
     };
 
     if result.scroll_changed {
@@ -341,6 +376,7 @@ fn handle_scroll_logic_internal(
 pub(crate) fn handle_scroll_logic_advance(
     style: &Style,
     layout: &mut Layout,
+    line_step: f32,
     event: &mut EventKind,
 ) -> HandleScrollLogicResult {
     let mut result = HandleScrollLogicResult {
@@ -358,11 +394,8 @@ pub(crate) fn handle_scroll_logic_advance(
         let state = &mut layout.scroll_state;
         match event {
             EventKind::PointerScroll(mouse_wheel) => {
-                let delta = scroll_delta_y_in_logical_pixels(
-                    mouse_wheel.delta,
-                    mouse_wheel.state.scale_factor,
-                    style.get_font_size().max(12.0) * style.get_line_height(),
-                );
+                let delta =
+                    scroll_delta_y_in_logical_pixels(mouse_wheel.delta, mouse_wheel.state.scale_factor, line_step);
                 let delta = -delta;
                 // Todo: Scroll physics
                 let max_scroll_y = layout.max_scroll_y;
@@ -465,10 +498,9 @@ pub(crate) fn handle_scroll_logic_advance(
                     && layout.max_scroll_y > 0.0 =>
             {
                 let current_scroll_y = state.scroll_y();
-                let line_height = style.get_font_size().max(12.0) * style.get_line_height();
                 let target_scroll_y = match keyboard_event.code {
-                    KeyCode::ArrowUp => Some(current_scroll_y - line_height),
-                    KeyCode::ArrowDown => Some(current_scroll_y + line_height),
+                    KeyCode::ArrowUp => Some(current_scroll_y - line_step),
+                    KeyCode::ArrowDown => Some(current_scroll_y + line_step),
                     KeyCode::PageUp => Some(current_scroll_y - page_height),
                     KeyCode::PageDown => Some(current_scroll_y + page_height),
                     KeyCode::Home => Some(0.0),
@@ -502,7 +534,7 @@ pub(crate) fn handle_scroll_logic_advance(
 pub(crate) fn handle_accessibility_scroll_event(element: &mut dyn ElementInternals, event: &AccessEvent) {
     match event {
         AccessEvent::Scroll(scroll_event) => {
-            if scroll_from_accessibility(element.element_data_mut(), *scroll_event) {
+            if scroll_from_accessibility(element, *scroll_event) {
                 element.request_window_redraw();
             }
         }
@@ -513,14 +545,15 @@ pub(crate) fn handle_accessibility_scroll_event(element: &mut dyn ElementInterna
     }
 }
 
-fn scroll_from_accessibility(data: &mut ElementData, event: ScrollEvent) -> bool {
+fn scroll_from_accessibility(element: &mut dyn ElementInternals, event: ScrollEvent) -> bool {
+    let data = element.element_data();
     if !data.is_scrollable() {
         return false;
     }
 
     let current = data.layout.scroll_state.scroll_y();
     let viewport_height = data.layout.local_box().padding_rectangle().height.max(0.0);
-    let line_height = data.style.get_font_size().max(12.0) * data.style.get_line_height();
+    let line_height = data.layout.scroll_state.line_step(element.text_style());
     let target = match event.vertical {
         ScrollAmount::SmallIncrement => current + line_height,
         ScrollAmount::LargeIncrement => current + viewport_height,
@@ -536,7 +569,7 @@ fn scroll_from_accessibility(data: &mut ElementData, event: ScrollEvent) -> bool
         }
     };
 
-    scroll_to(data, target)
+    scroll_to(element.element_data_mut(), target)
 }
 
 fn scroll_into_view(element: &mut dyn ElementInternals) -> bool {

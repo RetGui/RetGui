@@ -30,7 +30,7 @@ use crate::elements::{AsElement, DynElement, Element, ElementInternals};
 use crate::events::{Event, EventKind, KeyboardEvent, PointerButton, PointerButtonEvent, PointerMovedEvent};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextContext, LayoutContext, TextHashKey};
-use crate::style::{Style, TextAlign};
+use crate::style::{TextAlign, TextStyle};
 use crate::text::text_context::TextContext;
 use crate::text::text_render_data;
 use crate::text::text_render_data::TextRender;
@@ -47,6 +47,7 @@ pub struct Text {
 #[derive(Clone)]
 pub(crate) struct TextInner {
     element_data: ElementData,
+    pub(crate) text_style: TextStyle,
     /// Whether the text can be selected.
     selectable: bool,
     /// Underlying text data.
@@ -157,6 +158,14 @@ impl Default for TextState {
 }
 
 impl ElementInternals for TextInner {
+    fn text_style(&self) -> Option<&TextStyle> {
+        Some(&self.text_style)
+    }
+
+    fn text_style_mut(&mut self) -> Option<&mut TextStyle> {
+        Some(&mut self.text_style)
+    }
+
     fn deep_clone(&self) -> DynElement {
         DynElement::new(clone_element::<Self, _>(self, |element, gummy_tree| {
             let me = Rc::downgrade(element);
@@ -209,8 +218,8 @@ impl ElementInternals for TextInner {
 
         state.try_update_text_render(
             text_context,
-            self.element_data.style.get_selection_brush(),
-            self.element_data.style.get_text_brush(),
+            &self.text_style.selection_brush,
+            &self.text_style.text_brush,
             use_glyph_cache,
         );
     }
@@ -269,11 +278,11 @@ impl ElementInternals for TextInner {
     }
 
     fn set_text_brush(&mut self, brush: Brush) {
-        self.style_mut().set_text_brush(brush.clone());
         if let Some(text_render) = &mut self.state.text_render {
             let text_render = Arc::make_mut(text_render);
-            text_render.override_brush = Some(brush);
+            text_render.override_brush = Some(brush.clone());
         }
+        self.text_style.text_brush = brush;
         self.request_window_redraw();
     }
 
@@ -282,8 +291,8 @@ impl ElementInternals for TextInner {
     }
 
     fn set_selection_brush(&mut self, selection_brush: Brush) {
-        self.style_mut().set_selection_brush(selection_brush.clone());
-        self.state.update_text_selection(selection_brush);
+        self.state.update_text_selection(&selection_brush);
+        self.text_style.selection_brush = selection_brush;
         self.request_window_redraw();
     }
 }
@@ -294,6 +303,7 @@ impl Text {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TextInner>>| {
             RefCell::new(TextInner {
                 element_data: ElementData::new(me.clone(), false),
+                text_style: TextStyle::default(),
                 selectable: true,
                 state: TextState::default(),
                 me: me.clone(),
@@ -387,7 +397,7 @@ impl TextInner {
         text_context: &mut TextContext,
     ) -> Size<f32> {
         self.state.measure(
-            &self.element_data.style,
+            &self.text_style,
             known_dimensions,
             available_space,
             text_context,
@@ -422,7 +432,7 @@ impl TextInner {
         }
         let selection_changed = previous_selection != (state.selection.anchor(), state.selection.focus());
         if selection_changed {
-            state.update_text_selection(self.element_data.style.get_selection_brush());
+            state.update_text_selection(&self.text_style.selection_brush);
         }
         if click_count == 1 {
             self.set_pointer_capture(event.pointer_id);
@@ -456,7 +466,7 @@ impl TextInner {
             self.state.extend_selection_to_point(cursor_pos);
             if previous_selection != (self.state.selection.anchor(), self.state.selection.focus()) {
                 self.state
-                    .update_text_selection(self.element_data.style.get_selection_brush());
+                    .update_text_selection(&self.text_style.selection_brush);
                 self.request_window_redraw();
             }
         }
@@ -569,7 +579,7 @@ impl TextInner {
         self.state.cursor_reset();
         if previous_selection != (self.state.selection.anchor(), self.state.selection.focus()) {
             self.state
-                .update_text_selection(self.element_data.style.get_selection_brush());
+                .update_text_selection(&self.text_style.selection_brush);
             self.request_window_redraw();
         }
         event.prevent_default();
@@ -594,7 +604,7 @@ impl TextState {
     /// Measure the size of the text given the current styles and layout constraints.
     pub fn measure(
         &mut self,
-        style: &Style,
+        style: &TextStyle,
         known_dimensions: Size<Option<f32>>,
         available_space: Size<AvailableSpace>,
         text_context: &mut TextContext,
@@ -612,7 +622,7 @@ impl TextState {
             self.layout = Some(layout);
         }
 
-        self.text_align = style.get_text_align();
+        self.text_align = style.text_align;
 
         let max_height = self
             .compute_constraints(known_dimensions, available_space)
@@ -710,8 +720,8 @@ impl TextState {
     pub fn try_update_text_render(
         &mut self,
         _text_context: &mut TextContext,
-        selection_brush: Brush,
-        text_brush: Brush,
+        selection_brush: &Brush,
+        text_brush: &Brush,
         use_glyph_cache: bool,
     ) {
         self.use_glyph_cache = use_glyph_cache;
@@ -722,7 +732,7 @@ impl TextState {
 
         let layout = self.layout.as_ref().unwrap();
         let mut text_render = text_render_data::from_editor(layout);
-        text_render.override_brush = Some(text_brush);
+        text_render.override_brush = Some(text_brush.clone());
         self.text_render = Some(Arc::new(text_render));
         self.current_render_key = self.current_layout_key;
 
@@ -780,7 +790,7 @@ impl TextState {
     /// Update the rendered text data with the highlighted text region.
     ///
     /// This is typically called after the text selection changes.
-    fn update_text_selection(&mut self, selection_brush: Brush) {
+    fn update_text_selection(&mut self, selection_brush: &Brush) {
         if let Some(layout) = self.layout.as_ref() {
             let text_renderer = self.text_render.as_mut().unwrap();
             let text_renderer = Arc::make_mut(text_renderer);

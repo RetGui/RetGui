@@ -14,7 +14,7 @@ use retgui_renderer::text_renderer_data::TextRender;
 use web_time::{Duration, Instant};
 
 use crate::Color;
-use crate::elements::{ElementData as _, ElementInternals, Text};
+use crate::elements::{ElementInternals, Text};
 use crate::text::text_context::TextContext;
 
 const FPS_SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
@@ -255,7 +255,7 @@ impl PerfStats {
     }
 
     fn layout_text(&mut self, text_context: &mut TextContext, scale_factor: f64) -> Size<f32> {
-        let mut text_inner = self.text.inner.borrow_mut();
+        let text_inner = &mut *self.text.inner.borrow_mut();
         if (self.scale_factor - scale_factor).abs() > f64::EPSILON {
             text_inner.set_scale_factor(scale_factor);
             self.scale_factor = scale_factor;
@@ -272,10 +272,12 @@ impl PerfStats {
             },
             text_context,
         );
-        let text_brush = text_inner.element_data().style.get_text_brush();
-        text_inner
-            .state
-            .try_update_text_render(text_context, Brush::Color(Color::TRANSPARENT), text_brush, true);
+        text_inner.state.try_update_text_render(
+            text_context,
+            &Brush::Color(Color::TRANSPARENT),
+            &text_inner.text_style.text_brush,
+            true,
+        );
         self.text_data = text_inner.state.text_render.clone().unwrap();
 
         Size::new(size.width, size.height)

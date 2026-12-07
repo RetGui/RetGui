@@ -21,7 +21,7 @@ use crate::events::{PointerId};
 use crate::events::pointer_capture::PointerCapture;
 use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, DropdownItemSelectedHandler, EventCallback, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, FocusHandler, KeyboardInputHandler, PointerCaptureHandler, PointerEnterHandler, PointerEventHandler, PointerLeaveHandler, PointerUpdateHandler, RadioValueChangedHandler, ScrollHandler, SliderValueChangedHandler, TextInputChangedHandler, TextInputSubmittedHandler, UnfocusEvent, UnfocusHandler};
 use crate::layout::GummyTree;
-use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, Style, StyleVariant, TextAlign, Underline, Unit};
+use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, Style, StyleVariant, TextAlign, TextStyle, Underline, Unit};
 use crate::text::text_context::TextContext;
 use crate::{Color, RetGuiError};
 
@@ -669,6 +669,15 @@ pub trait ElementInternals: ElementData + Any + Drop {
         &mut self.element_data_mut().style
     }
 
+    /// The typography and text paint owned by a text-rendering widget.
+    fn text_style(&self) -> Option<&TextStyle> {
+        None
+    }
+
+    fn text_style_mut(&mut self) -> Option<&mut TextStyle> {
+        None
+    }
+
     /// Determines if a point is within the bound of the element.
     ///
     /// Visual order and visibility shall not be accounted for.
@@ -1006,16 +1015,20 @@ pub trait ElementInternals: ElementData + Any + Drop {
         self.update_gummy_style();
     }
 
-    fn set_font_family(&mut self, font_family: FontFamily) {
-        self.style_mut().set_font_family(font_family);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+    fn set_font_family(&mut self, font_family: String) {
+        if let Some(style) = self.text_style_mut() {
+            style.font_family = font_family;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
     }
 
     fn set_text_brush(&mut self, brush: Brush) {
-        self.style_mut().set_text_brush(brush);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.text_brush = brush;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
     }
 
     fn set_background_brush(&mut self, brush: Brush) {
@@ -1024,39 +1037,55 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_font_size(&mut self, font_size: f32) {
-        self.style_mut().set_font_size(font_size);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.font_size = font_size;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        } else if self.element_data().layout.is_scrollable_layout() {
+            self.element_data_mut().layout.scroll_state.set_scroll_font_size(font_size);
+        }
     }
 
     fn set_line_height(&mut self, line_height: f32) {
-        self.style_mut().set_line_height(line_height);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.line_height = line_height;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        } else if self.element_data().layout.is_scrollable_layout() {
+            self.element_data_mut().layout.scroll_state.set_scroll_line_height(line_height);
+        }
     }
 
     fn set_font_weight(&mut self, font_weight: FontWeight) {
-        self.style_mut().set_font_weight(font_weight);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.font_weight = font_weight;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
     }
 
     fn set_font_style(&mut self, font_style: FontStyle) {
-        self.style_mut().set_font_style(font_style);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.font_style = font_style;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
     }
 
     fn set_text_align(&mut self, text_align: TextAlign) {
-        self.style_mut().set_text_align(text_align);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.text_align = text_align;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
     }
 
     fn set_underline(&mut self, underline: Option<Underline>) {
-        self.style_mut().set_underline(underline);
-        self.on_text_style_changed();
-        self.update_gummy_style();
+        if let Some(style) = self.text_style_mut() {
+            style.underline = underline;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
     }
 
     fn on_text_style_changed(&mut self) {}
@@ -1242,14 +1271,18 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     /// Sets the selection color.
     fn set_selection_brush(&mut self, selection_brush: Brush) {
-        self.style_mut().set_selection_brush(selection_brush);
-        self.mark_dirty();
+        if let Some(style) = self.text_style_mut() {
+            style.selection_brush = selection_brush;
+            self.mark_dirty();
+        }
     }
 
     /// Sets the text cursor color.
     fn set_cursor_brush(&mut self, cursor_brush: Option<Brush>) {
-        self.style_mut().set_cursor_brush(cursor_brush);
-        self.request_window_redraw();
+        if let Some(style) = self.text_style_mut() {
+            style.cursor_brush = cursor_brush;
+            self.request_window_redraw();
+        }
     }
 
     /// Sets the box shadows on this element.

@@ -14,7 +14,7 @@ use crate::elements::scrollable::{ScrollOptions, ScrollState};
 use crate::elements::{AsElement, DynElement};
 use crate::events::PointerId;
 use crate::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, UnfocusEvent};
-use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Underline, Unit};
+use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Underline, Unit};
 
 pub trait Element: Clone + AsElement {
     /// Returns the element's children.
@@ -379,8 +379,8 @@ pub trait Element: Clone + AsElement {
         self.with_mut(|element| element.set_order(order));
     }
 
-    fn set_font_family(&self, font_family: FontFamily) {
-        self.with_mut(|element| element.set_font_family(font_family));
+    fn set_font_family(&self, font_family: impl Into<String>) {
+        self.with_mut(|element| element.set_font_family(font_family.into()));
     }
 
     fn set_color(&self, color: Color) {

@@ -1,12 +1,9 @@
-use std::borrow::Cow;
-use std::fmt::Debug;
-
 use retgui_primitives::Color;
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::TrblRectangle;
 
-use crate::style::*;
 use crate::style::box_shadow::BoxShadow;
+use crate::style::*;
 
 /// An enum of all styles.
 #[derive(Clone, Debug)]
@@ -37,7 +34,7 @@ pub enum StyleVariant {
     FlexShrink(f32),
     FlexBasis(Unit),
     Order(i32),
-    FontFamily(FontFamily),
+    FontFamily(String),
 
     BackgroundBrush(Brush),
     TextBrush(Brush),
@@ -98,18 +95,8 @@ pub struct Style {
     flex_shrink: StyleProperty<f32>,
     flex_basis: StyleProperty<Unit>,
     order: StyleProperty<i32>,
-    font_family: StyleProperty<FontFamily>,
 
     background_brush: StyleProperty<Brush>,
-    text_brush: StyleProperty<Brush>,
-
-    line_height: StyleProperty<f32>,
-    font_size: StyleProperty<f32>,
-    font_weight: StyleProperty<FontWeight>,
-    font_style: StyleProperty<FontStyle>,
-    text_align: StyleProperty<TextAlign>,
-    underline: StyleProperty<Option<Underline>>,
-
     overflow: StyleProperty<[Overflow; 2]>,
 
     border_color: StyleProperty<TrblRectangle<Color>>,
@@ -125,8 +112,6 @@ pub struct Style {
 
     overlay: StyleProperty<bool>,
     visible: StyleProperty<bool>,
-    selection_brush: StyleProperty<Brush>,
-    cursor_brush: StyleProperty<Option<Brush>>,
 
     box_shadows: StyleProperty<Vec<BoxShadow>>,
 
@@ -166,15 +151,7 @@ impl Style {
             flex_shrink: StyleProperty::new(1.0),
             flex_basis: StyleProperty::new(Unit::Auto),
             order: StyleProperty::new(0),
-            font_family: StyleProperty::new(FontFamily::default()),
             background_brush: StyleProperty::new(Brush::Color(Color::TRANSPARENT)),
-            text_brush: StyleProperty::new(Brush::Color(Color::BLACK)),
-            line_height: StyleProperty::new(1.2),
-            font_size: StyleProperty::new(16.0),
-            font_weight: StyleProperty::new(FontWeight::default()),
-            font_style: StyleProperty::new(FontStyle::default()),
-            text_align: StyleProperty::new(TextAlign::default()),
-            underline: StyleProperty::new(None),
             overflow: StyleProperty::new([Overflow::default(); 2]),
             border_color: StyleProperty::new(TrblRectangle::new_all(Color::BLACK)),
             border_width: StyleProperty::new(TrblRectangle::new_all(Unit::Px(0.0))),
@@ -194,8 +171,6 @@ impl Style {
             }),
             overlay: StyleProperty::new(false),
             visible: StyleProperty::new(true),
-            selection_brush: StyleProperty::new(Brush::Color(Color::from_rgb8(0, 120, 215))),
-            cursor_brush: StyleProperty::new(None),
             box_shadows: StyleProperty::new(Vec::new()),
         }
     }
@@ -409,24 +384,6 @@ impl Style {
         self.order.set(val);
     }
 
-    pub fn get_font_family(&self) -> FontFamily {
-        *self.font_family.get()
-    }
-
-    pub fn set_font_family(&mut self, val: FontFamily) {
-        self.is_dirty = true;
-        self.font_family.set(val);
-    }
-
-    pub fn get_text_brush(&self) -> Brush {
-        self.text_brush.get().clone()
-    }
-
-    pub fn set_text_brush(&mut self, val: Brush) {
-        self.is_dirty = true;
-        self.text_brush.set(val);
-    }
-
     pub fn get_background_brush(&self) -> Brush {
         self.background_brush.get().clone()
     }
@@ -434,60 +391,6 @@ impl Style {
     pub fn set_background_brush(&mut self, val: Brush) {
         self.is_dirty = true;
         self.background_brush.set(val);
-    }
-
-    pub fn get_font_size(&self) -> f32 {
-        *self.font_size.get()
-    }
-
-    pub fn set_font_size(&mut self, val: f32) {
-        self.is_dirty = true;
-        self.font_size.set(val);
-    }
-
-    pub fn get_line_height(&self) -> f32 {
-        *self.line_height.get()
-    }
-
-    pub fn set_line_height(&mut self, val: f32) {
-        self.is_dirty = true;
-        self.line_height.set(val);
-    }
-
-    pub fn get_font_weight(&self) -> FontWeight {
-        *self.font_weight.get()
-    }
-
-    pub fn set_font_weight(&mut self, val: FontWeight) {
-        self.is_dirty = true;
-        self.font_weight.set(val);
-    }
-
-    pub fn get_font_style(&self) -> FontStyle {
-        *self.font_style.get()
-    }
-
-    pub fn set_font_style(&mut self, val: FontStyle) {
-        self.is_dirty = true;
-        self.font_style.set(val);
-    }
-
-    pub fn get_text_align(&self) -> TextAlign {
-        *self.text_align.get()
-    }
-
-    pub fn set_text_align(&mut self, val: TextAlign) {
-        self.is_dirty = true;
-        self.text_align.set(val);
-    }
-
-    pub fn get_underline(&self) -> Option<Underline> {
-        self.underline.get().clone()
-    }
-
-    pub fn set_underline(&mut self, val: Option<Underline>) {
-        self.is_dirty = true;
-        self.underline.set(val);
     }
 
     pub fn get_overflow(&self) -> [Overflow; 2] {
@@ -606,24 +509,6 @@ impl Style {
         self.visible.set(val);
     }
 
-    pub fn get_selection_brush(&self) -> Brush {
-        self.selection_brush.get().clone()
-    }
-
-    pub fn set_selection_brush(&mut self, val: Brush) {
-        self.is_dirty = true;
-        self.selection_brush.set(val);
-    }
-
-    pub fn get_cursor_brush(&self) -> Option<Brush> {
-        self.cursor_brush.get().clone()
-    }
-
-    pub fn set_cursor_brush(&mut self, val: Option<Brush>) {
-        self.is_dirty = true;
-        self.cursor_brush.set(val);
-    }
-
     pub fn get_box_shadows(&self) -> &[BoxShadow] {
         self.box_shadows.get()
     }
@@ -644,125 +529,77 @@ impl Style {
     pub fn has_border(&self) -> bool {
         self.border_width.is_dirty() || self.border_radius.is_dirty() || self.border_color.is_dirty()
     }
+}
 
-    #[allow(clippy::wrong_self_convention)]
-    pub fn to_text_style(&'_ self) -> parley::TextStyle<'_, '_, Brush> {
-        let font_size = self.get_font_size();
-        let line_height = self.get_line_height();
-        let font_weight = parley::FontWeight::new(self.get_font_weight().0 as f32);
-        let font_style = match self.get_font_style() {
+pub(crate) const DEFAULT_FONT_SIZE: f32 = 16.0;
+pub(crate) const DEFAULT_LINE_HEIGHT: f32 = 1.2;
+
+#[derive(Clone, Debug)]
+pub struct TextStyle {
+    /// An empty name selects the system UI font.
+    pub font_family: String,
+    pub font_size: f32,
+    pub line_height: f32,
+    pub font_weight: FontWeight,
+    pub font_style: FontStyle,
+    pub text_align: TextAlign,
+    pub underline: Option<Underline>,
+    pub text_brush: Brush,
+    pub selection_brush: Brush,
+    pub cursor_brush: Option<Brush>,
+}
+
+impl Default for TextStyle {
+    fn default() -> Self {
+        Self {
+            font_family: String::new(),
+            font_size: DEFAULT_FONT_SIZE,
+            line_height: DEFAULT_LINE_HEIGHT,
+            font_weight: FontWeight::default(),
+            font_style: FontStyle::default(),
+            text_align: TextAlign::default(),
+            underline: None,
+            text_brush: Brush::Color(Color::BLACK),
+            selection_brush: Brush::Color(Color::from_rgb8(0, 120, 215)),
+            cursor_brush: None,
+        }
+    }
+}
+
+impl TextStyle {
+    pub fn to_text_style(&self) -> parley::TextStyle<'_, '_, Brush> {
+        let font_style = match self.font_style {
             FontStyle::Normal => parley::FontStyle::Normal,
             FontStyle::Italic => parley::FontStyle::Italic,
-            // FIXME: Allow an angle when setting the obliqueness.
             FontStyle::Oblique => parley::FontStyle::Oblique(None),
         };
-
-        let brush = self.get_text_brush();
-
-        let font_stack_cow_list = if let Some(font_family) = self.get_font_family().name() {
-            // Use the user-provided font and fallback to system UI fonts as needed.
-            Cow::Owned(vec![
-                parley::FontFamilyName::named(font_family).into_owned(),
-                parley::FontFamilyName::Generic(GenericFamily::SystemUi),
-            ])
-        } else {
-            // Just default to system UI fonts.
-            Cow::Owned(vec![parley::FontFamilyName::Generic(GenericFamily::SystemUi)])
-        };
-
-        let underline = self.get_underline();
-        let has_underline = underline.is_some();
-        let mut underline_offset = None;
-        let mut underline_size = None;
-        let mut underline_brush = None;
-
-        if let Some(underline) = underline {
-            underline_offset = underline.offset;
-            underline_size = underline.thickness;
-            underline_brush = Some(underline.brush);
-        }
-
-        let font_family = parley::FontFamily::List(font_stack_cow_list);
+        let underline = self.underline.as_ref();
         parley::TextStyle {
-            font_family,
-            font_size,
-            font_width: Default::default(),
+            font_family: parley_font_family(&self.font_family),
+            font_size: self.font_size,
+            font_weight: parley::FontWeight::new(self.font_weight.0 as f32),
             font_style,
-            font_weight,
-            font_variations: parley::FontVariations::List(Cow::Borrowed(&[])),
-            font_features: parley::FontFeatures::List(Cow::Borrowed(&[])),
-            locale: Default::default(),
-            brush,
-            has_underline,
-            underline_offset,
-            underline_size,
-            underline_brush,
-            has_strikethrough: Default::default(),
-            strikethrough_offset: Default::default(),
-            strikethrough_size: Default::default(),
-            strikethrough_brush: Default::default(),
-            line_height: parley::LineHeight::FontSizeRelative(line_height),
-            word_spacing: Default::default(),
-            letter_spacing: Default::default(),
-            word_break: Default::default(),
-            overflow_wrap: Default::default(),
-            text_wrap_mode: Default::default(),
-            vertical_align: Default::default(),
-            line_break: Default::default(),
-            white_space_collapse: Default::default(),
-            collapsed_space: Default::default(),
+            line_height: parley::LineHeight::FontSizeRelative(self.line_height),
+            brush: self.text_brush.clone(),
+            has_underline: underline.is_some(),
+            underline_offset: underline.and_then(|u| u.offset),
+            underline_size: underline.and_then(|u| u.thickness),
+            underline_brush: underline.map(|u| u.brush.clone()),
+            ..Default::default()
         }
     }
 
-    pub fn add_styles_to_style_set<'a>(&'a self, style_set: &'a mut parley::StyleSet<Brush>) {
-        let font_size = self.get_font_size();
-        let line_height = self.get_line_height();
-        let font_weight = parley::FontWeight::new(self.get_font_weight().0 as f32);
-        let font_style = match self.get_font_style() {
-            FontStyle::Normal => parley::FontStyle::Normal,
-            FontStyle::Italic => parley::FontStyle::Italic,
-            // FIXME: Allow an angle when setting the obliqueness.
-            FontStyle::Oblique => parley::FontStyle::Oblique(None),
-        };
-        let brush = self.get_text_brush();
-
-        let underline = self.get_underline();
-        let has_underline = underline.is_some();
-        let mut underline_offset = None;
-        let mut underline_size = None;
-        let mut underline_brush = None;
-
-        if let Some(underline) = underline {
-            underline_offset = underline.offset;
-            underline_size = underline.thickness;
-            underline_brush = Some(underline.brush);
-        }
-
-        let font_family = self.get_font_family();
-        let font_stack_cow_list = if let Some(font_family) = font_family.name() {
-            // Use the user-provided font and fallback to system UI fonts as needed.
-            Cow::Owned(vec![
-                parley::FontFamilyName::named(font_family).into_owned(),
-                parley::FontFamilyName::Generic(GenericFamily::SystemUi),
-            ])
-        } else {
-            // Just default to system UI fonts.
-            Cow::Owned(vec![parley::FontFamilyName::Generic(parley::GenericFamily::SystemUi)])
-        };
-
-        style_set.insert(parley::StyleProperty::from(parley::FontFamily::List(
-            font_stack_cow_list,
-        )));
-        style_set.insert(parley::StyleProperty::FontSize(font_size));
-        style_set.insert(parley::StyleProperty::FontStyle(font_style));
-        style_set.insert(parley::StyleProperty::FontWeight(font_weight));
-        style_set.insert(parley::StyleProperty::Brush(brush));
-        style_set.insert(parley::StyleProperty::LineHeight(parley::LineHeight::FontSizeRelative(
-            line_height,
-        )));
-        style_set.insert(parley::StyleProperty::Underline(has_underline));
-        style_set.insert(parley::StyleProperty::UnderlineBrush(underline_brush));
-        style_set.insert(parley::StyleProperty::UnderlineOffset(underline_offset));
-        style_set.insert(parley::StyleProperty::UnderlineSize(underline_size));
+    pub fn add_styles_to_style_set(&self, style_set: &mut parley::StyleSet<Brush>) {
+        let style = self.to_text_style();
+        style_set.insert(parley::StyleProperty::FontFamily(style.font_family.into_owned()));
+        style_set.insert(parley::StyleProperty::FontSize(style.font_size));
+        style_set.insert(parley::StyleProperty::FontStyle(style.font_style));
+        style_set.insert(parley::StyleProperty::FontWeight(style.font_weight));
+        style_set.insert(parley::StyleProperty::Brush(style.brush));
+        style_set.insert(parley::StyleProperty::LineHeight(style.line_height));
+        style_set.insert(parley::StyleProperty::Underline(style.has_underline));
+        style_set.insert(parley::StyleProperty::UnderlineBrush(style.underline_brush));
+        style_set.insert(parley::StyleProperty::UnderlineOffset(style.underline_offset));
+        style_set.insert(parley::StyleProperty::UnderlineSize(style.underline_size));
     }
 }

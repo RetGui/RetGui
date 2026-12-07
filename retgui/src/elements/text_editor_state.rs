@@ -26,7 +26,7 @@ use crate::elements::element_data::ElementData;
 use crate::elements::DynElement;
 use crate::events::{EventKind, KeyboardEvent, TextInputChangedEvent};
 use crate::layout::layout_context::TextHashKey;
-use crate::style::{Style, TextStyleProperty};
+use crate::style::{TextStyle, TextStyleProperty};
 use crate::text::parley_editor::{PlainEditor, PlainEditorDriver, PreparedLayout};
 use crate::text::text_context::TextContext;
 use crate::text::{RangedStyles, text_render_data};
@@ -93,8 +93,8 @@ impl Clone for TextEditorState {
 }
 
 impl TextEditorState {
-    pub(crate) fn new(default_style: &Style) -> Self {
-        let mut editor = PlainEditor::new(default_style.get_font_size(), None);
+    pub(crate) fn new(default_style: &TextStyle) -> Self {
+        let mut editor = PlainEditor::new(default_style.font_size, None);
         editor.set_scale(1.0);
         let style_set = editor.edit_styles();
         default_style.add_styles_to_style_set(style_set);
@@ -367,18 +367,11 @@ impl TextEditorState {
         self.clear_cache();
     }
 
-    pub fn set_style(&mut self, style: &Style) {
+    pub fn set_style(&mut self, style: &TextStyle) {
         let style_set = self.editor.edit_styles();
         style_set.clear();
         style.add_styles_to_style_set(style_set);
-        self.editor.set_alignment(match style.get_text_align() {
-            crate::style::TextAlign::Start => parley::Alignment::Start,
-            crate::style::TextAlign::End => parley::Alignment::End,
-            crate::style::TextAlign::Left => parley::Alignment::Left,
-            crate::style::TextAlign::Center => parley::Alignment::Center,
-            crate::style::TextAlign::Right => parley::Alignment::Right,
-            crate::style::TextAlign::Justify => parley::Alignment::Justify,
-        });
+        self.editor.set_alignment(style.text_align.to_parley_alignment());
         self.clear_cache();
     }
 
@@ -828,7 +821,7 @@ impl TextEditorState {
         self.clear_cache();
     }
 
-    pub fn render_text(&mut self, style: &Style) {
+    pub fn render_text(&mut self, style: &TextStyle) {
         let backgrounds: Vec<(Range<usize>, Brush)> = self
             .editor()
             .ranged_styles
@@ -881,11 +874,11 @@ impl TextEditorState {
         self.editor.selection_geometry_with(|rect, line| {
             text_renderer.lines[line]
                 .selections
-                .push((parley_box_to_rect(rect), style.get_selection_brush()));
+                .push((parley_box_to_rect(rect), style.selection_brush.clone()));
         });
 
-        let color = style.get_cursor_brush().unwrap_or(style.get_text_brush());
-        text_renderer.cursor = self.editor.cursor_geometry(1.0).map(|r| (parley_box_to_rect(r), color));
+        let cursor_brush = style.cursor_brush.as_ref().unwrap_or(&style.text_brush);
+        text_renderer.cursor = self.editor.cursor_geometry(1.0).map(|r| (parley_box_to_rect(r), cursor_brush.clone()));
     }
 }
 

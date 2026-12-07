@@ -131,7 +131,7 @@ pub fn variable_fonts() -> Container {
     let preview = Text::new(
         "The quick brown fox jumps over the lazy dog.\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz 0123456789",
     )
-    .font_family(retgui::style::FontFamily::new("Roboto"))
+    .font_family("Roboto")
     .font_size(36.0)
     .font_weight(FontWeight::NORMAL);
     let weight_label = Text::new("Weight: 400");

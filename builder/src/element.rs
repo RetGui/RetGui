@@ -5,7 +5,7 @@ use retgui::Gradient;
 use retgui::elements::Element;
 use retgui::elements::{AsElement, ScrollOptions};
 use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, UnfocusEvent};
-use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontFamily, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
+use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
 
 use crate::component::{IntoElement, event_handler};
 
@@ -325,7 +325,7 @@ pub trait ElementBuilder: Sized {
         self
     }
 
-    fn font_family(self, font_family: FontFamily) -> Self {
+    fn font_family(self, font_family: impl Into<String>) -> Self {
         self.element().set_font_family(font_family);
         self
     }
