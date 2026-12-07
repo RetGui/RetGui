@@ -14,7 +14,7 @@ use retgui_renderer::text_renderer_data::TextRender;
 use web_time::{Duration, Instant};
 
 use crate::Color;
-use crate::elements::{ElementData as _, ElementInternals, Text};
+use crate::elements::{ElementInternals, Text};
 use crate::text::text_context::TextContext;
 
 const FPS_SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
@@ -34,7 +34,6 @@ pub(crate) struct RenderStats {
     total: Duration,
     build_list: Duration,
     debug_overlay: Duration,
-    sort: Duration,
     prepare: Duration,
     submit: Duration,
 }
@@ -47,11 +46,10 @@ pub struct FrameStats {
 }
 
 impl FrameStats {
-    pub(crate) fn finish_render(&mut self, sort: Duration, prepare: Duration, submit: Duration) {
-        self.render.sort = sort;
+    pub(crate) fn finish_render(&mut self, prepare: Duration, submit: Duration) {
         self.render.prepare = prepare;
         self.render.submit = submit;
-        self.render.total += sort + prepare + submit;
+        self.render.total += prepare + submit;
         self.total = self.start.elapsed();
     }
 }
@@ -94,7 +92,6 @@ impl Default for RenderStats {
             total: Duration::from_secs(0),
             build_list: Duration::from_secs(0),
             debug_overlay: Duration::from_secs(0),
-            sort: Duration::from_secs(0),
             prepare: Duration::from_secs(0),
             submit: Duration::from_secs(0),
         }
@@ -106,7 +103,6 @@ impl RenderStats {
         total: Duration,
         build_list: Duration,
         debug_overlay: Duration,
-        sort: Duration,
         prepare: Duration,
         submit: Duration,
     ) -> Self {
@@ -114,7 +110,6 @@ impl RenderStats {
             total,
             build_list,
             debug_overlay,
-            sort,
             prepare,
             submit,
         }
@@ -176,7 +171,7 @@ impl PerfStats {
         self.update_debug_text();
         let text_size = self.layout_text(text_context, scale_factor);
 
-        render_list.start_overlay();
+        render_list.start_popup();
         let panel = Rectangle::new(
             FPS_OVERLAY_MARGIN,
             FPS_OVERLAY_MARGIN,
@@ -199,7 +194,7 @@ impl PerfStats {
             text_size.width,
             text_size.height,
         );
-        render_list.draw_text(self.text_data.clone(), text_rect.scale(scale_factor), None, false, true);
+        render_list.draw_text(&self.text_data, text_rect.scale(scale_factor), None, false, true);
         render_list.end_overlay();
     }
 
@@ -228,7 +223,7 @@ impl PerfStats {
 
     fn debug_text(&self, fps: f64) -> String {
         format!(
-            "FPS: {fps:.0}\nframe: {}\nlayout: {}\n  compute: {}\n  apply: {}\nrender: {}\n  build list: {}\n  debug overlay: {}\n  sort: {}\n  prepare: {}\n  submit: {}",
+            "FPS: {fps:.0}\nframe: {}\nlayout: {}\n  compute: {}\n  apply: {}\nrender: {}\n  build list: {}\n  debug overlay: {}\n  prepare: {}\n  submit: {}",
             Self::format_duration(self.frame_total),
             Self::format_duration(self.layout.total),
             Self::format_duration(self.layout.compute),
@@ -236,7 +231,6 @@ impl PerfStats {
             Self::format_duration(self.render.total),
             Self::format_duration(self.render.build_list),
             Self::format_duration(self.render.debug_overlay),
-            Self::format_duration(self.render.sort),
             Self::format_duration(self.render.prepare),
             Self::format_duration(self.render.submit),
         )
@@ -261,7 +255,7 @@ impl PerfStats {
     }
 
     fn layout_text(&mut self, text_context: &mut TextContext, scale_factor: f64) -> Size<f32> {
-        let mut text_inner = self.text.inner.borrow_mut();
+        let text_inner = &mut *self.text.inner.borrow_mut();
         if (self.scale_factor - scale_factor).abs() > f64::EPSILON {
             text_inner.set_scale_factor(scale_factor);
             self.scale_factor = scale_factor;
@@ -278,10 +272,12 @@ impl PerfStats {
             },
             text_context,
         );
-        let text_brush = text_inner.element_data().style.get_text_brush();
-        text_inner
-            .state
-            .try_update_text_render(text_context, Brush::Color(Color::TRANSPARENT), text_brush, true);
+        text_inner.state.try_update_text_render(
+            text_context,
+            &Brush::Color(Color::TRANSPARENT),
+            &text_inner.text_style.text_brush,
+            true,
+        );
         self.text_data = text_inner.state.text_render.clone().unwrap();
 
         Size::new(size.width, size.height)

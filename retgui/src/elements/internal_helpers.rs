@@ -158,8 +158,10 @@ pub fn draw_generic_container(
 
     element.maybe_start_overlay(render_list);
 
-    element.add_hit_testable(render_list, true, scale_factor);
-    element.draw_borders(render_list, scale_factor);
+    if !element.element_data().layout.box_is_offscreen(render_list, scale_factor) {
+        element.add_hit_testable(render_list, true, scale_factor);
+        element.draw_borders(render_list, scale_factor);
+    }
     element.maybe_start_layer(render_list, scale_factor);
     element.draw_children(render_list, resource_manager.clone(), scale_factor, text_context);
     element.maybe_end_layer(render_list);

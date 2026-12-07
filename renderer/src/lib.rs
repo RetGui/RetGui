@@ -14,7 +14,6 @@ mod render_list;
 mod renderer_type;
 pub mod resource_mapper;
 mod screenshot;
-mod sort_commands;
 mod target_item;
 pub mod text_renderer_data;
 #[cfg(feature = "vello_gpu_renderer")]
@@ -24,7 +23,7 @@ mod redraw;
 
 pub use render_command::RenderCommand;
 
-pub use render_list::RenderList;
+pub use render_list::{RenderLayer, RenderList};
 
 pub use renderer_type::RendererType;
 
@@ -32,4 +31,4 @@ pub use retgui_primitives::brush::Brush;
 
 pub use screenshot::Screenshot;
 
-pub use target_item::TargetItem;
+pub use target_item::{HitTestTargets, TargetItem};

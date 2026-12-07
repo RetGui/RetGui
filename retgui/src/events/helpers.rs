@@ -1,16 +1,14 @@
 use std::cell::RefCell;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use smallvec::SmallVec;
 
 use retgui_primitives::geometry::Point;
 
-use retgui_renderer::TargetItem;
+use retgui_renderer::HitTestTargets;
 
 use crate::app::ELEMENTS;
 use crate::elements::ElementInternals;
-use crate::events::PointerId;
-use crate::events::pointer_capture::PointerCapture;
 use crate::events::{Event, EventCallback, EventCallbackKind, EventKind};
 
 pub(super) type TargetPath = SmallVec<[Rc<RefCell<dyn ElementInternals>>; 8]>;
@@ -49,46 +47,25 @@ pub(super) fn nearest_common_ancestor(
 pub(super) fn find_target(
     root: &Rc<RefCell<dyn ElementInternals>>,
     mouse_position: Option<Point>,
-    message: &EventKind,
-    hit_test_targets: &[TargetItem],
-    target_scratch: &mut Vec<Rc<RefCell<dyn ElementInternals>>>,
-    pointer_capture: &PointerCapture,
-    pointer_id: &PointerId,
+    targets: &HitTestTargets,
 ) -> Rc<RefCell<dyn ElementInternals>> {
-    let mut target = pointer_capture.find_pointer_capture_target(message, pointer_id);
-    if let Some(target) = target {
-        return target;
-    }
+    let Some(position) = mouse_position else {
+        return Rc::clone(root);
+    };
+    let scale = root.borrow().element_data().applied_scale_factor;
+    let physical_position = Point::new(position.x * scale, position.y * scale);
 
-    let physical_mouse_position = mouse_position.map(|point| {
-        let scale_factor = root.borrow().element_data().applied_scale_factor;
-        Point::new(point.x * scale_factor, point.y * scale_factor)
-    });
-
-    ELEMENTS.with_borrow_mut(|elements| {
-        target_scratch.extend(hit_test_targets.iter().rev().filter_map(|target_item| {
-            if !physical_mouse_position.is_some_and(|point| target_item.rectangle.contains(&point)) {
-                return None;
-            }
-            // When an element is removed from the dom, we do not remove it from targets.
-            // So we must handle it here.
-            elements.get(target_item.custom_id).and_then(|target| target.upgrade())
-        }));
-    });
-
-    // Otherwise do hit-testing:
-
-    for node in target_scratch.drain(..) {
-        let should_pass_hit_test = mouse_position.is_some_and(|point| node.borrow().in_bounds(point));
-
-        // The first element to pass the hit test should be the target.
-        if should_pass_hit_test && target.is_none() {
-            target = Some(Rc::clone(&node));
-            break;
+    for item in targets.front_to_back() {
+        if !item.rectangle.contains(&physical_position) {
+            continue;
+        }
+        let node = ELEMENTS.with_borrow(|elements| elements.get(item.custom_id).and_then(Weak::upgrade));
+        if let Some(node) = node && node.borrow().in_bounds(position) {
+            return node;
         }
     }
 
-    target.unwrap_or(Rc::clone(root))
+    Rc::clone(root)
 }
 
 pub(super) fn call_user_event_handlers(event: &mut EventKind, capturing: bool) {

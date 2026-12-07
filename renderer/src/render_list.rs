@@ -6,22 +6,30 @@ use retgui_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Sha
 use retgui_resource_manager::ResourceId;
 
 use crate::render_command::{BoxShadowCmd, DrawBoxShadow, DrawCircleCmd, DrawCircleOutlineCmd, DrawImageCmd, DrawRectCmd, DrawRectOutlineCmd, DrawTextCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
-use crate::sort_commands::{SortedCommands, SortedItem};
 use crate::text_renderer_data::{TextRender, TextScroll};
-use crate::{RenderCommand, TargetItem};
+use crate::{HitTestTargets, RenderCommand, TargetItem};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RenderLayer {
+    Normal,
+    Overlay,
+    Popup,
+}
+
+impl RenderLayer {
+    pub const COUNT: usize = Self::Popup as usize + 1;
+}
 
 pub struct RenderList {
-    pub current_overlay_depth: u64,
-    pub targets: Vec<TargetItem>,
-    pub commands: Vec<RenderCommand>,
-    /// Stores a sorted list of render command handles. This gets set in `Renderer::sort_render_list`.
-    pub overlay: SortedCommands,
+    active_layer: RenderLayer,
+    commands: [Vec<RenderCommand>; RenderLayer::COUNT],
+    pub targets: HitTestTargets,
     pub cull: Option<Rectangle>,
     pub transform: Affine,
     /// Effective world-space clip while the render list is being built.
     pub(crate) current_clip: Option<Rectangle>,
     pub(crate) clip_stack: Vec<Option<Rectangle>>,
-    pub(crate) overlay_clip_stack: Vec<Option<Rectangle>>,
+    overlay_stack: Vec<(RenderLayer, Option<Rectangle>)>,
 }
 
 impl Default for RenderList {
@@ -33,26 +41,26 @@ impl Default for RenderList {
 impl RenderList {
     pub fn new() -> Self {
         Self {
-            current_overlay_depth: 0,
-            targets: Vec::new(),
-            commands: Vec::new(),
-            overlay: SortedCommands { children: vec![] },
+            active_layer: RenderLayer::Normal,
+            targets: HitTestTargets::default(),
+            commands: Default::default(),
             cull: None,
             transform: Affine::IDENTITY,
             current_clip: None,
             clip_stack: Vec::new(),
-            overlay_clip_stack: Vec::new(),
+            overlay_stack: Vec::new(),
         }
     }
 
     pub fn clear(&mut self) {
         self.targets.clear();
-        self.commands.clear();
-        self.overlay.children.clear();
-        self.current_overlay_depth = 0;
+        for commands in &mut self.commands {
+            commands.clear();
+        }
+        self.active_layer = RenderLayer::Normal;
         self.transform = Affine::IDENTITY;
         self.clip_stack.clear();
-        self.overlay_clip_stack.clear();
+        self.overlay_stack.clear();
         self.current_clip = self.cull;
     }
 
@@ -72,13 +80,21 @@ impl RenderList {
         self.current_clip
     }
 
+    /// Tests a physical rectangle in the current local coordinate system against the window.
+    #[inline(always)]
+    pub fn culls_rect(&self, rect: Rectangle) -> bool {
+        let Some(window) = self.cull else { return false };
+        let bounds = self.transform.transform_rect_bbox(rect.to_kurbo());
+        !bounds.overlaps(window.to_kurbo())
+    }
+
     pub fn draw_circle(&mut self, circle: Circle, brush: Brush) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &circle.bounding_box(), self.cull.as_ref()) {
+        if self.culls_rect(circle.bounding_box()) {
             return;
         }
 
-        self.commands.push(RenderCommand::DrawCircle(DrawCircleCmd {
+        self.record(RenderCommand::DrawCircle(DrawCircleCmd {
             circle,
             brush,
             transform,
@@ -87,27 +103,26 @@ impl RenderList {
 
     pub fn draw_circle_outline(&mut self, circle: Circle, outline_brush: Brush, thickness: f32) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &circle.bounding_box(), self.cull.as_ref()) {
+        if self.culls_rect(circle.bounding_box()) {
             return;
         }
 
-        self.commands
-            .push(RenderCommand::DrawCircleOutline(DrawCircleOutlineCmd {
-                circle,
-                outline_brush,
-                thickness,
-                transform,
-            }));
+        self.record(RenderCommand::DrawCircleOutline(DrawCircleOutlineCmd {
+            circle,
+            outline_brush,
+            thickness,
+            transform,
+        }));
     }
 
     #[inline(always)]
     pub fn draw_rect(&mut self, rect: Rectangle, brush: Brush) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if self.culls_rect(rect) {
             return;
         }
 
-        self.commands.push(RenderCommand::DrawRect(DrawRectCmd {
+        self.record(RenderCommand::DrawRect(DrawRectCmd {
             rect,
             brush,
             transform,
@@ -117,7 +132,7 @@ impl RenderList {
     #[inline(always)]
     pub fn push_hit_testable(&mut self, id: u64, bounding_box: Rectangle) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &bounding_box, self.cull.as_ref()) {
+        if self.culls_rect(bounding_box) {
             return;
         }
 
@@ -129,18 +144,17 @@ impl RenderList {
             bounding_box = clipped;
         }
 
-        let overlay_depth = self.current_overlay_depth;
-        self.targets.push(TargetItem::new(id, bounding_box, overlay_depth));
+        self.targets.push(self.active_layer, TargetItem::new(id, bounding_box));
     }
 
     #[inline(always)]
     pub fn draw_rect_outline(&mut self, rect: Rectangle, outline_brush: Brush, thickness: f64) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if self.culls_rect(rect) {
             return;
         }
 
-        self.commands.push(RenderCommand::DrawRectOutline(DrawRectOutlineCmd {
+        self.record(RenderCommand::DrawRectOutline(DrawRectOutlineCmd {
             rect,
             outline_brush,
             thickness,
@@ -155,7 +169,7 @@ impl RenderList {
             return;
         }
 
-        self.commands.push(RenderCommand::FillBezPath(FillBezPathCmd {
+        self.record(RenderCommand::FillBezPath(FillBezPathCmd {
             path,
             brush,
             transform,
@@ -169,7 +183,7 @@ impl RenderList {
             return;
         }
 
-        self.commands.push(RenderCommand::StrokeBezPath(StrokeBezPathCmd {
+        self.record(RenderCommand::StrokeBezPath(StrokeBezPathCmd {
             path,
             brush,
             transform,
@@ -179,7 +193,7 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_text(
         &mut self,
-        data: Arc<TextRender>,
+        data: &Arc<TextRender>,
         rect: Rectangle,
         text_scroll: Option<TextScroll>,
         show_cursor: bool,
@@ -190,7 +204,7 @@ impl RenderList {
 
     pub fn draw_text_at(
         &mut self,
-        data: Arc<TextRender>,
+        data: &Arc<TextRender>,
         viewport: Rectangle,
         origin: Point,
         text_scroll: Option<TextScroll>,
@@ -198,13 +212,13 @@ impl RenderList {
         use_glyph_cache: bool,
     ) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &viewport, self.cull.as_ref()) {
+        if self.culls_rect(viewport) {
             return;
         }
 
-        self.commands.push(RenderCommand::DrawText(DrawTextCmd {
+        self.record(RenderCommand::DrawText(DrawTextCmd {
             rect: Rectangle { x: origin.x as f32, y: origin.y as f32, ..viewport },
-            data,
+            data: Arc::clone(data),
             text_scroll,
             show_cursor,
             use_glyph_cache,
@@ -215,11 +229,11 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_image(&mut self, rect: Rectangle, resource_id: ResourceId) {
         let transform = self.get_transform();
-        if should_cull_rect(&transform, &rect, self.cull.as_ref()) {
+        if self.culls_rect(rect) {
             return;
         }
 
-        self.commands.push(RenderCommand::DrawImage(DrawImageCmd {
+        self.record(RenderCommand::DrawImage(DrawImageCmd {
             rect,
             resource_id,
             transform,
@@ -241,8 +255,7 @@ impl RenderList {
         self.clip_stack.push(previous_clip);
         self.current_clip = next_clip;
 
-        self.commands
-            .push(RenderCommand::PushLayer(PushLayerCmd::Rect(rect, transform)));
+        self.record(RenderCommand::PushLayer(PushLayerCmd::Rect(rect, transform)));
     }
 
     pub fn push_layer_with_bez_path(&mut self, path: BezPath) {
@@ -259,35 +272,47 @@ impl RenderList {
         self.clip_stack.push(previous_clip);
         self.current_clip = next_clip;
 
-        self.commands
-            .push(RenderCommand::PushLayer(PushLayerCmd::BezPath(path, transform)));
+        self.record(RenderCommand::PushLayer(PushLayerCmd::BezPath(path, transform)));
     }
 
     #[inline(always)]
     pub fn pop_layer(&mut self) {
         self.current_clip = self.clip_stack.pop().expect("renderer layer stack underflow");
-        self.commands.push(RenderCommand::PopLayer);
+        self.record(RenderCommand::PopLayer);
     }
 
     pub fn start_overlay(&mut self) {
-        let previous_clip = self.current_clip;
-        self.overlay_clip_stack.push(previous_clip);
-        self.current_clip = self.cull;
-        self.commands.push(RenderCommand::StartOverlay);
-        self.current_overlay_depth += 1;
+        self.start_overlay_layer(RenderLayer::Overlay);
     }
 
+    /// Popups are above overlays.
+    pub fn start_popup(&mut self) {
+        self.start_overlay_layer(RenderLayer::Popup);
+    }
+    
+    pub fn clip_for_layer(&self, layer: RenderLayer) -> Option<Rectangle> {
+        if layer > self.active_layer {
+            self.cull
+        } else {
+            self.current_clip
+        }
+    }
+
+    fn start_overlay_layer(&mut self, layer: RenderLayer) {
+        self.overlay_stack.push((self.active_layer, self.current_clip));
+        self.current_clip = self.clip_for_layer(layer);
+        self.active_layer = self.active_layer.max(layer);
+    }
+    
     pub fn end_overlay(&mut self) {
-        self.commands.push(RenderCommand::EndOverlay);
-        self.current_overlay_depth -= 1;
-        self.current_clip = self.overlay_clip_stack.pop().expect("renderer overlay stack underflow");
+        (self.active_layer, self.current_clip) = self.overlay_stack.pop().expect("renderer overlay stack underflow");
     }
 
     #[inline(always)]
     pub fn draw_outset_box_shadow(&mut self, box_shadow: DrawBoxShadow) {
         let transform = self.get_transform();
 
-        self.commands.push(RenderCommand::BoxShadowCmd(BoxShadowCmd {
+        self.record(RenderCommand::BoxShadowCmd(BoxShadowCmd {
             box_shadow,
             transform,
         }));
@@ -300,47 +325,13 @@ impl RenderList {
         }
     }
 
-    pub fn sort_render_list(&mut self) {
-        let mut current: *mut SortedCommands = &mut self.overlay;
-        let mut stack: Vec<*mut SortedCommands> = vec![current];
+    fn record(&mut self, command: RenderCommand) {
+        self.commands[self.active_layer as usize].push(command);
+    }
 
-        for (index, command) in self.commands.iter().enumerate() {
-            match &command {
-                RenderCommand::StartOverlay => {
-                    // Overlay Start
-                    unsafe {
-                        (*current)
-                            .children
-                            .push(SortedItem::Overlay(SortedCommands { children: vec![] }));
-                        match (*current).children.last_mut() {
-                            Some(SortedItem::Overlay(overlay)) => {
-                                stack.push(overlay);
-                            }
-                            _ => {
-                                panic!("OverlayRender stack corrupted");
-                            }
-                        }
-                        current = *stack.last_mut().unwrap();
-                    }
-                }
-                RenderCommand::EndOverlay => {
-                    // Overlay End
-                    stack.pop();
-                    current = *stack.last_mut().unwrap();
-                }
-
-                RenderCommand::PushLayer(_) | RenderCommand::PopLayer => {
-                    // Normal Draw Command
-                    unsafe {
-                        (*current).children.push(SortedItem::Other(index as u32));
-                    }
-                }
-
-                _ => unsafe {
-                    (*current).children.push(SortedItem::Other(index as u32));
-                },
-            }
-        }
+    /// Visits normal content, overlays, and popups in paint order.
+    pub fn commands(&self) -> impl Iterator<Item = &RenderCommand> {
+        self.commands.iter().flatten()
     }
 }
 
@@ -348,20 +339,6 @@ impl RenderList {
 fn should_cull_bez_path(transform: &Affine, path: &BezPath, cull: Option<&Rectangle>) -> bool {
     if let Some(cull) = cull {
         let bb = path.bounding_box();
-        let bb_transformed = transform.transform_rect_bbox(bb);
-
-        if !bb_transformed.overlaps(cull.to_kurbo()) {
-            return true;
-        }
-    }
-
-    false
-}
-
-#[inline(always)]
-fn should_cull_rect(transform: &Affine, rect: &Rectangle, cull: Option<&Rectangle>) -> bool {
-    if let Some(cull) = cull {
-        let bb = rect.to_kurbo();
         let bb_transformed = transform.transform_rect_bbox(bb);
 
         if !bb_transformed.overlaps(cull.to_kurbo()) {

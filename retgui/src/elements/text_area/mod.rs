@@ -25,7 +25,7 @@ use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInterna
 use crate::events::{Event, EventKind};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextAreaContext, LayoutContext, TextHashKey};
-use crate::style::{Animation, Display, Repeat, Style, TimingFunction, Unit};
+use crate::style::{Animation, Display, Repeat, Style, TextStyle, TimingFunction, Unit};
 use crate::text::RangedStyles;
 use crate::text::text_context::TextContext;
 
@@ -39,6 +39,7 @@ pub struct TextArea {
 #[derive(Clone)]
 pub struct TextAreaInner {
     pub(crate) element_data: ElementData,
+    text_style: TextStyle,
     pub(crate) ranged_styles: Option<RangedStyles>,
     pub(crate) disabled: bool,
     pub(crate) state: TextEditorState,
@@ -145,6 +146,14 @@ impl crate::elements::ElementData for TextAreaInner {
 }
 
 impl ElementInternals for TextAreaInner {
+    fn text_style(&self) -> Option<&TextStyle> {
+        Some(&self.text_style)
+    }
+
+    fn text_style_mut(&mut self) -> Option<&mut TextStyle> {
+        Some(&mut self.text_style)
+    }
+
     fn deep_clone(&self) -> DynElement {
         DynElement::new(clone_element::<Self, _>(self, |element, gummy_tree| {
             let me = Rc::downgrade(element);
@@ -208,7 +217,7 @@ impl ElementInternals for TextAreaInner {
             }
         }
 
-        self.state.render_text(self.element_data.style());
+        self.state.render_text(&self.text_style);
     }
 
     fn draw(
@@ -243,9 +252,9 @@ impl ElementInternals for TextAreaInner {
             None
         };
 
-        if self.state.text_render.as_ref().is_some() {
+        if let Some(text_render) = &self.state.text_render {
             render_list.draw_text(
-                self.state.text_render.clone().unwrap(),
+                text_render,
                 content_rectangle.scale(_scale_factor),
                 text_scroll,
                 self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible(),
@@ -430,8 +439,7 @@ impl ElementInternals for TextAreaInner {
     }
 
     fn on_text_style_changed(&mut self) {
-        let style = self.element_data.style.clone();
-        self.state.set_style(&style);
+        self.state.set_style(&self.text_style);
     }
 
     fn animation_tick(&mut self, delta: Duration) {
@@ -578,19 +586,19 @@ impl TextAreaInner {
     }
 
     pub fn new(text: &str) -> Rc<RefCell<Self>> {
-        let default_style = TextAreaInner::get_default_style();
-
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TextAreaInner>>| {
+            let text_style = TextStyle::default();
             RefCell::new(TextAreaInner {
                 element_data: ElementData::new(me.clone(), true),
                 ranged_styles: Some(RangedStyles::new(vec![])),
                 disabled: false,
-                state: TextEditorState::new(&default_style),
+                state: TextEditorState::new(&text_style),
+                text_style,
                 me: me.clone(),
             })
         });
         let mut inner_mut = inner.borrow_mut();
-        inner_mut.element_data.style = default_style;
+        inner_mut.element_data.style = Self::get_default_style();
 
         {
             inner_mut.element_data.set_accessibility_role(issho::Role::TextInput);

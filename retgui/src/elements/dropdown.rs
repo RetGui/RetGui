@@ -229,9 +229,9 @@ impl ElementInternals for DropdownInner {
         render_list.fill_bez_path(path, Brush::Color(arrow_color));
 
         if !self.is_floating_window_hidden {
-            render_list.start_overlay();
+            render_list.start_popup();
             // If the dropdown menu is open, then we must add a hit testable after we start
-            // an overlay, so that it is properly sorted in the event target selection phase.
+            // a popup, so that it is properly sorted in the event target selection phase.
             self.add_hit_testable(render_list, true, scale_factor);
 
             let dropdown_transform = render_list.get_transform();
@@ -362,7 +362,8 @@ impl ElementInternals for DropdownInner {
         // Handle updating the scroll state.
         // TODO: The dropdown scroll logic needs refactoring.
         let floating_window = &mut self.floating_window;
-        let result = handle_scroll_logic_advance(&floating_window.style, &mut floating_window.layout, event);
+        let line_step = floating_window.layout.scroll_state.line_step(None);
+        let result = handle_scroll_logic_advance(&floating_window.style, &mut floating_window.layout, line_step, event);
         if result.scroll_changed {
             self.request_window_redraw();
         }
@@ -760,10 +761,10 @@ impl DropdownInner {
         scale_factor: f64,
     ) {
         if let Some(selected_element) = &self.selected_element {
-            let target_count = render_list.targets.len();
+            let target_lengths = render_list.targets.layer_lengths();
             let mut binding = selected_element.borrow_mut();
             binding.draw_transformed(render_list, resource_manager.clone(), scale_factor, text_context);
-            render_list.targets.truncate(target_count);
+            render_list.targets.truncate(target_lengths);
         }
     }
 

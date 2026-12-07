@@ -331,13 +331,7 @@ impl TextStyleProperty {
     pub(crate) fn to_parley_style_property(&self) -> Option<parley::StyleProperty<'_, Brush>> {
         match self {
             TextStyleProperty::FontFamily(font_family) => {
-                let font_stack_cow_list = Cow::Owned(vec![
-                    parley::FontFamilyName::named(font_family),
-                    parley::FontFamilyName::Generic(GenericFamily::SystemUi),
-                ]);
-                let font_stack = parley::FontFamily::List(font_stack_cow_list);
-
-                Some(parley::StyleProperty::FontFamily(font_stack))
+                Some(parley::StyleProperty::FontFamily(parley_font_family(font_family)))
             }
 
             TextStyleProperty::FontSize(font_size) => Some(parley::StyleProperty::FontSize(*font_size)),
@@ -371,58 +365,39 @@ impl TextStyleProperty {
     }
 }
 
-#[derive(Clone, Debug, Copy, PartialEq)]
-pub struct FontFamily {
-    font_family_length: u8,
-    font_family_name: [u8; 64],
-}
-
-impl FontFamily {
-    pub fn new(font_family: &str) -> FontFamily {
-        let mut font_family_res = FontFamily {
-            font_family_length: 0,
-            font_family_name: [0; 64],
-        };
-
-        font_family_res.font_family_length = font_family.len() as u8;
-        font_family_res.font_family_name[..font_family.len()].copy_from_slice(font_family.as_bytes());
-
-        font_family_res
+fn parley_font_family(name: &str) -> parley::FontFamily<'_> {
+    if name.is_empty() {
+        return GenericFamily::SystemUi.into();
     }
-
-    fn is_empty(&self) -> bool {
-        self.font_family_length == 0
-    }
-
-    pub fn name(&self) -> Option<&str> {
-        if self.is_empty() {
-            None
-        } else {
-            Some(std::str::from_utf8(&self.font_family_name[..self.font_family_length as usize]).unwrap())
-        }
-    }
-}
-
-impl Default for FontFamily {
-    fn default() -> FontFamily {
-        Self {
-            font_family_length: 0,
-            font_family_name: [0; 64],
-        }
-    }
+    parley::FontFamily::List(Cow::Owned(Vec::from([
+        parley::FontFamilyName::named(name),
+        GenericFamily::SystemUi.into(),
+    ])))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::FontFamily;
+    use super::*;
 
     #[test]
-    fn font_family_names_round_trip_utf8() {
-        for name in ["Roboto", "游ゴシック", "Café", "字"] {
-            assert_eq!(FontFamily::new(name).name(), Some(name));
-        }
-        let name = "é".repeat(32);
-        assert_eq!(FontFamily::new(&name).name(), Some(name.as_str()));
-        assert_eq!(FontFamily::new("").name(), None);
+    fn font_family_preserves_long_utf8_names_and_system_fallback() {
+        let mut style = TextStyle::default();
+        assert_eq!(style.to_text_style().font_family, GenericFamily::SystemUi.into());
+
+        let name = "游ゴシック".repeat(32);
+        style.font_family = name.clone();
+        let families = [parley::FontFamilyName::named(&name), GenericFamily::SystemUi.into()];
+        let expected = parley::FontFamily::List(Cow::Borrowed(&families)).into_owned();
+        assert_eq!(style.to_text_style().font_family.into_owned(), expected);
+
+        let mut editor_styles = parley::StyleSet::new(style.font_size);
+        style.add_styles_to_style_set(&mut editor_styles);
+        style.font_family.clear();
+        assert!(
+            editor_styles.inner().values().any(|property| {
+                matches!(property, parley::StyleProperty::FontFamily(family) if family == &expected)
+            })
+        );
+        assert_eq!(style.to_text_style().font_family, GenericFamily::SystemUi.into());
     }
 }

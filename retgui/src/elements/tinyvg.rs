@@ -29,7 +29,6 @@ use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementInternals};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{LayoutContext, TinyVgContext};
-use crate::rgba;
 use crate::text::text_context::TextContext;
 
 /// Displays an TinyVg.
@@ -41,6 +40,7 @@ pub struct TinyVg {
 #[derive(Clone)]
 pub(crate) struct TinyVgInner {
     is_tiny_vg_dirty: bool,
+    tint: Option<Color>,
     resource_id: ResourceId,
     element_data: ElementData,
 }
@@ -74,6 +74,14 @@ impl AsElement for TinyVg {
 }
 
 impl ElementInternals for TinyVgInner {
+    fn set_text_brush(&mut self, brush: Brush) {
+        self.tint = match brush {
+            Brush::Color(color) if color != Color::TRANSPARENT => Some(color),
+            _ => None,
+        };
+        self.request_window_redraw();
+    }
+
     fn deep_clone(&self) -> DynElement {
         DynElement::new(clone_element::<Self, _>(self, |_, _| None))
     }
@@ -104,18 +112,12 @@ impl ElementInternals for TinyVgInner {
         // We draw the borders before we start any layers, so that we don't clip the borders.
         self.draw_borders(render_list, scale_factor);
         let content_rectangle = self.element_data.layout.local_box().content_rectangle();
-        let mut color = None;
-        if let Brush::Color(c) = self.style().get_text_brush()
-            && c != rgba(0, 0, 0, 0)
-        {
-            color = Some(c);
-        }
         Self::draw_tiny_vg(
             render_list,
             content_rectangle.scale(scale_factor),
             &resource_manager,
             self.resource_id.clone(),
-            &color,
+            &self.tint,
         );
         self.maybe_end_overlay(render_list);
     }
@@ -126,16 +128,13 @@ impl TinyVg {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TinyVgInner>>| {
             RefCell::new(TinyVgInner {
                 is_tiny_vg_dirty: false,
+                tint: None,
                 resource_id: resource_id.clone(),
                 element_data: ElementData::new(me.clone(), false),
             })
         });
         let layout_context = Some(LayoutContext::TinyVg(TinyVgContext::new(resource_id.clone())));
         inner.borrow_mut().element_data.create_layout_node(layout_context);
-        inner
-            .borrow_mut()
-            .style_mut()
-            .set_text_brush(Brush::Color(Color::TRANSPARENT));
 
         PENDING_RESOURCES.with_borrow_mut(|pending_resources| {
             pending_resources.push_back((resource_id, ResourceType::TinyVg));
@@ -148,16 +147,13 @@ impl TinyVg {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TinyVgInner>>| {
             RefCell::new(TinyVgInner {
                 is_tiny_vg_dirty: false,
+                tint: None,
                 resource_id: ResourceId::DUMMY,
                 element_data: ElementData::new(me.clone(), false),
             })
         });
         let layout_context = Some(LayoutContext::TinyVg(TinyVgContext::new(ResourceId::DUMMY)));
         inner.borrow_mut().element_data.create_layout_node(layout_context);
-        inner
-            .borrow_mut()
-            .style_mut()
-            .set_text_brush(Brush::Color(Color::TRANSPARENT));
 
         Self { inner }
     }
@@ -539,5 +535,20 @@ fn get_brush(fill_style: &Style, color_table: &ColorTable, override_color: &Opti
             ]);
             Brush::Gradient(radial)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transparent_tint_restores_the_icons_own_colors() {
+        let icon = TinyVg::dummy();
+        assert_eq!(icon.inner.borrow().tint, None);
+        icon.set_color(Color::BLACK);
+        assert_eq!(icon.inner.borrow().tint, Some(Color::BLACK));
+        icon.set_color(Color::TRANSPARENT);
+        assert_eq!(icon.inner.borrow().tint, None);
     }
 }

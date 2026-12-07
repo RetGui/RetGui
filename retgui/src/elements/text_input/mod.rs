@@ -25,7 +25,7 @@ use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInterna
 use crate::events::{Event, EventKind, TextInputSubmittedEvent};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextInputContext, LayoutContext, TextHashKey};
-use crate::style::{Animation, Display, Repeat, Style, TimingFunction, Unit};
+use crate::style::{Animation, Display, Repeat, Style, TextStyle, TimingFunction, Unit};
 use crate::text::RangedStyles;
 use crate::text::text_context::TextContext;
 
@@ -41,6 +41,7 @@ pub struct TextInput {
 #[derive(Clone)]
 pub struct TextInputInner {
     pub(crate) element_data: ElementData,
+    text_style: TextStyle,
     pub(crate) ranged_styles: Option<RangedStyles>,
     pub(crate) disabled: bool,
     pub(crate) state: TextEditorState,
@@ -148,6 +149,14 @@ impl crate::elements::ElementData for TextInputInner {
 }
 
 impl ElementInternals for TextInputInner {
+    fn text_style(&self) -> Option<&TextStyle> {
+        Some(&self.text_style)
+    }
+
+    fn text_style_mut(&mut self) -> Option<&mut TextStyle> {
+        Some(&mut self.text_style)
+    }
+
     fn deep_clone(&self) -> DynElement {
         DynElement::new(clone_element::<Self, _>(self, |element, gummy_tree| {
             let me = Rc::downgrade(element);
@@ -212,7 +221,7 @@ impl ElementInternals for TextInputInner {
         }
 
         self.update_horizontal_scroll();
-        self.state.render_text(self.element_data.style());
+        self.state.render_text(&self.text_style);
     }
 
     fn draw(
@@ -252,7 +261,7 @@ impl ElementInternals for TextInputInner {
             let mut origin = viewport.position();
             origin.x -= self.scroll_x as f64 * scale_factor;
             render_list.draw_text_at(
-                text_render.clone(),
+                text_render,
                 viewport,
                 origin,
                 text_scroll,
@@ -455,8 +464,7 @@ impl ElementInternals for TextInputInner {
     }
 
     fn on_text_style_changed(&mut self) {
-        let style = self.element_data.style.clone();
-        self.state.set_style(&style);
+        self.state.set_style(&self.text_style);
         self.disable_line_wrap();
     }
 
@@ -657,20 +665,20 @@ impl TextInputInner {
     }
 
     pub fn new(text: &str) -> Rc<RefCell<Self>> {
-        let default_style = TextInputInner::get_default_style();
-
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TextInputInner>>| {
+            let text_style = TextStyle::default();
             RefCell::new(TextInputInner {
                 element_data: ElementData::new(me.clone(), true),
                 ranged_styles: Some(RangedStyles::new(vec![])),
                 disabled: false,
-                state: TextEditorState::new(&default_style),
+                state: TextEditorState::new(&text_style),
+                text_style,
                 scroll_x: 0.0,
                 me: me.clone(),
             })
         });
         let mut inner_mut = inner.borrow_mut();
-        inner_mut.element_data.style = default_style;
+        inner_mut.element_data.style = Self::get_default_style();
         inner_mut.disable_line_wrap();
 
         {
