@@ -229,9 +229,9 @@ impl ElementInternals for DropdownInner {
         render_list.fill_bez_path(path, Brush::Color(arrow_color));
 
         if !self.is_floating_window_hidden {
-            render_list.start_overlay();
+            render_list.start_popup();
             // If the dropdown menu is open, then we must add a hit testable after we start
-            // an overlay, so that it is properly sorted in the event target selection phase.
+            // a popup, so that it is properly sorted in the event target selection phase.
             self.add_hit_testable(render_list, true, scale_factor);
 
             let dropdown_transform = render_list.get_transform();

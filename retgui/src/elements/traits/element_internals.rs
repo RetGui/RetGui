@@ -10,7 +10,7 @@ use issho::{AccessEvent, IsshoError};
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Affine, ElementBox, Point, TrblRectangle};
 
-use retgui_renderer::RenderList;
+use retgui_renderer::{RenderLayer, RenderList};
 
 use retgui_resource_manager::ResourceManager;
 
@@ -132,7 +132,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
         let logical_transform = Affine::scale(1.0 / scale_factor) * render_transform * Affine::scale(scale_factor);
         let physical_clip = if self.style().get_overlay() {
-            render_list.cull
+            render_list.clip_for_layer(RenderLayer::Overlay)
         } else {
             render_list.get_clip()
         };

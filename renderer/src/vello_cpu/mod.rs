@@ -35,7 +35,6 @@ use crate::render_list::RenderList;
 use crate::renderer::Renderer;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
 use crate::screenshot::Screenshot;
-use crate::sort_commands::SortedCommands;
 
 pub(crate) struct VelloCpuRenderer {
     scene: RenderContext,
@@ -301,7 +300,7 @@ impl Renderer for VelloCpuRenderer {
         self.scene.set_fill_rule(Fill::NonZero);
         self.scene.set_transform(Affine::IDENTITY);
 
-        SortedCommands::draw(render_list, &render_list.overlay, &mut |command: &RenderCommand| {
+        for command in render_list.commands() {
             match command {
                 RenderCommand::DrawRect(cmd) => {
                     draw_rect(&mut self.scene, cmd);
@@ -342,8 +341,6 @@ impl Renderer for VelloCpuRenderer {
                 RenderCommand::FillBezPath(cmd) => {
                     draw_filled_bez_path(&mut self.scene, cmd);
                 }
-                RenderCommand::StartOverlay => {}
-                RenderCommand::EndOverlay => {}
                 RenderCommand::BoxShadowCmd(cmd) => draw_box_shadow(&mut self.scene, cmd),
                 RenderCommand::DrawCircleOutline(cmd) => {
                     draw_circle_outline(&mut self.scene, cmd);
@@ -355,7 +352,7 @@ impl Renderer for VelloCpuRenderer {
                     draw_stroked_bez_path(&mut self.scene, cmd);
                 }
             }
-        });
+        }
 
         self.delete_unseen_resources();
     }

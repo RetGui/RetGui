@@ -34,7 +34,6 @@ pub(crate) struct RenderStats {
     total: Duration,
     build_list: Duration,
     debug_overlay: Duration,
-    sort: Duration,
     prepare: Duration,
     submit: Duration,
 }
@@ -47,11 +46,10 @@ pub struct FrameStats {
 }
 
 impl FrameStats {
-    pub(crate) fn finish_render(&mut self, sort: Duration, prepare: Duration, submit: Duration) {
-        self.render.sort = sort;
+    pub(crate) fn finish_render(&mut self, prepare: Duration, submit: Duration) {
         self.render.prepare = prepare;
         self.render.submit = submit;
-        self.render.total += sort + prepare + submit;
+        self.render.total += prepare + submit;
         self.total = self.start.elapsed();
     }
 }
@@ -94,7 +92,6 @@ impl Default for RenderStats {
             total: Duration::from_secs(0),
             build_list: Duration::from_secs(0),
             debug_overlay: Duration::from_secs(0),
-            sort: Duration::from_secs(0),
             prepare: Duration::from_secs(0),
             submit: Duration::from_secs(0),
         }
@@ -106,7 +103,6 @@ impl RenderStats {
         total: Duration,
         build_list: Duration,
         debug_overlay: Duration,
-        sort: Duration,
         prepare: Duration,
         submit: Duration,
     ) -> Self {
@@ -114,7 +110,6 @@ impl RenderStats {
             total,
             build_list,
             debug_overlay,
-            sort,
             prepare,
             submit,
         }
@@ -176,7 +171,7 @@ impl PerfStats {
         self.update_debug_text();
         let text_size = self.layout_text(text_context, scale_factor);
 
-        render_list.start_overlay();
+        render_list.start_popup();
         let panel = Rectangle::new(
             FPS_OVERLAY_MARGIN,
             FPS_OVERLAY_MARGIN,
@@ -228,7 +223,7 @@ impl PerfStats {
 
     fn debug_text(&self, fps: f64) -> String {
         format!(
-            "FPS: {fps:.0}\nframe: {}\nlayout: {}\n  compute: {}\n  apply: {}\nrender: {}\n  build list: {}\n  debug overlay: {}\n  sort: {}\n  prepare: {}\n  submit: {}",
+            "FPS: {fps:.0}\nframe: {}\nlayout: {}\n  compute: {}\n  apply: {}\nrender: {}\n  build list: {}\n  debug overlay: {}\n  prepare: {}\n  submit: {}",
             Self::format_duration(self.frame_total),
             Self::format_duration(self.layout.total),
             Self::format_duration(self.layout.compute),
@@ -236,7 +231,6 @@ impl PerfStats {
             Self::format_duration(self.render.total),
             Self::format_duration(self.render.build_list),
             Self::format_duration(self.render.debug_overlay),
-            Self::format_duration(self.render.sort),
             Self::format_duration(self.render.prepare),
             Self::format_duration(self.render.submit),
         )

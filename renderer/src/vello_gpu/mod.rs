@@ -32,7 +32,6 @@ use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, D
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
-use crate::sort_commands::SortedCommands;
 use crate::vello_gpu::image::{draw_image, upload_image};
 use crate::vello_gpu::render_context::{RenderContext, RenderSurface, create_vello_renderer};
 use crate::vello_gpu::text::draw_text;
@@ -136,7 +135,7 @@ impl Renderer for VelloGpuRenderer {
         let (_renderer, resources) = self.renderers[surface.dev_id].as_mut().unwrap();
         let device_handle = &self.context.devices[surface.dev_id];
 
-        SortedCommands::draw(render_list, &render_list.overlay, &mut |command: &RenderCommand| {
+        for command in render_list.commands() {
             match command {
                 RenderCommand::DrawCircle(cmd) => draw_circle(&mut self.scene, cmd),
                 RenderCommand::DrawCircleOutline(cmd) => draw_circle_outline(&mut self.scene, cmd),
@@ -173,11 +172,9 @@ impl Renderer for VelloGpuRenderer {
                 RenderCommand::StrokeBezPath(cmd) => {
                     draw_stroked_bez_path(cmd, &mut self.scene);
                 }
-                RenderCommand::StartOverlay => {}
-                RenderCommand::EndOverlay => {}
                 RenderCommand::BoxShadowCmd(cmd) => draw_box_shadow(&mut self.scene, cmd),
             }
-        });
+        }
 
         let has_unseen_resources = self
             .resource_mapper

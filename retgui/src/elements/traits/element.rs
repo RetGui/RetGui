@@ -236,12 +236,12 @@ pub trait Element: Clone + AsElement {
         self.with_mut(|element| element.set_position(position));
     }
 
-    /// Puts the element on top of other elements.
+    /// Draws the element on the overlay layer.
     fn set_overlay(&self, overlay: bool) {
         self.with_mut(|element| element.set_overlay(overlay));
     }
 
-    /// Returns if the element is put on top of other elements.
+    /// Returns whether the element uses the overlay layer.
     fn get_overlay(&self) -> bool {
         self.with(|element| element.style().get_overlay())
     }

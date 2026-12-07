@@ -19,9 +19,7 @@ pub enum RenderCommand {
     PushLayer(PushLayerCmd),
     PopLayer,
     FillBezPath(FillBezPathCmd),
-    StartOverlay,
     StrokeBezPath(StrokeBezPathCmd),
-    EndOverlay,
     BoxShadowCmd(BoxShadowCmd),
 }
 

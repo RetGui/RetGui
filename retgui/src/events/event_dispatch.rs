@@ -90,7 +90,7 @@ impl EventDispatcher {
     pub fn take_renderer_hit_test_targets(&mut self, targets: &mut Vec<TargetItem>) {
         self.hit_test_targets.clear();
         std::mem::swap(&mut self.hit_test_targets, targets);
-        TargetItem::sort_items_by_overlay_depth(&mut self.hit_test_targets);
+        TargetItem::sort_by_layer(&mut self.hit_test_targets);
     }
 
     /// Dispatch queued events for the given window and return whether any were dispatched.

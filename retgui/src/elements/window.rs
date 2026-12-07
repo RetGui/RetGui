@@ -1069,7 +1069,6 @@ impl WindowInternal {
                 debug_overlay,
                 Duration::ZERO,
                 Duration::ZERO,
-                Duration::ZERO,
             ),
         };
         #[cfg(target_arch = "wasm32")]
@@ -1078,14 +1077,11 @@ impl WindowInternal {
             let renderer = self.renderer.as_mut().expect("renderer is not initialized");
             let window = Rectangle::new(0.0, 0.0, renderer.surface_width(), renderer.surface_height());
             let start = Instant::now();
-            render_list.sort_render_list();
-            let sort = start.elapsed();
-            let start = Instant::now();
             renderer.prepare(&mut render_list, resource_manager, window);
             let prepare = start.elapsed();
             let start = Instant::now();
             renderer.submit();
-            frame.finish_render(sort, prepare, start.elapsed());
+            frame.finish_render(prepare, start.elapsed());
             self.perf_stats.update_stats(frame.total, frame.layout, frame.render);
             self.render_buffers.recycle(buffer_index, render_list);
         }
@@ -1176,9 +1172,6 @@ impl WindowInternal {
                                 let window =
                                     Rectangle::new(0.0, 0.0, renderer.surface_width(), renderer.surface_height());
                                 let start = Instant::now();
-                                render_list.sort_render_list();
-                                let sort = start.elapsed();
-                                let start = Instant::now();
                                 renderer.prepare(&mut render_list, resource_manager.clone(), window);
                                 let prepare = start.elapsed();
                                 let start = Instant::now();
@@ -1193,7 +1186,7 @@ impl WindowInternal {
                                 }
                                 let submit = start.elapsed();
                                 buffers.recycle(buffer_index, render_list);
-                                frame.finish_render(sort, prepare, submit);
+                                frame.finish_render(prepare, submit);
                                 completed_sender.send(RenderCompletion::Frame(frame)).ok();
                             } else {
                                 buffers.recycle(buffer_index, render_list);
