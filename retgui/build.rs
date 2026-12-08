@@ -10,7 +10,7 @@ mod static_gstreamer {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    const VCPKG_REVISION: &str = "085a2c3559229d0f0828d8eabc5d8acecefef2ba";
+    const SDK_VERSION: &str = include_str!("build-support/sdk-version");
 
     pub fn build() {
         let target = env::var("TARGET").unwrap();
@@ -34,31 +34,25 @@ mod static_gstreamer {
             "aarch64-unknown-linux-gnu" => "arm64-linux",
             "x86_64-apple-darwin" => "x64-osx",
             "aarch64-apple-darwin" => "arm64-osx",
-            unsupported => panic!("Unsupported host for the static GStreamer build: {unsupported}"),
+            unsupported => panic!("Unsupported host for the static GStreamer SDK: {unsupported}"),
         };
 
         println!("cargo:rerun-if-changed=src/elements/video/gstreamer.c");
-        println!("cargo:rerun-if-changed=build-support/pixi.toml");
-        println!("cargo:rerun-if-changed=build-support/pixi.lock");
+        println!("cargo:rerun-if-changed=build-support/sdk-version");
+        println!("cargo:rerun-if-env-changed=RETGUI_GSTREAMER_SDK");
         let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
         let target_dir = out
             .ancestors()
             .find(|dir| dir.file_name().is_some_and(|name| name == "build"))
             .and_then(|dir| dir.parent()?.parent())
             .unwrap_or(&out);
-        let root = target_dir.join("gstreamer-vcpkg");
-        let installed = prepare_sdk(&root, host, triplet, audio);
-        link(&installed, host, triplet, audio);
+        let version = SDK_VERSION.trim();
+        let root = target_dir.join("gstreamer-sdk").join(version);
+        let (prefix, pkgconf) = prepare_sdk(&root, version, host, triplet);
+        link(&prefix, &pkgconf, triplet, audio);
     }
 
-    fn run(command: &mut Command) {
-        let status = command
-            .status()
-            .unwrap_or_else(|error| panic!("Running {command:?}: {error}"));
-        assert!(status.success(), "{command:?} failed with {status}");
-    }
-
-    fn prepare_sdk(root: &Path, host: &str, triplet: &str, audio: &str) -> PathBuf {
+    fn prepare_sdk(root: &Path, version: &str, host: &str, triplet: &str) -> (PathBuf, PathBuf) {
         fs::create_dir_all(root).unwrap();
         let lock = File::options()
             .create(true)
@@ -69,138 +63,84 @@ mod static_gstreamer {
             .unwrap();
         lock.lock().unwrap();
 
-        let source = root;
-        let system_path = env::var_os("PATH").unwrap_or_default();
-        let tools = if cfg!(windows) {
-            None
+        let prefix = unpack(root, version, &format!("gstreamer-{triplet}"));
+        let tools = unpack(root, version, &format!("pkgconf-{host}"));
+        let pkgconf = tools.join(if cfg!(windows) { "pkgconf.exe" } else { "pkgconf" });
+        (prefix, pkgconf)
+    }
+
+    fn unpack(root: &Path, version: &str, name: &str) -> PathBuf {
+        let destination = root.join(name);
+        if destination.is_dir() {
+            return destination;
+        }
+
+        let filename = format!("{name}.tar.gz");
+        let staging = root.join(format!("{name}.partial"));
+        if staging.exists() {
+            fs::remove_dir_all(&staging).unwrap();
+        }
+        fs::create_dir(&staging).unwrap();
+        let mut downloaded = None;
+        let archive = if let Some(directory) = env::var_os("RETGUI_GSTREAMER_SDK") {
+            PathBuf::from(directory).join(&filename)
         } else {
-            Some(prepare_unix_tools(root, host))
-        };
-        let path = env::join_paths(tools.into_iter().chain(env::split_paths(&system_path))).unwrap();
-        let checkout = Command::new("git")
-            .current_dir(source)
-            .args(["rev-parse", "HEAD"])
-            .output();
-        if !checkout.is_ok_and(|output| {
-            output.status.success() && String::from_utf8_lossy(&output.stdout).trim() == VCPKG_REVISION
-        }) {
-            run(Command::new("git").current_dir(source).args(["init", "-q"]));
-            run(Command::new("git").current_dir(source).args([
-                "fetch",
-                "--depth=1",
-                "https://github.com/microsoft/vcpkg",
-                VCPKG_REVISION,
-            ]));
-            run(Command::new("git")
-                .current_dir(source)
-                .args(["checkout", "-q", "--detach", "FETCH_HEAD"]));
-        }
-
-        let exe = source.join(if cfg!(windows) { "vcpkg.exe" } else { "vcpkg" });
-        if !exe.is_file() {
-            let mut bootstrap = if cfg!(windows) {
-                let mut command = Command::new("cmd");
-                command.args(["/C", "bootstrap-vcpkg.bat"]);
-                command
-            } else {
-                Command::new("./bootstrap-vcpkg.sh")
-            };
-            run(bootstrap.current_dir(source).env("PATH", &path).arg("-disableMetrics"));
-        }
-
-        let features = if audio == "alsa" { ",alsa" } else { "" };
-        run(Command::new(exe)
-            .current_dir(source)
-            .env("PATH", path)
-            .env("VCPKG_DISABLE_METRICS", "1")
-            .env_remove("PKG_CONFIG_PATH")
-            .env_remove("PKG_CONFIG_LIBDIR")
-            .env_remove("PKG_CONFIG_SYSROOT_DIR")
-            .args([
-                "install",
-                &format!("gstreamer[core,plugins-base,plugins-good,libav{features}]:{triplet}"),
-                &format!("pkgconf:{host}"),
-                "--host-triplet",
-                host,
-            ]));
-        source.join("installed")
-    }
-
-    fn prepare_unix_tools(root: &Path, host: &str) -> PathBuf {
-        const PIXI_VERSION: &str = "0.65.0";
-        let (platform, sha256) = match host {
-            "x64-linux" => (
-                "x86_64-unknown-linux-musl",
-                "216adf73a7ba92547d38a4768c2c7cdad8cabb90af466b00c9ef69db89dc8649",
-            ),
-            "arm64-linux" => (
-                "aarch64-unknown-linux-musl",
-                "c77be0963888a2da84dc79f331bfef7feee9945aff2b2e6ae555e72c4172258f",
-            ),
-            "x64-osx" => (
-                "x86_64-apple-darwin",
-                "e87394f3ae00023655a63f8b7b4eae541410c342756d52ffaef65eebeb4e27f1",
-            ),
-            "arm64-osx" => (
-                "aarch64-apple-darwin",
-                "9a64317d9f63381de1b873f172048b5c5cb591fec520bfa384ca8e25357ca47b",
-            ),
-            _ => unreachable!(),
-        };
-
-        let tools = root.join("host-tools");
-        fs::create_dir_all(&tools).unwrap();
-        let pixi = tools.join(format!("pixi-{PIXI_VERSION}"));
-        if !pixi.is_file() {
-            let name = format!("pixi-{platform}.tar.gz");
-            let archive = tools.join(&name);
-            let url = format!("https://github.com/prefix-dev/pixi/releases/download/v{PIXI_VERSION}/{name}");
-            run(Command::new("curl")
-                .args(["--fail", "--silent", "--show-error", "--location", "--retry", "3"])
+            let url = format!("https://github.com/RetGui/RetGui/releases/download/{version}/{filename}");
+            let path = root.join(&filename);
+            let status = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" })
+                .args([
+                    "--fail",
+                    "--silent",
+                    "--show-error",
+                    "--location",
+                    "--retry",
+                    "3",
+                    "--proto",
+                    "=https",
+                ])
                 .arg("--output")
-                .arg(&archive)
-                .arg(url));
-            let mut checksum = if cfg!(target_os = "macos") {
-                let mut command = Command::new("shasum");
-                command.args(["-a", "256"]);
-                command
-            } else {
-                Command::new("sha256sum")
-            };
-            let computed = checksum
-                .arg(&archive)
-                .output()
-                .expect("Could not hash the Pixi download");
+                .arg(&path)
+                .arg(&url)
+                .status()
+                .expect("Could not run curl to download the prebuilt GStreamer SDK");
             assert!(
-                computed.status.success()
-                    && String::from_utf8_lossy(&computed.stdout).split_whitespace().next() == Some(sha256),
-                "The Pixi download failed checksum verification"
+                status.success(),
+                "Could not download {url}. Publish the SDK release or set RETGUI_GSTREAMER_SDK to a directory containing {filename}."
             );
-            run(Command::new("tar")
-                .current_dir(&tools)
-                .arg("-xzf")
-                .arg(&archive)
-                .arg("pixi"));
-            fs::rename(tools.join("pixi"), &pixi).unwrap();
+            downloaded = Some(path.clone());
+            path
+        };
+        assert!(
+            archive.is_file(),
+            "Missing prebuilt GStreamer archive {}",
+            archive.display()
+        );
+        run(Command::new(if cfg!(windows) { "tar.exe" } else { "tar" })
+            .arg("-xzf")
+            .arg(&archive)
+            .arg("-C")
+            .arg(&staging));
+        fs::rename(staging, &destination).unwrap();
+        if let Some(path) = downloaded {
+            fs::remove_file(path).unwrap();
         }
-        fs::write(tools.join("pixi.toml"), include_bytes!("build-support/pixi.toml")).unwrap();
-        fs::write(tools.join("pixi.lock"), include_bytes!("build-support/pixi.lock")).unwrap();
-        run(Command::new(pixi).current_dir(&tools).args(["install", "--locked"]));
-        tools.join(".pixi/envs/default/bin")
+        destination
     }
 
-    fn link(installed: &Path, host: &str, triplet: &str, audio: &str) {
-        let prefix = installed.join(triplet);
-        let pkgconf =
-            installed
-                .join(host)
-                .join("tools/pkgconf")
-                .join(if cfg!(windows) { "pkgconf.exe" } else { "pkgconf" });
+    fn run(command: &mut Command) {
+        let status = command
+            .status()
+            .unwrap_or_else(|error| panic!("Running {command:?}: {error}"));
+        assert!(status.success(), "{command:?} failed with {status}");
+    }
+
+    fn link(prefix: &Path, pkgconf: &Path, triplet: &str, audio: &str) {
         let pkgdirs = env::join_paths([prefix.join("lib/pkgconfig"), prefix.join("share/pkgconfig")]).unwrap();
         // A build script is a separate process and these settings apply only to its
         // pkg-config invocations. The private SDK takes precedence over any system SDK.
         unsafe {
-            env::set_var("PKG_CONFIG", &pkgconf);
+            env::set_var("PKG_CONFIG", pkgconf);
+            env::set_var("PKG_CONFIG_ALLOW_CROSS", "1");
             env::set_var("PKG_CONFIG_LIBDIR", &pkgdirs);
             env::remove_var("PKG_CONFIG_PATH");
             env::remove_var("PKG_CONFIG_SYSROOT_DIR");

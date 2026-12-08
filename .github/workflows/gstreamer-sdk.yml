@@ -1,0 +1,85 @@
+name: Prebuild static GStreamer SDK
+
+on:
+  push:
+    tags:
+      - 'gstreamer-sdk-v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested SDK archives to a versioned GitHub release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, host: x64-windows, triplet: x64-windows-static-md }
+          - { os: windows-11-arm, host: arm64-windows, triplet: arm64-windows-static-md }
+          - { os: ubuntu-22.04, host: x64-linux, triplet: x64-linux }
+          - { os: ubuntu-22.04-arm, host: arm64-linux, triplet: arm64-linux }
+          - { os: macos-15-intel, host: x64-osx, triplet: x64-osx }
+          - { os: macos-15, host: arm64-osx, triplet: arm64-osx }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and test static SDK archives
+        shell: bash
+        env:
+          SDK_HOST: ${{ matrix.host }}
+          SDK_TRIPLET: ${{ matrix.triplet }}
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/retgui-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/retgui-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/retgui-video-registry.bin
+        run: |
+          sdk_builder=./gstreamer-sdk
+          export RETGUI_GSTREAMER_SDK="$PWD/sdk-archives"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            sdk_builder=./gstreamer-sdk.exe
+            export RETGUI_GSTREAMER_SDK="$(cygpath -am "$RETGUI_GSTREAMER_SDK")"
+          fi
+          rustc --edition 2024 retgui/build-support/gstreamer-sdk.rs -o "$sdk_builder"
+          "$sdk_builder" target/gstreamer-vcpkg "$SDK_HOST" "$SDK_TRIPLET" "$RETGUI_GSTREAMER_SDK"
+          cargo test -p retgui --no-default-features --features video --lib elements::video::
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            "$sdk_builder" target/gstreamer-vcpkg "$SDK_HOST" "$SDK_HOST-static" "$RETGUI_GSTREAMER_SDK"
+            RUSTFLAGS="-C target-feature=+crt-static" cargo test -p retgui --no-default-features --features video --lib elements::video::
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gstreamer-${{ matrix.host }}
+          path: sdk-archives/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' || inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gstreamer-*
+          merge-multiple: true
+          path: sdk-archives
+      - name: Publish prebuilt SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(cat retgui/build-support/sdk-version)"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "The Git tag must match retgui/build-support/sdk-version."
+            exit 1
+          fi
+          gh release create "$tag" sdk-archives/*.tar.gz --target "$GITHUB_SHA" \
+            --title "RetGui static GStreamer SDK" --notes "Prebuilt SDK archives for the RetGui video feature." --latest=false
