@@ -9,6 +9,7 @@ environments:
       linux-64:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/autoconf-2.72-pl5321hbb4ee43_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/autoconf-archive-2021.02.19-ha770c72_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/linux-64/automake-1.17-pl5321ha770c72_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/bison-3.8.2-h59595ed_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/bzip2-1.0.8-hda65f42_10.conda
@@ -63,6 +64,7 @@ environments:
       linux-aarch64:
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/_openmp_mutex-4.5-20_gnu.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/autoconf-2.72-pl5321hbecfd40_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/autoconf-archive-2021.02.19-h8af1aa0_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/automake-1.17-pl5321h8af1aa0_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/bison-3.8.2-h2f0025b_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/bzip2-1.0.8-h4777abc_10.conda
@@ -116,6 +118,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-aarch64/zstd-1.6.0-hb4c5c4e_0.conda
       osx-64:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/autoconf-2.72-pl5321had7229c_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-64/autoconf-archive-2021.02.19-h694c41f_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/osx-64/automake-1.17-pl5321h694c41f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/bison-3.8.2-hd7636e7_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-64/bzip2-1.0.8-h374f1ed_10.conda
@@ -161,6 +164,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-64/zstd-1.6.0-h7710f1d_0.conda
       osx-arm64:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/autoconf-2.72-pl5321hd3c70e0_1.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/autoconf-archive-2021.02.19-hce30654_0.tar.bz2
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/automake-1.17-pl5321hce30654_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/bison-3.8.2-h151c81c_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/bzip2-1.0.8-h4e30115_10.conda
@@ -273,6 +277,42 @@ packages:
   license_family: GPL
   size: 651441
   timestamp: 1747237289167
+- conda: https://conda.anaconda.org/conda-forge/linux-64/autoconf-archive-2021.02.19-ha770c72_0.tar.bz2
+  sha256: e32720491a030f20d8820b0121bb17f6fc75f7e1e97465e86b0f6094a5c06723
+  md5: bdf8c8e5d445b99458823c5d3bee3855
+  depends:
+  - autoconf
+  license: GPL-3.0-or-later
+  license_family: GPL
+  size: 517260
+  timestamp: 1632726283037
+- conda: https://conda.anaconda.org/conda-forge/linux-aarch64/autoconf-archive-2021.02.19-h8af1aa0_0.tar.bz2
+  sha256: db3c019dd7f6088ffe59433bebb528220952c52f849bbd74602e4b16eb3ca036
+  md5: fedda1ffcff43ada0baeaa0e08d6ffe5
+  depends:
+  - autoconf
+  license: GPL-3.0-or-later
+  license_family: GPL
+  size: 523794
+  timestamp: 1632726508462
+- conda: https://conda.anaconda.org/conda-forge/osx-64/autoconf-archive-2021.02.19-h694c41f_0.tar.bz2
+  sha256: 25db681710f7d99b420d035579eb9c8a57896888c3156e8a5a165ad9532c07b2
+  md5: 79b63d9475657c16ef7f8f95cd367f06
+  depends:
+  - autoconf
+  license: GPL-3.0-or-later
+  license_family: GPL
+  size: 523697
+  timestamp: 1632726397246
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/autoconf-archive-2021.02.19-hce30654_0.tar.bz2
+  sha256: 5f3624448bacd2e2990c285447a34258f949f49e9784278225e51d10975b7eea
+  md5: 65304d8eca318ec0ac573f7a4e845b84
+  depends:
+  - autoconf
+  license: GPL-3.0-or-later
+  license_family: GPL
+  size: 523802
+  timestamp: 1632726406604
 - conda: https://conda.anaconda.org/conda-forge/linux-64/automake-1.17-pl5321ha770c72_0.conda
   sha256: b5c383c4b95c405796c309d9149ae4dd314eab1e8cb0ba1925f0c8f7c304dd26
   md5: 31215fb10dea74a08fca01d36b793492
