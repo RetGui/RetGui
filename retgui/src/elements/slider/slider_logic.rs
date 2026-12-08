@@ -76,12 +76,13 @@ impl SliderInner {
             normalized_value * content_rectangle.height as f64
         };
 
-        let thumb_offset = self.get_thumb_size() as f32 / 2.0;
+        let thumb_size = self.get_thumb_size() as f32;
+        let thumb_offset = thumb_size / 2.0;
         let x = if self.get_direction() == SliderDirection::Horizontal {
             f32::clamp(
                 content_rectangle.left() + value as f32 - thumb_offset,
                 content_rectangle.left(),
-                content_rectangle.right() - self.get_thumb_size() as f32,
+                (content_rectangle.right() - thumb_size).max(content_rectangle.left()),
             )
         } else {
             content_rectangle.left() - thumb_offset + content_rectangle.width / 2.0
@@ -93,7 +94,7 @@ impl SliderInner {
             f32::clamp(
                 content_rectangle.bottom() - value as f32 - thumb_offset,
                 content_rectangle.top(),
-                content_rectangle.bottom() - self.get_thumb_size() as f32,
+                (content_rectangle.bottom() - thumb_size).max(content_rectangle.top()),
             )
         };
 
