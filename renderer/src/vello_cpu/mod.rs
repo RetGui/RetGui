@@ -25,6 +25,7 @@ use text::draw_text;
 use vello_common::filter_effects::{Filter, FilterFunction};
 use vello_common::kurbo::Stroke;
 use vello_common::paint::PaintType;
+use vello_common::reset::ResetOptions;
 
 use vello_cpu::{Pixmap, RenderContext, Resources};
 
@@ -276,8 +277,11 @@ impl Renderer for VelloCpuRenderer {
                 )
                 .expect("TODO: panic message");
         }
-        self.pixmap = Pixmap::new(width as u16, height as u16);
-        self.scene = RenderContext::new(width as u16, height as u16);
+        self.pixmap = Pixmap::new(self.window_width, self.window_height);
+        self.scene.reset_with(ResetOptions {
+            size: Some((self.window_width, self.window_height)),
+            ..Default::default()
+        });
     }
 
     fn surface_set_clear_color(&mut self, color: Color) {

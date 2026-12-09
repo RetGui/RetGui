@@ -421,6 +421,15 @@ mod harness_tests {
             test.drive();
             let updated = test.screenshot(&window);
             assert_eq!(&updated.pixels[center..center + 4], &[0, 255, 0, 255]);
+
+            for (width, height) in [(192, 96), (48, 24)] {
+                test.resize(&window, width, height);
+                let resized = test.screenshot(&window);
+                assert_eq!((resized.width, resized.height), (width as u16, height as u16));
+                assert_eq!(resized.pixels.len(), (width * height * 4) as usize);
+                assert_eq!(&resized.pixels[..4], &[0, 255, 0, 255]);
+                assert_eq!(resized.pixels.last(), Some(&255));
+            }
         });
     }
 }

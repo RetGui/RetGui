@@ -17,6 +17,7 @@ use retgui_primitives::geometry::{Rectangle, TOLERANCE};
 use retgui_resource_manager::ResourceManager;
 
 use vello_common::filter_effects::{Filter, FilterFunction};
+use vello_common::reset::ResetOptions;
 use vello_common::{TextureId, kurbo, peniko};
 
 use vello_gpu::{ClearSettings, RenderOptions, RenderTarget, Renderer as VelloRenderer, Resources, Scene, TargetInit, TextureBindings};
@@ -105,7 +106,10 @@ impl Renderer for VelloGpuRenderer {
         render_state.window_width = width;
         self.context
             .resize_surface(&mut render_state.surface, width as u32, height as u32);
-        self.scene = Scene::new(width as u16, height as u16);
+        self.scene.reset_with(ResetOptions {
+            size: Some((width as u16, height as u16)),
+            ..Default::default()
+        });
     }
 
     fn surface_set_clear_color(&mut self, color: Color) {
