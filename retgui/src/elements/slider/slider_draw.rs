@@ -1,12 +1,12 @@
 use retgui_primitives::geometry::borders::CssRoundedRect;
-use retgui_primitives::geometry::{Rectangle, TrblRectangle, Vec2};
+use retgui_primitives::geometry::{TrblRectangle, Vec2};
 
 use retgui_renderer::RenderList;
 
-use crate::Color;
 use crate::elements::slider::slider_element::SliderDirection;
 use crate::elements::{ElementData, ElementInternals, SliderInner};
 use crate::layout::layout::{CssComputedBorder, draw_borders_generic};
+use crate::{Color, NonNegativeF32};
 
 fn border_radius_to_vec_radius(border_radius: [(f32, f32); 4]) -> [Vec2; 4] {
     let br = border_radius;
@@ -21,9 +21,7 @@ fn border_radius_to_vec_radius(border_radius: [(f32, f32); 4]) -> [Vec2; 4] {
 impl SliderInner {
     pub(super) fn draw_track(&mut self, render_list: &mut RenderList, scale_factor: f64) {
         if let Some(track_color) = self.get_track_brush() {
-            let mut track_box = self.element_data().layout.local_box();
-
-            let computed_element_rect = track_box.border_rectangle();
+            let mut track = self.element_data().layout.local_box().border_rectangle();
 
             let range = self.get_max() - self.get_min();
             let normalized_value = if range == 0.0 {
@@ -33,11 +31,12 @@ impl SliderInner {
             };
 
             if self.get_direction() == SliderDirection::Horizontal {
-                track_box.size.width = normalized_value * computed_element_rect.width;
+                let width = NonNegativeF32::new(normalized_value * track.width()).unwrap();
+                track.set_width(width);
             } else {
-                track_box.size.height = normalized_value * computed_element_rect.height;
-
-                track_box.position.y = computed_element_rect.bottom() as f64 - track_box.size.height as f64;
+                let height = normalized_value * track.height();
+                track.set_y(track.bottom() - height);
+                track.set_height(NonNegativeF32::new(height).unwrap());
             }
 
             // Use the specified border radius or default to the slider's border radius.
@@ -47,11 +46,7 @@ impl SliderInner {
                 border_radius_to_vec_radius(self.style().get_border_radius())
             };
 
-            let css_rounded_rect = CssRoundedRect::new(
-                track_box.border_rectangle().to_kurbo(),
-                [0.0, 0.0, 0.0, 0.0],
-                track_radii,
-            );
+            let css_rounded_rect = CssRoundedRect::new(track.to_kurbo(), [0.0, 0.0, 0.0, 0.0], track_radii);
             let mut computed_border_spec = CssComputedBorder::new(css_rounded_rect);
             computed_border_spec.scale(scale_factor);
 
@@ -61,21 +56,14 @@ impl SliderInner {
     }
 
     pub(super) fn draw_thumb(&mut self, render_list: &mut RenderList, scale_factor: f64) {
-        let thumb_pos = self.local_thumb_position(self.get_value());
-        let thumb_size = self.get_thumb_size();
+        let thumb_rect = self.local_thumb_rect(self.get_value());
         let thumb_background_color = self.get_thumb_brush();
-        let thumb_rect = Rectangle::new(
-            thumb_pos.x as f32,
-            thumb_pos.y as f32,
-            thumb_size as f32,
-            thumb_size as f32,
-        );
 
         // Use the specified border radius or default to 50% (a circle).
         let thumb_radii = if let Some(br) = self.get_thumb_border_radius() {
             border_radius_to_vec_radius(br)
         } else {
-            let half_size = thumb_size / 2.0;
+            let half_size = self.get_thumb_size() / 2.0;
             let half_size = Vec2::new(half_size, half_size);
             [half_size, half_size, half_size, half_size]
         };

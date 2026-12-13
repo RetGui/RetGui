@@ -46,16 +46,3 @@ where
         self.top == self.right && self.right == self.bottom && self.bottom == self.left
     }
 }
-
-/*impl From<gummy::Rect<f32>> for TrblRectangle<f32> {
-    fn from(rect: gummy::Rect<f32>) -> Self {
-        TrblRectangle::new(rect.top, rect.right, rect.bottom, rect.left)
-    }
-}
-
-impl From<gummy::Rect<f64>> for TrblRectangle<f64> {
-    fn from(rect: gummy::Rect<f64>) -> Self {
-        TrblRectangle::new(rect.top, rect.right, rect.bottom, rect.left)
-    }
-}
-*/

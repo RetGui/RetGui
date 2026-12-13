@@ -21,10 +21,10 @@ fn copy_mouse_selected_text_to_clipboard() {
         test.open(&window, Size::new(800.0, 600.0));
 
         let bounds = text.get_computed_box_transformed().content_rectangle();
-        let y = (bounds.y + bounds.height / 2.0) as f64;
-        test.pointer_move(&window, Point::new(bounds.x as f64, y));
+        let y = (bounds.y() + bounds.height() / 2.0) as f64;
+        test.pointer_move(&window, Point::new(bounds.x() as f64, y));
         test.pointer_down(&window);
-        test.pointer_move(&window, Point::new((bounds.x + bounds.width - 1.0) as f64, y));
+        test.pointer_move(&window, Point::new((bounds.right() - 1.0) as f64, y));
         test.pointer_up(&window);
         test.modifiers_changed(
             &window,

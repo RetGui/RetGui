@@ -13,6 +13,7 @@ use image::{draw_image, upload_image};
 use peniko::kurbo::{Affine, Shape};
 use peniko::{BlendMode, Color, Compose, Fill, Mix, kurbo};
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Rectangle, TOLERANCE};
 
@@ -263,7 +264,12 @@ impl Renderer for VelloCpuRenderer {
         draw_rect(
             &mut self.scene,
             &DrawRectCmd {
-                rect: Rectangle::new(0.0, 0.0, self.window_width as f32, self.window_height as f32),
+                rect: Rectangle::new(
+                    0.0,
+                    0.0,
+                    NonNegativeF32::new(self.window_width as f32).unwrap(),
+                    NonNegativeF32::new(self.window_height as f32).unwrap(),
+                ),
                 brush: Brush::Color(self.clear_color),
                 transform: Affine::IDENTITY,
             },

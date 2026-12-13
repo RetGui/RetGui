@@ -9,7 +9,7 @@ use peniko::color::AlphaColor;
 use peniko::kurbo::{self, Stroke, StrokeOpts};
 
 use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Point, Rectangle, Shape, TOLERANCE};
+use retgui_primitives::geometry::{Affine, BezPath, Point, Rectangle, TOLERANCE};
 use retgui_primitives::gradient::{ColorStop, Gradient};
 
 use retgui_renderer::RenderList;
@@ -19,7 +19,7 @@ use retgui_resource_manager::{ResourceId, ResourceManager};
 
 use tinyvg_rs::TinyVg as TinyVgData;
 use tinyvg_rs::color_table::{ColorTable, RgbaF32};
-use tinyvg_rs::commands::{DrawCommand, Path, PathCommand, Point as TinyVgPoint, Style};
+use tinyvg_rs::commands::{DrawCommand, Path, PathCommand, Point as TinyVgPoint, Rectangle as TinyVgRectangle, Style};
 use tinyvg_rs::common::Unit;
 
 use crate::app::{GUMMY_TREE, PENDING_RESOURCES};
@@ -211,21 +211,21 @@ impl TinyVgInner {
         let tiny_vg = resource.data.downcast_ref::<TinyVgData>().unwrap();
 
         let vg_transform = Affine::IDENTITY;
+        let width = rectangle.width();
+        let height = rectangle.height();
         let mut svg_width = tiny_vg.header.width as f32;
         let mut svg_height = tiny_vg.header.height as f32;
 
         if tiny_vg.header.width == 0 {
-            svg_width = rectangle.width;
+            svg_width = width;
         }
         if tiny_vg.header.height == 0 {
-            svg_height = rectangle.height;
+            svg_height = height;
         }
 
-        let vg_transform = vg_transform.with_translation(kurbo::Vec2::new(rectangle.x as f64, rectangle.y as f64));
-        let vg_transform = vg_transform.pre_scale_non_uniform(
-            rectangle.width as f64 / svg_width as f64,
-            rectangle.height as f64 / svg_height as f64,
-        );
+        let vg_transform = vg_transform.with_translation(kurbo::Vec2::new(rectangle.x() as f64, rectangle.y() as f64));
+        let vg_transform =
+            vg_transform.pre_scale_non_uniform(width as f64 / svg_width as f64, height as f64 / svg_height as f64);
 
         let old_transform = render_list.get_transform();
         render_list.set_transform(old_transform * vg_transform);
@@ -247,9 +247,7 @@ impl TinyVgInner {
                 DrawCommand::FillRectangles(data) => {
                     let brush = get_brush(&data.style, &tiny_vg.color_table, override_color);
                     for rectangle in &data.rectangles {
-                        let rect =
-                            kurbo::Rect::new(rectangle.x.0, rectangle.y.0, rectangle.width.0, rectangle.height.0);
-                        fill_path(render_list, rect.into_path(TOLERANCE), brush.clone());
+                        render_list.draw_rect(to_rectangle(rectangle), brush.clone());
                     }
                 }
                 DrawCommand::FillPath(data) => {
@@ -331,11 +329,9 @@ impl TinyVgInner {
                     let line_brush = get_brush(&data.line_style, &tiny_vg.color_table, override_color);
 
                     for rectangle in &data.rectangles {
-                        let rect =
-                            kurbo::Rect::new(rectangle.x.0, rectangle.y.0, rectangle.width.0, rectangle.height.0);
-                        let rect_path = rect.into_path(TOLERANCE);
-                        fill_path(render_list, rect_path.clone(), fill_brush.clone());
-                        stroke_path(render_list, &rect_path, data.line_width.0, line_brush.clone());
+                        let rect = to_rectangle(rectangle);
+                        render_list.draw_rect(rect, fill_brush.clone());
+                        render_list.draw_rect_outline(rect, line_brush.clone(), data.line_width.0);
                     }
                 }
                 DrawCommand::OutlineFillPath(data) => {
@@ -366,6 +362,13 @@ impl TinyVgInner {
 
 fn to_kurbo_point(point: TinyVgPoint) -> Point {
     Point::new(point.x.0, point.y.0)
+}
+
+fn to_rectangle(rectangle: &TinyVgRectangle) -> Rectangle {
+    Rectangle::from_kurbo(kurbo::Rect::from_origin_size(
+        (rectangle.x.0, rectangle.y.0),
+        (rectangle.width.0, rectangle.height.0),
+    ))
 }
 
 fn to_peniko_color(color: RgbaF32) -> Color {

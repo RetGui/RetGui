@@ -8,6 +8,7 @@ use issho::{AccessEvent, IsshoError};
 
 use peniko::kurbo;
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::geometry::{Affine, Rectangle, TrblRectangle};
 
 use retgui_renderer::{Brush, RenderList};
@@ -146,18 +147,20 @@ impl ElementInternals for CheckboxInner {
             renderer.draw_rect(s.scale(scale_factor), Brush::Color(blue));
 
             let path_scale_factor = scale_factor as f32;
+            let width = s.width();
+            let height = s.height();
             let mut path = kurbo::BezPath::new();
             path.move_to((
-                ((s.x + s.width * 0.25) * path_scale_factor) as f64,
-                ((s.y + s.height * 0.5) * path_scale_factor) as f64,
+                ((s.x() + width * 0.25) * path_scale_factor) as f64,
+                ((s.y() + height * 0.5) * path_scale_factor) as f64,
             ));
             path.line_to((
-                ((s.x + s.width * 0.45) * path_scale_factor) as f64,
-                ((s.y + s.height * 0.7) * path_scale_factor) as f64,
+                ((s.x() + width * 0.45) * path_scale_factor) as f64,
+                ((s.y() + height * 0.7) * path_scale_factor) as f64,
             ));
             path.line_to((
-                ((s.x + s.width * 0.75) * path_scale_factor) as f64,
-                ((s.y + s.height * 0.3) * path_scale_factor) as f64,
+                ((s.x() + width * 0.75) * path_scale_factor) as f64,
+                ((s.y() + height * 0.3) * path_scale_factor) as f64,
             ));
 
             renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)), CHECKMARK_STROKE_WIDTH * scale_factor);
@@ -206,7 +209,7 @@ impl ElementInternals for CheckboxInner {
 
 impl Checkbox {
     pub fn new(label: &str, checked: bool) -> Self {
-        let size = 16.0;
+        let size = NonNegativeF32::new(16.0).unwrap();
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CheckboxInner>>| {
             RefCell::new(CheckboxInner {
                 element_data: ElementData::new(me.clone(), true),
@@ -219,8 +222,8 @@ impl Checkbox {
 
         let mut inner_mut = inner.borrow_mut();
         inner_mut.element_data.create_layout_node(None);
-        inner_mut.box_layout.style.set_min_width(Unit::Px(size));
-        inner_mut.box_layout.style.set_min_height(Unit::Px(size));
+        inner_mut.box_layout.style.set_min_width(Unit::Px(size.get()));
+        inner_mut.box_layout.style.set_min_height(Unit::Px(size.get()));
         inner_mut
             .box_layout
             .style

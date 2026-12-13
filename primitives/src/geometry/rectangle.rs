@@ -2,19 +2,20 @@ use dpi;
 
 use kurbo::Affine;
 
-use crate::geometry::Point;
+use crate::NonNegativeF32;
+use crate::geometry::{ElementBox, Point};
 
-/// A structure representing a rectangle in 2D space.
+/// A structure representing a rectangle in 2D space. Width and height are non-negative.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Rectangle {
     /// The x-coordinate of the top-left corner of the rectangle.
-    pub x: f32,
+    x: f32,
     /// The y-coordinate of the top-left corner of the rectangle.
-    pub y: f32,
+    y: f32,
     /// The width of the rectangle.
-    pub width: f32,
+    width: f32,
     /// The height of the rectangle.
-    pub height: f32,
+    height: f32,
 }
 
 impl Rectangle {
@@ -29,19 +30,22 @@ impl Rectangle {
     /// `true` if the rectangle contains the point, `false` otherwise.
     #[inline(always)]
     pub fn contains(&self, point: &Point) -> bool {
-        point.x as f32 >= self.left()
+        self.width > 0.0
+            && self.height > 0.0
+            && point.x as f32 >= self.left()
             && point.x as f32 <= self.right()
             && point.y as f32 >= self.top()
             && point.y as f32 <= self.bottom()
     }
 
     pub fn scale(&self, scale_factor: f64) -> Self {
-        Rectangle {
-            x: dpi::PhysicalUnit::from_logical::<f32, f32>(self.x, scale_factor).0,
-            y: dpi::PhysicalUnit::from_logical::<f32, f32>(self.y, scale_factor).0,
-            width: dpi::PhysicalUnit::from_logical::<f32, f32>(self.width, scale_factor).0,
-            height: dpi::PhysicalUnit::from_logical::<f32, f32>(self.height, scale_factor).0,
-        }
+        let scale = |value| dpi::PhysicalUnit::from_logical::<f32, f32>(value, scale_factor).0;
+        Self::new(
+            scale(self.x),
+            scale(self.y),
+            NonNegativeF32::new(scale(self.width)).expect("scaled width must be non-negative"),
+            NonNegativeF32::new(scale(self.height)).expect("scaled height must be non-negative"),
+        )
     }
 }
 
@@ -58,13 +62,73 @@ impl Rectangle {
     /// # Returns
     ///
     /// A `Rectangle` instance with the specified position and size.
-    pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Rectangle {
+    #[inline]
+    pub const fn new(x: f32, y: f32, width: NonNegativeF32, height: NonNegativeF32) -> Self {
+        Self {
             x,
             y,
-            width,
-            height,
+            width: width.get(),
+            height: height.get(),
         }
+    }
+
+    pub(super) fn from_border_box(element: &ElementBox) -> Self {
+        let size = element.size();
+        Self {
+            x: element.position.x as f32,
+            y: element.position.y as f32,
+            width: size.width,
+            height: size.height,
+        }
+    }
+
+    pub(crate) fn from_signed_size(x: f32, y: f32, width: f32, height: f32) -> Self {
+        Self::new(
+            if width < 0.0 { x + width } else { x },
+            if height < 0.0 { y + height } else { y },
+            NonNegativeF32::new(width.abs()).unwrap(),
+            NonNegativeF32::new(height.abs()).unwrap(),
+        )
+    }
+
+    #[inline(always)]
+    pub const fn x(&self) -> f32 {
+        self.x
+    }
+
+    #[inline(always)]
+    pub const fn y(&self) -> f32 {
+        self.y
+    }
+
+    #[inline(always)]
+    pub const fn width(&self) -> f32 {
+        self.width
+    }
+
+    #[inline(always)]
+    pub const fn height(&self) -> f32 {
+        self.height
+    }
+
+    #[inline(always)]
+    pub fn set_x(&mut self, x: f32) {
+        self.x = x;
+    }
+
+    #[inline(always)]
+    pub fn set_y(&mut self, y: f32) {
+        self.y = y;
+    }
+
+    #[inline(always)]
+    pub fn set_width(&mut self, width: NonNegativeF32) {
+        self.width = width.get();
+    }
+
+    #[inline(always)]
+    pub fn set_height(&mut self, height: NonNegativeF32) {
+        self.height = height.get();
     }
 
     /// Returns the position of the top-left corner of the rectangle.
@@ -102,12 +166,13 @@ impl Rectangle {
     }
 
     pub fn from_kurbo(rect: kurbo::Rect) -> Self {
-        Rectangle {
-            x: rect.x0 as f32,
-            y: rect.y0 as f32,
-            width: rect.width() as f32,
-            height: rect.height() as f32,
-        }
+        let rect = rect.abs();
+        Self::new(
+            rect.x0 as f32,
+            rect.y0 as f32,
+            NonNegativeF32::new(rect.width() as f32).unwrap(),
+            NonNegativeF32::new(rect.height() as f32).unwrap(),
+        )
     }
 
     pub fn intersection(&self, other: &Rectangle) -> Option<Rectangle> {
@@ -117,7 +182,9 @@ impl Rectangle {
         let y1 = self.bottom().min(other.bottom());
 
         if x0 < x1 && y0 < y1 {
-            Some(Rectangle::new(x0, y0, x1 - x0, y1 - y0))
+            let width = NonNegativeF32::new(x1 - x0)?;
+            let height = NonNegativeF32::new(y1 - y0)?;
+            Some(Self::new(x0, y0, width, height))
         } else {
             None
         }
@@ -125,7 +192,7 @@ impl Rectangle {
 
     #[inline(always)]
     pub fn intersects(&self, other: &Rectangle) -> bool {
-        self.x < other.right() && self.right() > other.x && self.y < other.bottom() && self.bottom() > other.y
+        self.intersection(other).is_some()
     }
 
     pub fn apply_transform(&self, transform: Affine) -> Self {
@@ -133,7 +200,7 @@ impl Rectangle {
     }
 
     pub fn expand(&self, radius: f32) -> Self {
-        Rectangle::new(
+        Self::from_signed_size(
             self.x - radius,
             self.y - radius,
             self.width + radius,

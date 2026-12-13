@@ -14,6 +14,7 @@ use issho::AccessEvent;
 
 use retgui_logging::info;
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::geometry::{Point, Rectangle, Size};
 
 use retgui_renderer::renderer::{Renderer, Screenshot};
@@ -1201,8 +1202,8 @@ impl WindowInternal {
         render_list.set_cull(Some(Rectangle::new(
             0.0,
             0.0,
-            self.window_size.width,
-            self.window_size.height,
+            NonNegativeF32::new(self.window_size.width).expect("window width must be non-negative"),
+            NonNegativeF32::new(self.window_size.height).expect("window height must be non-negative"),
         )));
         let scale_factor = self.effective_scale_factor();
 
@@ -1229,7 +1230,7 @@ impl WindowInternal {
         {
             let mut frame = frame;
             let renderer = self.renderer.as_mut().expect("renderer is not initialized");
-            let window = Rectangle::new(0.0, 0.0, renderer.surface_width(), renderer.surface_height());
+            let window = surface_rect(renderer.as_ref());
             let start = Instant::now();
             renderer.prepare(&mut render_list, resource_manager, window);
             let prepare = start.elapsed();
@@ -1323,8 +1324,7 @@ impl WindowInternal {
                                 if renderer.surface_width() != width || renderer.surface_height() != height {
                                     renderer.resize_surface(width, height);
                                 }
-                                let window =
-                                    Rectangle::new(0.0, 0.0, renderer.surface_width(), renderer.surface_height());
+                                let window = surface_rect(renderer.as_ref());
                                 let start = Instant::now();
                                 renderer.prepare(&mut render_list, resource_manager.clone(), window);
                                 let prepare = start.elapsed();
@@ -1376,6 +1376,15 @@ impl WindowInternal {
             });
         });
     }
+}
+
+fn surface_rect(renderer: &dyn Renderer) -> Rectangle {
+    Rectangle::new(
+        0.0,
+        0.0,
+        NonNegativeF32::new(renderer.surface_width()).expect("surface width must be non-negative"),
+        NonNegativeF32::new(renderer.surface_height()).expect("surface height must be non-negative"),
+    )
 }
 
 fn collect_tab_navigation_elements(

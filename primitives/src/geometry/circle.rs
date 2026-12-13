@@ -1,16 +1,17 @@
 use dpi;
 
+use crate::NonNegativeF32;
 use crate::geometry::{Point, Rectangle};
 
 /// A structure representing a circle in 2D space.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Circle {
     /// The center x-coordinate of the circle.
-    pub x: f32,
+    x: f32,
     /// The center y-coordinate of the circle.
-    pub y: f32,
+    y: f32,
     /// The radius of the circle..
-    pub radius: f32,
+    radius: f32,
 }
 
 impl Circle {
@@ -25,16 +26,19 @@ impl Circle {
     /// `true` if the circle contains the point, `false` otherwise.
     #[inline(always)]
     pub fn contains(&self, point: &Point) -> bool {
-        (point.x - self.x as f64) * (point.x - self.x as f64) + (point.y - self.y as f64) * (point.x - self.x as f64)
-            < (self.radius * self.radius) as f64
+        let dx = point.x - self.x as f64;
+        let dy = point.y - self.y as f64;
+        let radius = self.radius as f64;
+        dx * dx + dy * dy < radius * radius
     }
 
     pub fn scale(&self, scale_factor: f64) -> Self {
-        Circle {
-            x: dpi::PhysicalUnit::from_logical::<f32, f32>(self.x, scale_factor).0,
-            y: dpi::PhysicalUnit::from_logical::<f32, f32>(self.y, scale_factor).0,
-            radius: dpi::PhysicalUnit::from_logical::<f32, f32>(self.radius, scale_factor).0,
-        }
+        let scale = |value| dpi::PhysicalUnit::from_logical::<f32, f32>(value, scale_factor).0;
+        Self::new(
+            scale(self.x),
+            scale(self.y),
+            NonNegativeF32::new(scale(self.radius)).expect("scaled radius must be non-negative"),
+        )
     }
 
     /// Creates a new `Circle` with the given position and size.
@@ -48,8 +52,42 @@ impl Circle {
     /// # Returns
     ///
     /// A `Circle` instance with the specified position and size.
-    pub fn new(x: f32, y: f32, radius: f32) -> Self {
-        Circle { x, y, radius }
+    pub fn new(x: f32, y: f32, radius: NonNegativeF32) -> Self {
+        Self {
+            x,
+            y,
+            radius: radius.get(),
+        }
+    }
+
+    #[inline(always)]
+    pub const fn x(&self) -> f32 {
+        self.x
+    }
+
+    #[inline(always)]
+    pub const fn y(&self) -> f32 {
+        self.y
+    }
+
+    #[inline(always)]
+    pub const fn radius(&self) -> f32 {
+        self.radius
+    }
+
+    #[inline(always)]
+    pub fn set_x(&mut self, x: f32) {
+        self.x = x;
+    }
+
+    #[inline(always)]
+    pub fn set_y(&mut self, y: f32) {
+        self.y = y;
+    }
+
+    #[inline(always)]
+    pub fn set_radius(&mut self, radius: NonNegativeF32) {
+        self.radius = radius.get();
     }
 
     /// Returns the position of the top-left corner of the circle.
@@ -63,26 +101,22 @@ impl Circle {
     }
 
     pub fn from_kurbo(circle: kurbo::Circle) -> Self {
-        Circle {
-            x: circle.center.x as f32,
-            y: circle.center.y as f32,
-            radius: circle.radius as f32,
-        }
+        Self::new(
+            circle.center.x as f32,
+            circle.center.y as f32,
+            NonNegativeF32::new(circle.radius.abs() as f32).unwrap(),
+        )
     }
 
     #[inline(always)]
     pub fn intersects(&self, other: &Circle) -> bool {
-        (other.x - self.x) * (other.x - self.x) + (other.y - self.y) * (other.y - self.y)
-            < (self.radius + other.radius) * (self.radius + other.radius)
+        let radii = self.radius + other.radius;
+        (other.x - self.x) * (other.x - self.x) + (other.y - self.y) * (other.y - self.y) < radii * radii
     }
 
     pub fn bounding_box(&self) -> Rectangle {
-        Rectangle::new(
-            self.x - self.radius,
-            self.y - self.radius,
-            self.radius * 2.0,
-            self.radius * 2.0,
-        )
+        let diameter = NonNegativeF32::new(self.radius * 2.0).unwrap();
+        Rectangle::new(self.x - self.radius, self.y - self.radius, diameter, diameter)
     }
 
     #[inline(always)]
@@ -90,7 +124,8 @@ impl Circle {
         self.bounding_box().intersects(other)
     }
 
-    pub fn expand(&self, radius: f32) -> Self {
-        Circle::new(self.x, self.y, self.radius + radius)
+    pub fn expand(&self, delta: f32) -> Self {
+        let radius = NonNegativeF32::new(self.radius + delta).expect("expanded radius must be non-negative");
+        Self::new(self.x, self.y, radius)
     }
 }

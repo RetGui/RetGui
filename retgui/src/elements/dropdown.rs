@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use peniko::Color;
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::geometry::{Affine, Point, Vec2};
 use retgui_primitives::geometry::{BezPath, Rectangle, TrblRectangle};
 
@@ -212,11 +213,11 @@ impl ElementInternals for DropdownInner {
             .scale(scale_factor);
         let thickness = 2.0 * scale_factor;
         let mut path = BezPath::new();
-        let left_x = arrow_rect.x as f64;
-        let right_x = (arrow_rect.x + arrow_rect.width) as f64;
-        let center_x = (arrow_rect.x + arrow_rect.width / 2.0) as f64;
-        let top_y = arrow_rect.y as f64;
-        let bottom_y = (arrow_rect.y + arrow_rect.height) as f64;
+        let left_x = arrow_rect.left() as f64;
+        let right_x = arrow_rect.right() as f64;
+        let center_x = (arrow_rect.x() + arrow_rect.width() / 2.0) as f64;
+        let top_y = arrow_rect.top() as f64;
+        let bottom_y = arrow_rect.bottom() as f64;
         path.move_to(Point::new(left_x, top_y));
         path.line_to(Point::new(center_x, bottom_y));
         path.line_to(Point::new(right_x, top_y));
@@ -224,7 +225,7 @@ impl ElementInternals for DropdownInner {
         path.line_to(Point::new(center_x, bottom_y - thickness));
         path.line_to(Point::new(left_x + thickness, top_y));
         path.close_path();
-        path.apply_affine((Affine::IDENTITY).then_translate(Vec2::new(0.0, arrow_rect.height as f64 / 4.0)));
+        path.apply_affine((Affine::IDENTITY).then_translate(Vec2::new(0.0, arrow_rect.height() as f64 / 4.0)));
         let arrow_color = Color::from_rgba8(75, 75, 77, 255);
         render_list.fill_bez_path(path, Brush::Color(arrow_color));
 
@@ -237,7 +238,7 @@ impl ElementInternals for DropdownInner {
             let dropdown_transform = render_list.get_transform();
             let floating_offset = Affine::translate((
                 0.0,
-                self.element_data.layout.computed_box.size.height as f64 * scale_factor,
+                self.element_data.layout.computed_box.size().height as f64 * scale_factor,
             ));
             render_list.set_transform(
                 dropdown_transform * floating_offset * self.floating_window.layout.local_transform(scale_factor),
@@ -391,20 +392,17 @@ impl ElementInternals for DropdownInner {
         render_list.set_transform(floating_transform * Affine::translate((0.0, -scroll_y)));
 
         for (index, child) in self.element_data.children.iter().enumerate() {
-            let floating_window_box = self.floating_window.layout.computed_box;
-            let mut child_rect = child
-                .inner
-                .borrow_mut()
-                .element_data()
-                .layout
-                .local_box_in_parent()
-                .border_rectangle();
-
-            child_rect.x = 0.0;
-            child_rect.width = floating_window_box.size.width;
-
-            let is_hovered = self.currently_hovered_element == Some(index);
-            if is_hovered {
+            if self.currently_hovered_element == Some(index) {
+                let window_width = self.floating_window.layout.computed_box.size().width;
+                let mut child_rect = child
+                    .inner
+                    .borrow()
+                    .element_data()
+                    .layout
+                    .local_box_in_parent()
+                    .border_rectangle();
+                child_rect.set_x(0.0);
+                child_rect.set_width(NonNegativeF32::new(window_width).unwrap());
                 render_list.draw_rect(
                     child_rect.scale(scale_factor),
                     self.hovered_bg_brush.as_ref().unwrap().clone(),

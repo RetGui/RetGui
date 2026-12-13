@@ -155,8 +155,12 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_rect_outline(&mut self, rect: Rectangle, outline_brush: Brush, thickness: f64) {
         let transform = self.get_transform();
-        if self.culls_rect(rect) {
-            return;
+        if let Some(window) = self.cull {
+            let half_width = thickness * 0.5;
+            let bounds = rect.to_kurbo().inflate(half_width, half_width);
+            if !transform.transform_rect_bbox(bounds).overlaps(window.to_kurbo()) {
+                return;
+            }
         }
 
         self.record(RenderCommand::DrawRectOutline(DrawRectOutlineCmd {
@@ -222,8 +226,11 @@ impl RenderList {
             return;
         }
 
+        let mut rect = viewport;
+        rect.set_x(origin.x as f32);
+        rect.set_y(origin.y as f32);
         self.record(RenderCommand::DrawText(DrawTextCmd {
-            rect: Rectangle { x: origin.x as f32, y: origin.y as f32, ..viewport },
+            rect,
             data: Arc::clone(data),
             text_scroll,
             show_cursor,
@@ -266,10 +273,7 @@ impl RenderList {
         let world_rect = Rectangle::from_kurbo(transform.transform_rect_bbox(rect.to_kurbo()));
         let previous_clip = self.current_clip;
         let next_clip = match previous_clip {
-            Some(clip) => Some(
-                clip.intersection(&world_rect)
-                    .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
-            ),
+            Some(clip) => Some(clip.intersection(&world_rect).unwrap_or_default()),
             None => Some(world_rect),
         };
         self.clip_stack.push(previous_clip);
@@ -283,10 +287,7 @@ impl RenderList {
         let world_rect = Rectangle::from_kurbo(transform.transform_rect_bbox(path.bounding_box()));
         let previous_clip = self.current_clip;
         let next_clip = match previous_clip {
-            Some(clip) => Some(
-                clip.intersection(&world_rect)
-                    .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
-            ),
+            Some(clip) => Some(clip.intersection(&world_rect).unwrap_or_default()),
             None => Some(world_rect),
         };
         self.clip_stack.push(previous_clip);
