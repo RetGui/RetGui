@@ -794,7 +794,7 @@ impl TextEditorState {
         let cursor = parley_box_to_rect(self.editor.raw_selection().focus().geometry(layout, 1.0));
         let scale_factor = self.scale_factor as f32;
 
-        Rectangle::new(
+        Rectangle::new_unchecked(
             self.origin.x as f32 + cursor.x / scale_factor,
             self.origin.y as f32 + cursor.y / scale_factor - scroll_y,
             (cursor.width / scale_factor).max(f32::EPSILON),

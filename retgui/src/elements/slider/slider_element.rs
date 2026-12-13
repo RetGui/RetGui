@@ -425,7 +425,7 @@ impl ElementInternals for SliderInner {
         let bottom = track.bottom().max(thumb.bottom());
         render_list.push_hit_testable(
             self.element_data.internal_id,
-            Rectangle::new(left, top, right - left, bottom - top).scale(scale_factor),
+            Rectangle::new_unchecked(left, top, right - left, bottom - top).scale(scale_factor),
         );
     }
 

@@ -59,7 +59,17 @@ impl Rectangle {
     ///
     /// A `Rectangle` instance with the specified position and size.
     pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
-        Rectangle {
+        Self::new_unchecked(
+            if width < 0.0 { x + width } else { x },
+            if height < 0.0 { y + height } else { y },
+            width.abs(),
+            height.abs(),
+        )
+    }
+
+    #[inline(always)]
+    pub const fn new_unchecked(x: f32, y: f32, width: f32, height: f32) -> Self {
+        Self {
             x,
             y,
             width,
@@ -102,12 +112,13 @@ impl Rectangle {
     }
 
     pub fn from_kurbo(rect: kurbo::Rect) -> Self {
-        Rectangle {
-            x: rect.x0 as f32,
-            y: rect.y0 as f32,
-            width: rect.width() as f32,
-            height: rect.height() as f32,
-        }
+        let rect = rect.abs();
+        Self::new_unchecked(
+            rect.x0 as f32,
+            rect.y0 as f32,
+            rect.width() as f32,
+            rect.height() as f32,
+        )
     }
 
     pub fn intersection(&self, other: &Rectangle) -> Option<Rectangle> {
@@ -117,7 +128,7 @@ impl Rectangle {
         let y1 = self.bottom().min(other.bottom());
 
         if x0 < x1 && y0 < y1 {
-            Some(Rectangle::new(x0, y0, x1 - x0, y1 - y0))
+            Some(Self::new_unchecked(x0, y0, x1 - x0, y1 - y0))
         } else {
             None
         }

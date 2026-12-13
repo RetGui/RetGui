@@ -263,7 +263,7 @@ impl Renderer for VelloCpuRenderer {
         draw_rect(
             &mut self.scene,
             &DrawRectCmd {
-                rect: Rectangle::new(0.0, 0.0, self.window_width as f32, self.window_height as f32),
+                rect: Rectangle::new_unchecked(0.0, 0.0, self.window_width as f32, self.window_height as f32),
                 brush: Brush::Color(self.clear_color),
                 transform: Affine::IDENTITY,
             },

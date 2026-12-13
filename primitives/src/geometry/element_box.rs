@@ -115,7 +115,7 @@ impl ElementBox {
         let content_position = self.content_rectangle_position();
         let content_size = self.content_rectangle_size();
 
-        Rectangle::new(
+        Rectangle::new_unchecked(
             content_position.x as f32,
             content_position.y as f32,
             content_size.width,

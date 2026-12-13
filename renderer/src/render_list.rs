@@ -25,6 +25,8 @@ impl RenderLayer {
     pub const COUNT: usize = Self::Popup as usize + 1;
 }
 
+const EMPTY_CLIP: Rectangle = Rectangle::new_unchecked(0.0, 0.0, -1.0, -1.0);
+
 pub struct RenderList {
     active_layer: RenderLayer,
     commands: [Vec<RenderCommand>; RenderLayer::COUNT],
@@ -270,10 +272,7 @@ impl RenderList {
         let world_rect = Rectangle::from_kurbo(transform.transform_rect_bbox(rect.to_kurbo()));
         let previous_clip = self.current_clip;
         let next_clip = match previous_clip {
-            Some(clip) => Some(
-                clip.intersection(&world_rect)
-                    .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
-            ),
+            Some(clip) => Some(clip.intersection(&world_rect).unwrap_or(EMPTY_CLIP)),
             None => Some(world_rect),
         };
         self.clip_stack.push(previous_clip);
@@ -287,10 +286,7 @@ impl RenderList {
         let world_rect = Rectangle::from_kurbo(transform.transform_rect_bbox(path.bounding_box()));
         let previous_clip = self.current_clip;
         let next_clip = match previous_clip {
-            Some(clip) => Some(
-                clip.intersection(&world_rect)
-                    .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
-            ),
+            Some(clip) => Some(clip.intersection(&world_rect).unwrap_or(EMPTY_CLIP)),
             None => Some(world_rect),
         };
         self.clip_stack.push(previous_clip);
