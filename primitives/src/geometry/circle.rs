@@ -7,11 +7,11 @@ use crate::geometry::{Point, Rectangle};
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Circle {
     /// The center x-coordinate of the circle.
-    pub x: f32,
+    x: f32,
     /// The center y-coordinate of the circle.
-    pub y: f32,
+    y: f32,
     /// The radius of the circle..
-    pub radius: NonNegativeF32,
+    radius: NonNegativeF32,
 }
 
 impl Circle {
@@ -54,6 +54,36 @@ impl Circle {
     /// A `Circle` instance with the specified position and size.
     pub fn new(x: f32, y: f32, radius: NonNegativeF32) -> Self {
         Circle { x, y, radius }
+    }
+
+    #[inline(always)]
+    pub const fn x(&self) -> f32 {
+        self.x
+    }
+
+    #[inline(always)]
+    pub const fn y(&self) -> f32 {
+        self.y
+    }
+
+    #[inline(always)]
+    pub const fn radius(&self) -> NonNegativeF32 {
+        self.radius
+    }
+
+    #[inline(always)]
+    pub fn set_x(&mut self, x: f32) {
+        self.x = x;
+    }
+
+    #[inline(always)]
+    pub fn set_y(&mut self, y: f32) {
+        self.y = y;
+    }
+
+    #[inline(always)]
+    pub fn set_radius(&mut self, radius: NonNegativeF32) {
+        self.radius = radius;
     }
 
     /// Returns the position of the top-left corner of the circle.

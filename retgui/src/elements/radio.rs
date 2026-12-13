@@ -131,9 +131,9 @@ impl ElementInternals for RadioInner {
         apply_generic_container_layout(self, gummy_tree, z_index, scale_factor);
         apply_generic_container_layout_non_dom(&mut self.circle_layout, gummy_tree, z_index, scale_factor);
         let circle_rect = self.circle_layout.layout.local_box_in_parent().content_rectangle();
-        let radius = self.circle.radius.get();
-        self.circle.x = circle_rect.x() + radius;
-        self.circle.y = circle_rect.y() + radius;
+        let radius = self.circle.radius().get();
+        self.circle.set_x(circle_rect.x() + radius);
+        self.circle.set_y(circle_rect.y() + radius);
     }
 
     fn draw(
