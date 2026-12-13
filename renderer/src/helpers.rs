@@ -29,8 +29,8 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
     match brush {
         Brush::Color(color) => Paint::new_color(*color),
         Brush::Gradient(gradient) => {
-            let width = rect.width().get();
-            let height = rect.height().get();
+            let width = rect.width();
+            let height = rect.height();
             let kind: peniko::GradientKind = match &gradient.kind {
                 GradientKind::Linear(linear) => {
                     let start_x = rect.left() as f64 + (linear.start.x * width as f64);
@@ -104,6 +104,12 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
             })
         }
     }
+}
+
+pub(crate) fn position_text_rect(mut rect: Rectangle, container: Rectangle, scroll: f32) -> Rectangle {
+    rect.set_x(rect.x() + container.x());
+    rect.set_y(rect.y() - scroll + container.y());
+    rect
 }
 
 pub(crate) fn text_bounds(lines: &[TextRenderLine]) -> Option<Rectangle> {

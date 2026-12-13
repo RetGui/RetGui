@@ -211,8 +211,8 @@ impl TinyVgInner {
         let tiny_vg = resource.data.downcast_ref::<TinyVgData>().unwrap();
 
         let vg_transform = Affine::IDENTITY;
-        let width = rectangle.width().get();
-        let height = rectangle.height().get();
+        let width = rectangle.width();
+        let height = rectangle.height();
         let mut svg_width = tiny_vg.header.width as f32;
         let mut svg_height = tiny_vg.header.height as f32;
 

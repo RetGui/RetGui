@@ -231,7 +231,7 @@ pub(crate) fn apply_scroll_layout(style: &Style, layout: &mut Layout, gummy_layo
 
     // Client Height = padding box height.
     let padding = local_box.padding_rectangle();
-    let client_height = padding.height().get();
+    let client_height = padding.height();
 
     let mut content_height = layout.content_size.height;
     // Gummy is adding the top border and padding height to the content size.
@@ -250,12 +250,10 @@ pub(crate) fn apply_scroll_layout(style: &Style, layout: &mut Layout, gummy_layo
     state.set_scroll_y(state.scroll_y().min(max_scroll_y));
     state.mark_old();
 
-    layout.computed_scroll_track = Rectangle::new(
-        padding.right() - scroll_track_width,
-        padding.top(),
-        NonNegativeF32::new(scroll_track_width).expect("scrollbar width must be non-negative"),
-        padding.height(),
-    );
+    let mut track = padding;
+    track.set_x(padding.right() - scroll_track_width);
+    track.set_width(NonNegativeF32::new(scroll_track_width).expect("scrollbar width must be non-negative"));
+    layout.computed_scroll_track = track;
 
     let visible_y = (client_height / scroll_height).clamp(0.0, 1.0);
     let scroll_thumb_height = client_height * visible_y;
@@ -278,7 +276,7 @@ pub(crate) fn apply_scroll_layout(style: &Style, layout: &mut Layout, gummy_layo
 /// Child movement is applied later by the draw traversal's local transform.
 pub(crate) fn set_scroll_y(layout: &mut Layout, y: f32) -> bool {
     let y = y.max(0.0);
-    let y = if layout.computed_scroll_track.height().get() > 0.0 {
+    let y = if layout.computed_scroll_track.height() > 0.0 {
         y.min(layout.max_scroll_y)
     } else {
         y
@@ -290,7 +288,7 @@ pub(crate) fn set_scroll_y(layout: &mut Layout, y: f32) -> bool {
 
     layout.scroll_state.set_scroll_y(y);
     update_scroll_thumb_position(layout);
-    if layout.computed_scroll_track.height().get() > 0.0 {
+    if layout.computed_scroll_track.height() > 0.0 {
         layout.scroll_state.mark_old();
     }
     true
@@ -300,7 +298,7 @@ fn update_scroll_thumb_position(layout: &mut Layout) {
     let margin = layout.scrollbar_thumb_margin;
     let track = layout.computed_scroll_track;
     let thumb = &mut layout.computed_scroll_thumb;
-    let travel = (track.height().get() - thumb.height().get() - margin.top - margin.bottom).max(0.0);
+    let travel = (track.height() - thumb.height() - margin.top - margin.bottom).max(0.0);
     let offset = if layout.max_scroll_y > 0.0 {
         layout.scroll_state.scroll_y() / layout.max_scroll_y * travel
     } else {
@@ -383,7 +381,7 @@ pub(crate) fn handle_scroll_logic_advance(
         let world_box = layout.world_box();
         let world_scroll_thumb = layout.world_scroll_thumb();
         let world_scroll_track = layout.world_scroll_track();
-        let page_height = layout.local_box().padding_rectangle().height().get();
+        let page_height = layout.local_box().padding_rectangle().height();
         let state = &mut layout.scroll_state;
         match event {
             EventKind::PointerScroll(mouse_wheel) => {
@@ -432,7 +430,7 @@ pub(crate) fn handle_scroll_logic_advance(
                 } else if world_scroll_track.contains(&pointer_button.state.logical_point()) {
                     let offset_y = pointer_button.state.logical_point().y as f32 - world_scroll_track.y();
 
-                    let percent = offset_y / world_scroll_track.height().get();
+                    let percent = offset_y / world_scroll_track.height();
                     let scroll_y = percent * layout.max_scroll_y;
 
                     let new_scroll_y = scroll_y.clamp(0.0, layout.max_scroll_y);
@@ -460,8 +458,7 @@ pub(crate) fn handle_scroll_logic_advance(
 
                     let max_scroll_y = layout.max_scroll_y;
 
-                    let click_y_offset =
-                        layout.computed_scroll_track.height().get() - layout.computed_scroll_thumb.height().get();
+                    let click_y_offset = layout.computed_scroll_track.height() - layout.computed_scroll_thumb.height();
                     if click_y_offset <= 0.0 {
                         return result;
                     }
@@ -546,7 +543,7 @@ fn scroll_from_accessibility(element: &mut dyn ElementInternals, event: ScrollEv
     }
 
     let current = data.layout.scroll_state.scroll_y();
-    let viewport_height = data.layout.local_box().padding_rectangle().height().get();
+    let viewport_height = data.layout.local_box().padding_rectangle().height();
     let line_height = data.layout.scroll_state.line_step(element.text_style());
     let target = match event.vertical {
         ScrollAmount::SmallIncrement => current + line_height,

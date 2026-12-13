@@ -10,10 +10,20 @@ pub struct ElementBox {
     pub border: Border,
     pub padding: Padding,
     pub position: Point,
-    pub size: Size<NonNegativeF32>,
+    size: Size<f32>,
 }
 
 impl ElementBox {
+    #[inline(always)]
+    pub const fn size(&self) -> Size<f32> {
+        self.size
+    }
+
+    #[inline(always)]
+    pub fn set_size(&mut self, size: Size<NonNegativeF32>) {
+        self.size = Size::new(size.width.get(), size.height.get());
+    }
+
     pub fn transform(&self, transform: Affine) -> Self {
         let mut transformed_box = *self;
         transformed_box.position = transform * self.position;
@@ -28,8 +38,8 @@ impl ElementBox {
     }
 
     pub fn margin_rectangle_size(&self) -> Size<f32> {
-        let margin_width = self.size.width.get() + self.margin.left + self.margin.right;
-        let margin_height = self.size.height.get() + self.margin.top + self.margin.bottom;
+        let margin_width = self.size.width + self.margin.left + self.margin.right;
+        let margin_height = self.size.height + self.margin.top + self.margin.bottom;
         Size {
             width: margin_width,
             height: margin_height,
@@ -48,8 +58,8 @@ impl ElementBox {
         )
     }
 
-    pub fn border_rectangle_size(&self) -> Size<NonNegativeF32> {
-        self.size
+    pub fn border_rectangle_size(&self) -> Size<f32> {
+        self.size()
     }
 
     pub fn border_rectangle_position(&self) -> Point {
@@ -57,17 +67,12 @@ impl ElementBox {
     }
 
     pub fn border_rectangle(&self) -> Rectangle {
-        Rectangle::new(
-            self.position.x as f32,
-            self.position.y as f32,
-            self.size.width,
-            self.size.height,
-        )
+        Rectangle::from_border_box(self)
     }
 
     pub fn padding_rectangle_size(&self) -> Size<f32> {
-        let padding_width = self.size.width.get() - self.border.left - self.border.right;
-        let padding_height = self.size.height.get() - self.border.top - self.border.bottom;
+        let padding_width = self.size.width - self.border.left - self.border.right;
+        let padding_height = self.size.height - self.border.top - self.border.bottom;
         Size {
             width: padding_width,
             height: padding_height,
@@ -94,9 +99,9 @@ impl ElementBox {
 
     pub fn content_rectangle_size(&self) -> Size<f32> {
         let content_width =
-            self.size.width.get() - self.padding.left - self.padding.right - self.border.left - self.border.right;
+            self.size.width - self.padding.left - self.padding.right - self.border.left - self.border.right;
         let content_height =
-            self.size.height.get() - self.padding.top - self.padding.bottom - self.border.top - self.border.bottom;
+            self.size.height - self.padding.top - self.padding.bottom - self.border.top - self.border.bottom;
         Size::new(content_width, content_height)
     }
 

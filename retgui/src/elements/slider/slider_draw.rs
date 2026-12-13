@@ -31,12 +31,12 @@ impl SliderInner {
             };
 
             if self.get_direction() == SliderDirection::Horizontal {
-                let width = NonNegativeF32::new(normalized_value * track.width().get()).unwrap();
+                let width = NonNegativeF32::new(normalized_value * track.width()).unwrap();
                 track.set_width(width);
             } else {
-                let height = NonNegativeF32::new(normalized_value * track.height().get()).unwrap();
-                track.set_y(track.bottom() - height.get());
-                track.set_height(height);
+                let height = normalized_value * track.height();
+                track.set_y(track.bottom() - height);
+                track.set_height(NonNegativeF32::new(height).unwrap());
             }
 
             // Use the specified border radius or default to the slider's border radius.

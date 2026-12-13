@@ -207,31 +207,30 @@ impl Layout {
         self.local_position = from_gummy_point(result.location);
 
         self.content_size = Size::new(result.content_size.width, result.content_size.height);
-        self.computed_box = ElementBox {
-            margin: Margin::new(
-                result.margin.top,
-                result.margin.right,
-                result.margin.bottom,
-                result.margin.left,
-            ),
-            border: Border::new(
-                result.border.top,
-                result.border.right,
-                result.border.bottom,
-                result.border.left,
-            ),
-            padding: Padding::new(
-                result.padding.top,
-                result.padding.right,
-                result.padding.bottom,
-                result.padding.left,
-            ),
-            position: Point::new(0.0, 0.0),
-            size: Size::new(
-                NonNegativeF32::new(result.size.width).expect("border box width must be non-negative"),
-                NonNegativeF32::new(result.size.height).expect("border box height must be non-negative"),
-            ),
-        };
+        let computed_box = &mut self.computed_box;
+        computed_box.margin = Margin::new(
+            result.margin.top,
+            result.margin.right,
+            result.margin.bottom,
+            result.margin.left,
+        );
+        computed_box.border = Border::new(
+            result.border.top,
+            result.border.right,
+            result.border.bottom,
+            result.border.left,
+        );
+        computed_box.padding = Padding::new(
+            result.padding.top,
+            result.padding.right,
+            result.padding.bottom,
+            result.padding.left,
+        );
+        computed_box.position = Point::new(0.0, 0.0);
+        computed_box.set_size(Size::new(
+            NonNegativeF32::new(result.size.width).expect("border box width must be non-negative"),
+            NonNegativeF32::new(result.size.height).expect("border box height must be non-negative"),
+        ));
     }
 
     pub fn apply_borders(
@@ -304,9 +303,9 @@ impl Layout {
         let outline_rect = Rectangle::new(
             border_rect.x() - outline_width.left,
             border_rect.y() - outline_width.top,
-            NonNegativeF32::new(border_rect.width().get() + outline_width.left + outline_width.right)
+            NonNegativeF32::new(border_rect.width() + outline_width.left + outline_width.right)
                 .expect("outline width must be non-negative"),
-            NonNegativeF32::new(border_rect.height().get() + outline_width.top + outline_width.bottom)
+            NonNegativeF32::new(border_rect.height() + outline_width.top + outline_width.bottom)
                 .expect("outline height must be non-negative"),
         );
         let outline_radius = [
@@ -588,7 +587,7 @@ mod tests {
         let mut layout = Layout::default();
         layout.computed_border = ComputedBorder::Simple;
         let box_side = NonNegativeF32::new(10.0).unwrap();
-        layout.computed_box.size = Size::new(box_side, box_side);
+        layout.computed_box.set_size(Size::new(box_side, box_side));
         let mut list = RenderList::new();
         let side = NonNegativeF32::new(20.0).unwrap();
         list.set_cull(Some(Rectangle::new(0.0, 0.0, side, side)));
@@ -608,7 +607,7 @@ mod tests {
         let mut layout = Layout::default();
         let width = NonNegativeF32::new(30.0).unwrap();
         let height = NonNegativeF32::new(40.0).unwrap();
-        layout.computed_box.size = Size::new(width, height);
+        layout.computed_box.set_size(Size::new(width, height));
         layout.local_position = Point::new(11.0, 17.0);
         layout.update_render_state(Affine::translate((111.0, 217.0)), None);
 

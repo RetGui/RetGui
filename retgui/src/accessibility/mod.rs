@@ -275,8 +275,10 @@ mod tests {
         let (tree, key) = {
             let mut inner = container.inner.borrow_mut();
             let data = inner.element_data_mut();
-            data.layout.computed_box.size =
-                Size::new(NonNegativeF32::new(20.0).unwrap(), NonNegativeF32::new(30.0).unwrap());
+            data.layout.computed_box.set_size(Size::new(
+                NonNegativeF32::new(20.0).unwrap(),
+                NonNegativeF32::new(30.0).unwrap(),
+            ));
             data.layout.update_render_state(Affine::translate((4.0, 6.0)), None);
             data.set_accessibility_bounds_from_layout(2.0);
             (data.access_tree.clone(), data.access_key.unwrap())
