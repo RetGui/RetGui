@@ -1,5 +1,4 @@
 pub mod image;
-pub mod text;
 
 use std::collections::HashSet;
 use std::num::{NonZero, NonZeroU32};
@@ -21,8 +20,6 @@ use retgui_resource_manager::ResourceManager as RetGuiResourceManager;
 
 use softbuffer::Buffer;
 
-use text::draw_text;
-
 use vello_common::draw::{FillDraw, Layer, StrokeDraw};
 use vello_common::filter_effects::{Filter, FilterFunction};
 use vello_common::kurbo::Stroke;
@@ -34,7 +31,7 @@ use vello_cpu::{Pixmap, RenderContext, Resources};
 use winit::window::Window;
 
 use crate::RenderCommand;
-use crate::helpers::{brush_to_paint, rgba_to_encoded_u32};
+use crate::helpers::{brush_to_paint, draw_text, fill_glyphs, rgba_to_encoded_u32};
 use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
@@ -306,9 +303,17 @@ impl Renderer for VelloCpuRenderer {
                 }
                 #[cfg(feature = "video")]
                 RenderCommand::DrawImageFrame(cmd) => draw_image_frame(cmd, &mut self.scene),
-                RenderCommand::DrawText(cmd) => {
-                    draw_text(cmd, &mut self.scene, &mut self.resources, &window);
-                }
+                RenderCommand::DrawText(cmd) => draw_text(
+                    &mut self.scene,
+                    cmd,
+                    &window,
+                    draw_rect,
+                    RenderContext::stroke,
+                    |scene, item, paint, transform| {
+                        let run = scene.glyph_run(&mut self.resources, &item.font, paint, transform, None);
+                        fill_glyphs(run, item, cmd.use_glyph_cache).expect("Failed to prepare CPU glyph run");
+                    },
+                ),
                 RenderCommand::PushLayer(cmd) => {
                     push_layer(&mut self.scene, cmd);
                 }

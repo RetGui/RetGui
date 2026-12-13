@@ -1,30 +1,20 @@
+use glifo::{Glyph, GlyphRenderError, GlyphRunBackend, GlyphRunBuilder};
+
 use peniko::InterpolationAlphaSpace;
 use peniko::color::ColorSpaceTag;
+use peniko::kurbo::{Affine, Shape, Stroke};
 
 use retgui_primitives::NonNegativeF32;
 use retgui_primitives::geometry::{Point, Rectangle};
 use retgui_primitives::gradient::{Extend, GradientKind, HueDirection};
 
-#[cfg(any(
-    feature = "vello_cpu_renderer",
-    feature = "vello_gpu_renderer",
-    feature = "vello_gpu_renderer_webgl"
-))]
+use vello_common::draw::StrokeDraw;
 use vello_common::paint::Paint;
 
-#[cfg(any(
-    feature = "vello_cpu_renderer",
-    feature = "vello_gpu_renderer",
-    feature = "vello_gpu_renderer_webgl"
-))]
 use crate::Brush;
-use crate::text_renderer_data::TextRenderLine;
+use crate::render_command::{DrawRectCmd, DrawTextCmd};
+use crate::text_renderer_data::{TextRenderItem, TextRenderLine};
 
-#[cfg(any(
-    feature = "vello_cpu_renderer",
-    feature = "vello_gpu_renderer",
-    feature = "vello_gpu_renderer_webgl"
-))]
 pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
     match brush {
         Brush::Color(color) => Paint::new_color(*color),
@@ -106,13 +96,96 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
     }
 }
 
-pub(crate) fn position_text_rect(mut rect: Rectangle, container: Rectangle, scroll: f32) -> Rectangle {
+pub(crate) fn draw_text<S>(
+    scene: &mut S,
+    cmd: &DrawTextCmd,
+    window: &Rectangle,
+    draw_rect: impl Fn(&mut S, &DrawRectCmd),
+    draw_stroke: impl Fn(&mut S, StrokeDraw<'_>),
+    mut draw_glyphs: impl FnMut(&mut S, &TextRenderItem, &Paint, Affine),
+) {
+    let text_container = Rectangle::from_kurbo(cmd.transform.transform_rect_bbox(cmd.rect.to_kurbo()));
+    let scroll = cmd.text_scroll.unwrap_or_default().scroll_y;
+    let transform = cmd.transform * Affine::translate((cmd.rect.x() as f64, cmd.rect.y() as f64 - scroll as f64));
+
+    let text_render = &cmd.data;
+    let text_paint_bounds = text_bounds(&text_render.lines).unwrap_or_default();
+
+    let draw_text_rect = |scene: &mut S, rect: &Rectangle, brush: &Brush| {
+        draw_rect(
+            scene,
+            &DrawRectCmd {
+                rect: position_text_rect(*rect, cmd.rect, scroll),
+                brush: brush.clone(),
+                transform: cmd.transform,
+            },
+        );
+    };
+
+    for line in &text_render.lines {
+        let scrolled_text_container_y = text_container.y() - scroll;
+        let line_top = scrolled_text_container_y + line.min_y;
+        let line_bottom = scrolled_text_container_y + line.max_y;
+
+        if line_bottom < window.top() {
+            continue;
+        }
+        if line_top > window.bottom() {
+            break;
+        }
+
+        // Draw background and selection
+        for (rect, brush) in line.backgrounds.iter().chain(&line.selections) {
+            draw_text_rect(scene, rect, brush);
+        }
+
+        // Draw the text
+        for item in &line.items {
+            if let Some(underline) = &item.underline {
+                let stroke = Stroke::new(underline.width.into());
+                let paint = brush_to_paint(text_paint_bounds, &underline.brush);
+                draw_stroke(
+                    scene,
+                    StrokeDraw::new(&underline.line.to_path(0.1), &stroke, &paint).with_transform(transform),
+                );
+            }
+
+            let brush = text_render.override_brush.as_ref().unwrap_or(&item.brush);
+            let paint = brush_to_paint(text_paint_bounds, brush);
+            draw_glyphs(scene, item, &paint, transform);
+        }
+    }
+
+    // Draw the cursor
+    if cmd.show_cursor
+        && let Some((cursor, cursor_brush)) = &text_render.cursor
+    {
+        draw_text_rect(scene, cursor, cursor_brush);
+    }
+}
+
+pub(crate) fn fill_glyphs<'a>(
+    run: GlyphRunBuilder<'a, impl GlyphRunBackend<'a>>,
+    item: &'a TextRenderItem,
+    use_glyph_cache: bool,
+) -> Result<(), GlyphRenderError> {
+    run.atlas_cache(use_glyph_cache)
+        .font_size(item.font_size)
+        .normalized_coords(&item.normalized_coords)
+        .fill_glyphs(item.glyphs.iter().map(|glyph| Glyph {
+            id: glyph.id,
+            x: glyph.x,
+            y: glyph.y,
+        }))
+}
+
+fn position_text_rect(mut rect: Rectangle, container: Rectangle, scroll: f32) -> Rectangle {
     rect.set_x(rect.x() + container.x());
     rect.set_y(rect.y() - scroll + container.y());
     rect
 }
 
-pub(crate) fn text_bounds(lines: &[TextRenderLine]) -> Option<Rectangle> {
+fn text_bounds(lines: &[TextRenderLine]) -> Option<Rectangle> {
     let mut min_x = f32::INFINITY;
     let mut max_x = f32::NEG_INFINITY;
     let mut min_y = f32::INFINITY;
