@@ -11,7 +11,7 @@ use vello_common::{kurbo, peniko};
 
 use vello_gpu::{Resources, Scene};
 
-use crate::helpers::{brush_to_paint, text_bounds};
+use crate::helpers::{brush_to_paint, position_text_rect, text_bounds};
 use crate::render_command::{DrawRectCmd, DrawTextCmd};
 use crate::vello_gpu::draw_rect;
 
@@ -39,16 +39,10 @@ pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut Scene, resources: &mut Re
 
         // Draw background and selection
         for (background, color) in &line.backgrounds {
-            let background_rect = Rectangle::new(
-                background.x() + cmd.rect.x(),
-                -scroll + background.y() + cmd.rect.y(),
-                background.width(),
-                background.height(),
-            );
             draw_rect(
                 scene,
                 &DrawRectCmd {
-                    rect: background_rect,
+                    rect: position_text_rect(*background, cmd.rect, scroll),
                     brush: color.clone(),
                     transform: cmd.transform,
                 },
@@ -56,16 +50,10 @@ pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut Scene, resources: &mut Re
         }
 
         for (selection, selection_color) in &line.selections {
-            let selection_rect = Rectangle::new(
-                selection.x() + cmd.rect.x(),
-                -scroll + selection.y() + cmd.rect.y(),
-                selection.width(),
-                selection.height(),
-            );
             draw_rect(
                 scene,
                 &DrawRectCmd {
-                    rect: selection_rect,
+                    rect: position_text_rect(*selection, cmd.rect, scroll),
                     brush: selection_color.clone(),
                     transform: cmd.transform,
                 },
@@ -102,16 +90,10 @@ pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut Scene, resources: &mut Re
     if cmd.show_cursor
         && let Some((cursor, cursor_brush)) = &text_render.cursor
     {
-        let cursor_rect = Rectangle::new(
-            cursor.x() + cmd.rect.x(),
-            -scroll + cursor.y() + cmd.rect.y(),
-            cursor.width(),
-            cursor.height(),
-        );
         draw_rect(
             scene,
             &DrawRectCmd {
-                rect: cursor_rect,
+                rect: position_text_rect(*cursor, cmd.rect, scroll),
                 brush: cursor_brush.clone(),
                 transform: cmd.transform,
             },

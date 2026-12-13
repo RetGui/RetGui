@@ -226,8 +226,11 @@ impl RenderList {
             return;
         }
 
+        let mut rect = viewport;
+        rect.set_x(origin.x as f32);
+        rect.set_y(origin.y as f32);
         self.record(RenderCommand::DrawText(DrawTextCmd {
-            rect: Rectangle::new(origin.x as f32, origin.y as f32, viewport.width(), viewport.height()),
+            rect,
             data: Arc::clone(data),
             text_scroll,
             show_cursor,

@@ -69,7 +69,7 @@ fn overflowing_input_keeps_the_caret_visible_and_clicks_the_visible_text() {
         test.drive();
 
         let content = input.get_computed_box_transformed().content_rectangle();
-        let midpoint = content.x() + content.width().get() / 2.0;
+        let midpoint = content.x() + content.width() / 2.0;
         let caret_x = |test: &HeadlessApp| {
             test_utils::screenshot_rgb(test, &window)
                 .enumerate_pixels()
@@ -115,7 +115,7 @@ fn overflowing_input_keeps_the_caret_visible_and_clicks_the_visible_text() {
 
         test.pointer_move(
             &window,
-            Point::new(midpoint as f64, (content.y() + content.height().get() / 2.0) as f64),
+            Point::new(midpoint as f64, (content.y() + content.height() / 2.0) as f64),
         );
         test.pointer_down(&window);
         test.pointer_up(&window);
@@ -225,7 +225,7 @@ fn set_cursor_after_ll() {
             &window,
             Point::new(
                 (content_box.x() + 58.0) as f64,
-                (content_box.y() + content_box.height().get() / 2.0) as f64,
+                (content_box.y() + content_box.height() / 2.0) as f64,
             ),
         );
         test.pointer_down(&window);
@@ -251,7 +251,7 @@ fn select_ll() {
 
         test.open(&window, Size::new(800.0, 600.0));
         let content_box = text_input.get_computed_box_transformed().content_rectangle();
-        let text_y = (content_box.y() + content_box.height().get() / 2.0) as f64;
+        let text_y = (content_box.y() + content_box.height() / 2.0) as f64;
         test.pointer_move(&window, Point::new((content_box.x() + 43.0) as f64, text_y));
         test.pointer_down(&window);
         test.pointer_move(&window, Point::new((content_box.x() + 58.0) as f64, text_y));

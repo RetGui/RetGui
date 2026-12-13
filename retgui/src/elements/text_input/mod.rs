@@ -241,20 +241,15 @@ impl ElementInternals for TextInputInner {
         let viewport = self.text_viewport();
         self.draw_borders(render_list, scale_factor);
         let is_scrollable = self.element_data.is_scrollable();
-        let element_data = &self.element_data;
-        let padding_rectangle = element_data.layout.local_box().padding_rectangle();
-        let clip = Rectangle::new(
-            viewport.x(),
-            padding_rectangle.y(),
-            viewport.width(),
-            padding_rectangle.height(),
-        );
+        let mut clip = self.element_data.layout.local_box().padding_rectangle();
+        clip.set_x(viewport.x());
+        clip.set_width(NonNegativeF32::new(viewport.width()).unwrap());
         render_list.push_layer(clip.scale(scale_factor));
 
         let text_scroll = if is_scrollable {
             Some(physical_text_scroll(
                 self.element_data.scroll().scroll_y(),
-                self.element_data.layout.computed_scroll_track.height().get(),
+                self.element_data.layout.computed_scroll_track.height(),
                 scale_factor,
             ))
         } else {
@@ -519,7 +514,7 @@ impl TextInputInner {
         let Some(layout) = editor.try_layout() else { return };
         let Some(line) = layout.get(0) else { return };
         let scale = self.element_data.applied_scale_factor as f32;
-        let width = self.text_viewport().width().get();
+        let width = self.text_viewport().width();
         let metrics = line.metrics();
         
         let min_scroll = (metrics.offset / scale).min(0.0);
@@ -627,7 +622,7 @@ impl TextInputInner {
             .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
             .with_cursor_area(
                 LogicalPosition::new(cursor_area.x(), cursor_area.y()).into(),
-                LogicalSize::new(cursor_area.width().get(), cursor_area.height().get()).into(),
+                LogicalSize::new(cursor_area.width(), cursor_area.height()).into(),
             )
             .with_surrounding_text(
                 self.state

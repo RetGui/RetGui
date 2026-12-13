@@ -147,8 +147,8 @@ impl ElementInternals for CheckboxInner {
             renderer.draw_rect(s.scale(scale_factor), Brush::Color(blue));
 
             let path_scale_factor = scale_factor as f32;
-            let width = s.width().get();
-            let height = s.height().get();
+            let width = s.width();
+            let height = s.height();
             let mut path = kurbo::BezPath::new();
             path.move_to((
                 ((s.x() + width * 0.25) * path_scale_factor) as f64,

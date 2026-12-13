@@ -304,9 +304,9 @@ impl Layout {
         let outline_rect = Rectangle::new(
             border_rect.x() - outline_width.left,
             border_rect.y() - outline_width.top,
-            NonNegativeF32::new(border_rect.width().get() + outline_width.left + outline_width.right)
+            NonNegativeF32::new(border_rect.width() + outline_width.left + outline_width.right)
                 .expect("outline width must be non-negative"),
-            NonNegativeF32::new(border_rect.height().get() + outline_width.top + outline_width.bottom)
+            NonNegativeF32::new(border_rect.height() + outline_width.top + outline_width.bottom)
                 .expect("outline height must be non-negative"),
         );
         let outline_radius = [

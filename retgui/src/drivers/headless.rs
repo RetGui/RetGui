@@ -135,8 +135,8 @@ impl HeadlessApp {
     pub fn click<E: Element>(&mut self, element: &E) {
         let bounds = element.with(|element| element.get_computed_box_transformed().padding_rectangle());
         let point = Point::new(
-            (bounds.x() + bounds.width().get() / 2.0) as f64,
-            (bounds.y() + bounds.height().get() / 2.0) as f64,
+            (bounds.x() + bounds.width() / 2.0) as f64,
+            (bounds.y() + bounds.height() / 2.0) as f64,
         );
         let window = Self::element_window(element);
 

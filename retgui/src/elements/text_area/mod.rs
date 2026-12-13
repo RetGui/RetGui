@@ -245,7 +245,7 @@ impl ElementInternals for TextAreaInner {
         let text_scroll = if is_scrollable {
             Some(physical_text_scroll(
                 self.element_data.scroll().scroll_y(),
-                self.element_data.layout.computed_scroll_track.height().get(),
+                self.element_data.layout.computed_scroll_track.height(),
                 _scale_factor,
             ))
         } else {
@@ -538,7 +538,7 @@ impl TextAreaInner {
             .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
             .with_cursor_area(
                 LogicalPosition::new(cursor_area.x(), cursor_area.y()).into(),
-                LogicalSize::new(cursor_area.width().get(), cursor_area.height().get()).into(),
+                LogicalSize::new(cursor_area.width(), cursor_area.height()).into(),
             )
             .with_surrounding_text(
                 self.state

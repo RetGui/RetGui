@@ -13,9 +13,9 @@ pub struct Rectangle {
     /// The y-coordinate of the top-left corner of the rectangle.
     y: f32,
     /// The width of the rectangle.
-    width: NonNegativeF32,
+    width: f32,
     /// The height of the rectangle.
-    height: NonNegativeF32,
+    height: f32,
 }
 
 impl Rectangle {
@@ -30,8 +30,8 @@ impl Rectangle {
     /// `true` if the rectangle contains the point, `false` otherwise.
     #[inline(always)]
     pub fn contains(&self, point: &Point) -> bool {
-        self.width.get() > 0.0
-            && self.height.get() > 0.0
+        self.width > 0.0
+            && self.height > 0.0
             && point.x as f32 >= self.left()
             && point.x as f32 <= self.right()
             && point.y as f32 >= self.top()
@@ -43,8 +43,8 @@ impl Rectangle {
         Self::new(
             scale(self.x),
             scale(self.y),
-            NonNegativeF32::new(scale(self.width.get())).expect("scaled width must be non-negative"),
-            NonNegativeF32::new(scale(self.height.get())).expect("scaled height must be non-negative"),
+            NonNegativeF32::new(scale(self.width)).expect("scaled width must be non-negative"),
+            NonNegativeF32::new(scale(self.height)).expect("scaled height must be non-negative"),
         )
     }
 }
@@ -67,8 +67,8 @@ impl Rectangle {
         Self {
             x,
             y,
-            width,
-            height,
+            width: width.get(),
+            height: height.get(),
         }
     }
 
@@ -92,12 +92,12 @@ impl Rectangle {
     }
 
     #[inline(always)]
-    pub const fn width(&self) -> NonNegativeF32 {
+    pub const fn width(&self) -> f32 {
         self.width
     }
 
     #[inline(always)]
-    pub const fn height(&self) -> NonNegativeF32 {
+    pub const fn height(&self) -> f32 {
         self.height
     }
 
@@ -113,12 +113,12 @@ impl Rectangle {
 
     #[inline(always)]
     pub fn set_width(&mut self, width: NonNegativeF32) {
-        self.width = width;
+        self.width = width.get();
     }
 
     #[inline(always)]
     pub fn set_height(&mut self, height: NonNegativeF32) {
-        self.height = height;
+        self.height = height.get();
     }
 
     /// Returns the position of the top-left corner of the rectangle.
@@ -136,13 +136,13 @@ impl Rectangle {
     /// Returns the x-coordinate of the right edge of the rectangle.
     #[inline(always)]
     pub fn right(&self) -> f32 {
-        self.x + self.width.get()
+        self.x + self.width
     }
 
     /// Returns the y-coordinate of the bottom edge of the rectangle.
     #[inline(always)]
     pub fn bottom(&self) -> f32 {
-        self.y + self.height.get()
+        self.y + self.height
     }
 
     /// Returns the x-coordinate of the left edge of the rectangle.
@@ -193,8 +193,8 @@ impl Rectangle {
         Self::from_signed_size(
             self.x - radius,
             self.y - radius,
-            self.width.get() + radius,
-            self.height.get() + radius,
+            self.width + radius,
+            self.height + radius,
         )
     }
 }

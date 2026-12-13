@@ -798,8 +798,8 @@ impl TextEditorState {
         Rectangle::new(
             self.origin.x as f32 + cursor.x() / scale_factor,
             self.origin.y as f32 + cursor.y() / scale_factor - scroll_y,
-            NonNegativeF32::new((cursor.width().get() / scale_factor).max(f32::EPSILON)).unwrap(),
-            NonNegativeF32::new((cursor.height().get() / scale_factor).max(f32::EPSILON)).unwrap(),
+            NonNegativeF32::new((cursor.width() / scale_factor).max(f32::EPSILON)).unwrap(),
+            NonNegativeF32::new((cursor.height() / scale_factor).max(f32::EPSILON)).unwrap(),
         )
     }
 

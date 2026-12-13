@@ -192,8 +192,8 @@ impl ElementData {
             let bounds = issho::AccessRect::new(
                 padding_box.x() as f64,
                 padding_box.y() as f64,
-                padding_box.width().get() as f64,
-                padding_box.height().get() as f64,
+                padding_box.width() as f64,
+                padding_box.height() as f64,
             );
             if node.bounding_rect() != bounds {
                 node.set_bounding_rect(bounds);
@@ -226,7 +226,7 @@ impl ElementData {
 
     pub(crate) fn apply_accessibility_scroll_data(&mut self) {
         let scroll_data = if self.is_scrollable() {
-            let viewport_height = self.layout.local_box().padding_rectangle().height().get();
+            let viewport_height = self.layout.local_box().padding_rectangle().height();
             let content_height = viewport_height + self.layout.max_scroll_y;
             let vertical_size = if content_height > 0.0 {
                 f64::from(viewport_height / content_height * 100.0)
