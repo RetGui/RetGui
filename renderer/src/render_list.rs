@@ -155,8 +155,12 @@ impl RenderList {
     #[inline(always)]
     pub fn draw_rect_outline(&mut self, rect: Rectangle, outline_brush: Brush, thickness: f64) {
         let transform = self.get_transform();
-        if self.culls_rect(rect) {
-            return;
+        if let Some(window) = self.cull {
+            let half_width = thickness * 0.5;
+            let bounds = rect.to_kurbo().inflate(half_width, half_width);
+            if !transform.transform_rect_bbox(bounds).overlaps(window.to_kurbo()) {
+                return;
+            }
         }
 
         self.record(RenderCommand::DrawRectOutline(DrawRectOutlineCmd {
