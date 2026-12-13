@@ -182,7 +182,7 @@ impl RenderList {
     }
 
     #[inline(always)]
-    pub fn stroke_bez_path(&mut self, path: BezPath, brush: Brush) {
+    pub fn stroke_bez_path(&mut self, path: BezPath, brush: Brush, thickness: f64) {
         let transform = self.get_transform();
         if should_cull_bez_path(&transform, &path, self.cull.as_ref()) {
             return;
@@ -191,6 +191,7 @@ impl RenderList {
         self.record(RenderCommand::StrokeBezPath(StrokeBezPathCmd {
             path,
             brush,
+            thickness,
             transform,
         }));
     }

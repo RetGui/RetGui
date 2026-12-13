@@ -6,6 +6,7 @@ use peniko::kurbo::Shape;
 
 use retgui_primitives::geometry::Rectangle;
 
+use vello_common::draw::StrokeDraw;
 use vello_common::{kurbo, peniko};
 
 use vello_cpu::{RenderContext, Resources};
@@ -17,9 +18,7 @@ use crate::vello_cpu::draw_rect;
 pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut RenderContext, resources: &mut Resources, window: &Rectangle) {
     let text_container = Rectangle::from_kurbo(cmd.transform.transform_rect_bbox(cmd.rect.to_kurbo()));
     let scroll = cmd.text_scroll.unwrap_or_default().scroll_y;
-    let text_transform = Affine::default()
-        .with_translation(kurbo::Vec2::new(cmd.rect.x as f64, cmd.rect.y as f64))
-        .then_translate(kurbo::Vec2::new(0.0, -scroll as f64));
+    let transform = cmd.transform * Affine::translate((cmd.rect.x as f64, cmd.rect.y as f64 - scroll as f64));
 
     let text_render = &cmd.data;
     let use_glyph_cache = cmd.use_glyph_cache;
@@ -73,22 +72,19 @@ pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut RenderContext, resources:
             );
         }
 
-        scene.set_transform(cmd.transform * text_transform);
-        scene.reset_paint_transform();
-
         // Draw the text
         for item in &line.items {
             if let Some(underline) = &item.underline {
-                scene.set_stroke(Stroke::new(underline.width.into()));
-                scene.set_paint(brush_to_paint(text_paint_bounds, &underline.brush));
-                scene.stroke_path(&underline.line.to_path(0.1));
+                let stroke = Stroke::new(underline.width.into());
+                let paint = brush_to_paint(text_paint_bounds, &underline.brush);
+                scene.stroke(StrokeDraw::new(&underline.line.to_path(0.1), &stroke, &paint).with_transform(transform));
             }
 
             let brush = text_render.override_brush.as_ref().unwrap_or(&item.brush);
-            scene.set_paint(brush_to_paint(text_paint_bounds, brush));
+            let paint = brush_to_paint(text_paint_bounds, brush);
 
             let glyph_run_builder = scene
-                .glyph_run(resources, &item.font)
+                .glyph_run(resources, &item.font, &paint, transform, None)
                 .atlas_cache(use_glyph_cache)
                 .font_size(item.font_size)
                 .normalized_coords(&item.normalized_coords);

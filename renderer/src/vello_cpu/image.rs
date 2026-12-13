@@ -8,8 +8,9 @@ use retgui_resource_manager::image::ImageResource;
 use retgui_resource_manager::resource::Resource;
 use retgui_resource_manager::resource_type::ResourceType;
 
+use vello_common::draw::FillDraw;
 use vello_common::kurbo;
-use vello_common::paint::{ImageSource, PaintType};
+use vello_common::paint::ImageSource;
 use vello_common::peniko::ImageAlphaType;
 use vello_common::pixmap::{PixelMetadata, Pixmap};
 
@@ -96,21 +97,14 @@ fn paint_image(scene: &mut RenderContext, rect: Rectangle, parent: Affine, image
         rect.width as f64 / image.get_width() as f64,
         rect.height as f64 / image.get_height() as f64,
     );
-    scene.set_transform(parent * transform);
-    scene.reset_paint_transform();
 
     let vello_image = vello_common::paint::Image {
         image: ImageSource::Pixmap(pixmap),
         sampler: Default::default(),
     };
 
-    scene.set_paint(PaintType::Image(vello_image));
-    scene.fill_rect(&kurbo::Rect::new(
-        0.0,
-        0.0,
-        image.get_width() as f64,
-        image.get_height() as f64,
-    ));
+    let bounds = kurbo::Rect::new(0.0, 0.0, image.get_width() as f64, image.get_height() as f64);
+    scene.fill(FillDraw::new(bounds, &vello_image).with_transform(parent * transform));
 }
 
 fn resource_to_image_resource(resource: &Resource) -> Option<&ImageResource> {

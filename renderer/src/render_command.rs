@@ -99,6 +99,7 @@ pub struct FillBezPathCmd {
 pub struct StrokeBezPathCmd {
     pub path: BezPath,
     pub brush: Brush,
+    pub thickness: f64,
     pub transform: Affine,
 }
 
