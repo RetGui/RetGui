@@ -9,6 +9,7 @@ use gummy::{AvailableSpace, NodeId};
 
 use parley::{Affinity, BoundingBox, ContentWidths, Cursor, Selection};
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Point, Rectangle};
 
@@ -794,11 +795,11 @@ impl TextEditorState {
         let cursor = parley_box_to_rect(self.editor.raw_selection().focus().geometry(layout, 1.0));
         let scale_factor = self.scale_factor as f32;
 
-        Rectangle::new_unchecked(
-            self.origin.x as f32 + cursor.x / scale_factor,
-            self.origin.y as f32 + cursor.y / scale_factor - scroll_y,
-            (cursor.width / scale_factor).max(f32::EPSILON),
-            (cursor.height / scale_factor).max(f32::EPSILON),
+        Rectangle::new(
+            self.origin.x as f32 + cursor.x() / scale_factor,
+            self.origin.y as f32 + cursor.y() / scale_factor - scroll_y,
+            NonNegativeF32::new((cursor.width().get() / scale_factor).max(f32::EPSILON)).unwrap(),
+            NonNegativeF32::new((cursor.height().get() / scale_factor).max(f32::EPSILON)).unwrap(),
         )
     }
 
@@ -856,15 +857,9 @@ impl TextEditorState {
         }
         for (selection, color) in backgrounds.iter() {
             selection.geometry_with(layout, |rect, line| {
-                text_renderer.lines[line].backgrounds.push((
-                    Rectangle::new(
-                        rect.x0 as f32,
-                        rect.y0 as f32,
-                        rect.width() as f32,
-                        rect.height() as f32,
-                    ),
-                    color.clone(),
-                ));
+                text_renderer.lines[line]
+                    .backgrounds
+                    .push((parley_box_to_rect(rect), color.clone()));
             });
         }
 
@@ -882,13 +877,8 @@ impl TextEditorState {
     }
 }
 
-fn parley_box_to_rect(bounding_box: BoundingBox) -> Rectangle {
-    Rectangle::new(
-        bounding_box.x0 as f32,
-        bounding_box.y0 as f32,
-        bounding_box.width() as f32,
-        bounding_box.height() as f32,
-    )
+pub(super) fn parley_box_to_rect(bounds: BoundingBox) -> Rectangle {
+    Rectangle::from_kurbo(peniko::kurbo::Rect::new(bounds.x0, bounds.y0, bounds.x1, bounds.y1))
 }
 
 fn physical_width_constraint(

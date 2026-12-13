@@ -147,10 +147,10 @@ pub(crate) fn draw_image(
 
 fn paint_image(scene: &mut Scene, rect: Rectangle, parent: Affine, image: &ImageResource, id: TextureId) {
     let mut transform = Affine::IDENTITY;
-    transform = transform.with_translation(kurbo::Vec2::new(rect.x as f64, rect.y as f64));
+    transform = transform.with_translation(kurbo::Vec2::new(rect.x() as f64, rect.y() as f64));
     transform = transform.pre_scale_non_uniform(
-        rect.width as f64 / image.get_width() as f64,
-        rect.height as f64 / image.get_height() as f64,
+        rect.width().get() as f64 / image.get_width() as f64,
+        rect.height().get() as f64 / image.get_height() as f64,
     );
 
     let vello_image = vello_common::paint::Image {

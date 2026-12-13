@@ -13,9 +13,9 @@ use retgui_renderer::text_renderer_data::TextRender;
 #[cfg(target_arch = "wasm32")]
 use web_time::{Duration, Instant};
 
-use crate::Color;
 use crate::elements::{ElementInternals, Text};
 use crate::text::text_context::TextContext;
+use crate::{Color, NonNegativeF32};
 
 const FPS_SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
 const FPS_OVERLAY_PADDING_X: f32 = 8.0;
@@ -175,8 +175,8 @@ impl PerfStats {
         let panel = Rectangle::new(
             FPS_OVERLAY_MARGIN,
             FPS_OVERLAY_MARGIN,
-            text_size.width + FPS_OVERLAY_PADDING_X * 2.0,
-            text_size.height + FPS_OVERLAY_PADDING_Y * 2.0,
+            NonNegativeF32::new(text_size.width + FPS_OVERLAY_PADDING_X * 2.0).unwrap(),
+            NonNegativeF32::new(text_size.height + FPS_OVERLAY_PADDING_Y * 2.0).unwrap(),
         );
         render_list.draw_rect(
             panel.scale(scale_factor),
@@ -191,8 +191,8 @@ impl PerfStats {
         let text_rect = Rectangle::new(
             FPS_OVERLAY_MARGIN + FPS_OVERLAY_PADDING_X,
             FPS_OVERLAY_MARGIN + FPS_OVERLAY_PADDING_Y,
-            text_size.width,
-            text_size.height,
+            NonNegativeF32::new(text_size.width).unwrap(),
+            NonNegativeF32::new(text_size.height).unwrap(),
         );
         render_list.draw_text(&self.text_data, text_rect.scale(scale_factor), None, false, true);
         render_list.end_overlay();

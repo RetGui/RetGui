@@ -78,7 +78,7 @@ fn pointer_capture_example() -> Container {
         })
         .on_pointer_moved(move |event| {
             let mouse_y = event.current.logical_position().x as f32;
-            let half_size = draggable_text_clone.get_computed_box_transformed().size.width / 2.0;
+            let half_size = draggable_text_clone.get_computed_box_transformed().size.width.get() / 2.0;
             if draggable_text_clone.has_pointer_capture(event.pointer_id) {
                 draggable_text_clone.clone().position(Position::Relative).inset(
                     Unit::Px(0.0),

@@ -9,7 +9,7 @@ use gummy::{AvailableSpace, Size};
 use parley::{AlignmentOptions, ContentWidths, Selection};
 
 use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Point, Rectangle, Vec2};
+use retgui_primitives::geometry::{Affine, Point};
 
 use retgui_renderer::RenderList;
 
@@ -25,6 +25,7 @@ use time::{Duration, Instant};
 use web_time as time;
 
 use crate::elements::element_data::ElementData;
+use crate::elements::text_editor_state::parley_box_to_rect;
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementInternals};
 use crate::events::{Event, EventKind, KeyboardEvent, PointerButton, PointerButtonEvent, PointerMovedEvent};
@@ -236,11 +237,12 @@ impl ElementInternals for TextInner {
         }
         self.maybe_start_overlay(render_list);
         self.add_hit_testable(render_list, true, _scale_factor);
-        let content_rectangle = self.element_data.layout.local_box().content_rectangle();
+        let local_box = self.element_data.layout.local_box();
         self.draw_borders(render_list, _scale_factor);
-        render_list.draw_text(
+        render_list.draw_text_at(
             self.state.text_render.as_ref().unwrap(),
-            content_rectangle.scale(_scale_factor),
+            local_box.content_rectangle().scale(_scale_factor),
+            Affine::scale(_scale_factor) * local_box.content_rectangle_position(),
             None,
             false,
             self.state.use_glyph_cache,
@@ -453,11 +455,10 @@ impl TextInner {
 
     /// Handles pointer move. This involves text selection.
     fn handle_pointer_move(&mut self, event: &mut PointerMovedEvent) {
-        let text_position = self.get_computed_box_transformed().content_rectangle();
+        let text_position = self.get_computed_box_transformed().content_rectangle_position();
         let prev_pos = self.state.cursor_pos;
         // NOTE: Cursor position should be relative to the top left of the text box.
-        self.state.cursor_pos =
-            event.current.logical_point() - Vec2::new(text_position.x as f64, text_position.y as f64);
+        self.state.cursor_pos = event.current.logical_point() - text_position.to_vec2();
         // macOS seems to generate a spurious move after selecting word?
         if self.state.pointer_down && prev_pos != self.state.cursor_pos {
             let previous_selection = (self.state.selection.anchor(), self.state.selection.focus());
@@ -798,15 +799,9 @@ impl TextState {
                 line.selections.clear();
             }
             self.selection.geometry_with(layout, |rect, line| {
-                text_renderer.lines[line].selections.push((
-                    Rectangle::new(
-                        rect.x0 as f32,
-                        rect.y0 as f32,
-                        rect.width() as f32,
-                        rect.height() as f32,
-                    ),
-                    selection_brush.clone(),
-                ));
+                text_renderer.lines[line]
+                    .selections
+                    .push((parley_box_to_rect(rect), selection_brush.clone()));
             });
         }
     }

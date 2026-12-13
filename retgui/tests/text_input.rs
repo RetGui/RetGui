@@ -46,10 +46,13 @@ fn single_line_input_strips_newlines_and_does_not_wrap() {
         test.open(&window, Size::new(800.0, 600.0));
         test.click(&input);
         test.type_text(&window, "A");
-        let height = input.get_computed_box_transformed().content_rectangle().height;
+        let height = input.get_computed_box_transformed().content_rectangle().height();
         test.type_text(&window, " long\r\n line\n of\r text\u{2028} that exceeds\u{2029} the input width");
         assert_eq!(input.get_text(), "A long line of text that exceeds the input width");
-        assert_eq!(input.get_computed_box_transformed().content_rectangle().height, height);
+        assert_eq!(
+            input.get_computed_box_transformed().content_rectangle().height(),
+            height
+        );
     });
 }
 
@@ -66,7 +69,7 @@ fn overflowing_input_keeps_the_caret_visible_and_clicks_the_visible_text() {
         test.drive();
 
         let content = input.get_computed_box_transformed().content_rectangle();
-        let midpoint = content.x + content.width / 2.0;
+        let midpoint = content.x() + content.width().get() / 2.0;
         let caret_x = |test: &HeadlessApp| {
             test_utils::screenshot_rgb(test, &window)
                 .enumerate_pixels()
@@ -103,14 +106,17 @@ fn overflowing_input_keeps_the_caret_visible_and_clicks_the_visible_text() {
         assert!(caret_x(test) < midpoint, "Home should reveal the start");
         let home_image = test_utils::screenshot_rgb(test, &window);
         let center_column = midpoint as u32;
-        let center_glyphs_changed = (content.y as u32..(content.y + content.height) as u32).any(|y| {
+        let center_glyphs_changed = (content.top() as u32..content.bottom() as u32).any(|y| {
             (center_column - 5..center_column + 5).any(|x| end_image.get_pixel(x, y) != home_image.get_pixel(x, y))
         });
         assert!(center_glyphs_changed, "the visible glyphs should switch from the suffix to the prefix");
         press(test, NamedKey::End, KeyCode::End);
         assert!(caret_x(test) > midpoint, "End should reveal the end again");
 
-        test.pointer_move(&window, Point::new(midpoint as f64, (content.y + content.height / 2.0) as f64));
+        test.pointer_move(
+            &window,
+            Point::new(midpoint as f64, (content.y() + content.height().get() / 2.0) as f64),
+        );
         test.pointer_down(&window);
         test.pointer_up(&window);
         test.type_text(&window, "|");
@@ -218,8 +224,8 @@ fn set_cursor_after_ll() {
         test.pointer_move(
             &window,
             Point::new(
-                (content_box.x + 58.0) as f64,
-                (content_box.y + content_box.height / 2.0) as f64,
+                (content_box.x() + 58.0) as f64,
+                (content_box.y() + content_box.height().get() / 2.0) as f64,
             ),
         );
         test.pointer_down(&window);
@@ -245,10 +251,10 @@ fn select_ll() {
 
         test.open(&window, Size::new(800.0, 600.0));
         let content_box = text_input.get_computed_box_transformed().content_rectangle();
-        let text_y = (content_box.y + content_box.height / 2.0) as f64;
-        test.pointer_move(&window, Point::new((content_box.x + 43.0) as f64, text_y));
+        let text_y = (content_box.y() + content_box.height().get() / 2.0) as f64;
+        test.pointer_move(&window, Point::new((content_box.x() + 43.0) as f64, text_y));
         test.pointer_down(&window);
-        test.pointer_move(&window, Point::new((content_box.x + 58.0) as f64, text_y));
+        test.pointer_move(&window, Point::new((content_box.x() + 58.0) as f64, text_y));
         test.pointer_up(&window);
 
         test_utils::check_snapshot(test_utils::screenshot_rgb(test, &window), "text_input_select_ll.png");

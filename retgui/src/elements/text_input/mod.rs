@@ -4,8 +4,8 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
-use retgui_primitives::Color;
 use retgui_primitives::geometry::{Rectangle, TrblRectangle};
+use retgui_primitives::{Color, NonNegativeF32};
 
 use retgui_renderer::RenderList;
 use retgui_renderer::text_renderer_data::TextScroll;
@@ -243,13 +243,18 @@ impl ElementInternals for TextInputInner {
         let is_scrollable = self.element_data.is_scrollable();
         let element_data = &self.element_data;
         let padding_rectangle = element_data.layout.local_box().padding_rectangle();
-        let clip = Rectangle { x: viewport.x, width: viewport.width, ..padding_rectangle };
+        let clip = Rectangle::new(
+            viewport.x(),
+            padding_rectangle.y(),
+            viewport.width(),
+            padding_rectangle.height(),
+        );
         render_list.push_layer(clip.scale(scale_factor));
 
         let text_scroll = if is_scrollable {
             Some(physical_text_scroll(
                 self.element_data.scroll().scroll_y(),
-                self.element_data.layout.computed_scroll_track.height,
+                self.element_data.layout.computed_scroll_track.height().get(),
                 scale_factor,
             ))
         } else {
@@ -492,13 +497,19 @@ impl ElementInternals for TextInputInner {
 impl TextInputInner {
     fn text_viewport(&self) -> Rectangle {
         let layout = &self.element_data.layout;
-        let mut viewport = layout.local_box().content_rectangle();
-        viewport.width = (viewport.width - layout.scrollbar_size.width).max(0.0);
-        viewport
+        let local_box = layout.local_box();
+        let origin = local_box.content_rectangle_position();
+        let size = local_box.content_rectangle_size();
+        Rectangle::new(
+            origin.x as f32,
+            origin.y as f32,
+            NonNegativeF32::new((size.width - layout.scrollbar_size.width).max(0.0)).unwrap(),
+            NonNegativeF32::new(size.height.abs()).unwrap(),
+        )
     }
 
     fn update_text_origin(&mut self) {
-        let mut origin = self.get_computed_box_transformed().content_rectangle().position();
+        let mut origin = self.get_computed_box_transformed().content_rectangle_position();
         origin.x -= self.scroll_x as f64;
         self.state.set_origin(&origin);
     }
@@ -508,7 +519,7 @@ impl TextInputInner {
         let Some(layout) = editor.try_layout() else { return };
         let Some(line) = layout.get(0) else { return };
         let scale = self.element_data.applied_scale_factor as f32;
-        let width = self.text_viewport().width;
+        let width = self.text_viewport().width().get();
         let metrics = line.metrics();
         
         let min_scroll = (metrics.offset / scale).min(0.0);
@@ -615,8 +626,8 @@ impl TextInputInner {
         ImeRequestData::default()
             .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
             .with_cursor_area(
-                LogicalPosition::new(cursor_area.x, cursor_area.y).into(),
-                LogicalSize::new(cursor_area.width, cursor_area.height).into(),
+                LogicalPosition::new(cursor_area.x(), cursor_area.y()).into(),
+                LogicalSize::new(cursor_area.width().get(), cursor_area.height().get()).into(),
             )
             .with_surrounding_text(
                 self.state

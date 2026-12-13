@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use issho::{AccessEvent, IsshoError, SelectionData, SelectionGroupItem};
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Affine, Circle, TrblRectangle};
 
@@ -130,8 +131,9 @@ impl ElementInternals for RadioInner {
         apply_generic_container_layout(self, gummy_tree, z_index, scale_factor);
         apply_generic_container_layout_non_dom(&mut self.circle_layout, gummy_tree, z_index, scale_factor);
         let circle_rect = self.circle_layout.layout.local_box_in_parent().content_rectangle();
-        self.circle.x = circle_rect.x + self.circle.radius;
-        self.circle.y = circle_rect.y + self.circle.radius;
+        let radius = self.circle.radius.get();
+        self.circle.x = circle_rect.x() + radius;
+        self.circle.y = circle_rect.y() + radius;
     }
 
     fn draw(
@@ -256,7 +258,7 @@ impl RadioInner {
 impl Radio {
     pub fn new(value: &str, label: &str, active_value: Rc<RefCell<String>>) -> Self {
         let selection = selection_for(&active_value);
-        let radius = 7.0;
+        let radius = NonNegativeF32::new(7.0).unwrap();
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<RadioInner>>| {
             RefCell::new(RadioInner {
                 element_data: ElementData::new(me.clone(), true),
@@ -272,8 +274,9 @@ impl Radio {
         let mut inner_mut = inner.borrow_mut();
         inner_mut.element_data.create_layout_node(None);
 
-        inner_mut.circle_layout.style.set_min_width(Unit::Px(radius * 2.0));
-        inner_mut.circle_layout.style.set_min_height(Unit::Px(radius * 2.0));
+        let diameter = radius.get() * 2.0;
+        inner_mut.circle_layout.style.set_min_width(Unit::Px(diameter));
+        inner_mut.circle_layout.style.set_min_height(Unit::Px(diameter));
         inner_mut
             .circle_layout
             .style

@@ -7,6 +7,8 @@ use std::time::Duration;
 use std::time::Instant;
 
 use image::RgbaImage;
+use retgui_primitives::NonNegativeF32;
+use retgui_primitives::geometry::Rectangle;
 use retgui_renderer::RenderList;
 use retgui_resource_manager::{ResourceId, ResourceManager, image::ImageResource, resource_type::ResourceType};
 use retgui_runtime::RetGuiRuntime;
@@ -795,17 +797,25 @@ impl ElementInternals for VideoInner {
             .as_ref()
             .and_then(|(id, resource)| resource.data.downcast_ref::<ImageResource>().map(|image| (*id, image)));
         if let Some(image) = thumbnail.map(|(_, image)| image).or(self.frame.as_deref()) {
-            let mut rect = self.data.layout.local_box().content_rectangle();
-            if self.show_controls && !self.fullscreen {
-                rect.height -= CONTROLS_HEIGHT;
-            }
-            if rect.width > 0.0 && rect.height > 0.0 {
-                let (width, height) = (image.get_width() as f32, image.get_height() as f32);
-                let fit = (rect.width / width).min(rect.height / height);
-                rect.x += (rect.width - width * fit) * 0.5;
-                rect.y += (rect.height - height * fit) * 0.5;
-                rect.width = width * fit;
-                rect.height = height * fit;
+            let local_box = self.data.layout.local_box();
+            let content = local_box.content_rectangle_size();
+            let available_height = if self.show_controls && !self.fullscreen {
+                content.height - CONTROLS_HEIGHT
+            } else {
+                content.height
+            };
+            if content.width > 0.0 && available_height > 0.0 {
+                let origin = local_box.content_rectangle_position();
+                let (image_width, image_height) = (image.get_width() as f32, image.get_height() as f32);
+                let fit = (content.width / image_width).min(available_height / image_height);
+                let width = image_width * fit;
+                let height = image_height * fit;
+                let rect = Rectangle::new(
+                    origin.x as f32 + (content.width - width) * 0.5,
+                    origin.y as f32 + (available_height - height) * 0.5,
+                    NonNegativeF32::new(width).unwrap(),
+                    NonNegativeF32::new(height).unwrap(),
+                );
                 if let Some((id, _)) = thumbnail {
                     render_list.draw_image(rect.scale(scale), id.clone());
                 } else if let Some(frame) = &self.frame {

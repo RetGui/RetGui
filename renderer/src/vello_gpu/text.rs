@@ -18,33 +18,33 @@ use crate::vello_gpu::draw_rect;
 pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut Scene, resources: &mut Resources, window: &Rectangle) {
     let text_container = Rectangle::from_kurbo(cmd.transform.transform_rect_bbox(cmd.rect.to_kurbo()));
     let scroll = cmd.text_scroll.unwrap_or_default().scroll_y;
-    let transform = cmd.transform * Affine::translate((cmd.rect.x as f64, cmd.rect.y as f64 - scroll as f64));
+    let transform = cmd.transform * Affine::translate((cmd.rect.x() as f64, cmd.rect.y() as f64 - scroll as f64));
 
     let text_render = cmd.data.clone();
     let use_glyph_cache = cmd.use_glyph_cache;
 
-    let text_paint_bounds = text_bounds(&text_render.lines).unwrap_or_else(|| Rectangle::new(0.0, 0.0, 0.0, 0.0));
+    let text_paint_bounds = text_bounds(&text_render.lines).unwrap_or_default();
 
     for line in &text_render.lines {
-        let scrolled_text_container_y = text_container.y - scroll;
+        let scrolled_text_container_y = text_container.y() - scroll;
         let line_top = scrolled_text_container_y + line.min_y;
         let line_bottom = scrolled_text_container_y + line.max_y;
 
-        if line_bottom < window.y {
+        if line_bottom < window.top() {
             continue;
         }
-        if line_top > window.y + window.height {
+        if line_top > window.bottom() {
             break;
         }
 
         // Draw background and selection
         for (background, color) in &line.backgrounds {
-            let background_rect = Rectangle {
-                x: background.x + cmd.rect.x,
-                y: -scroll + background.y + cmd.rect.y,
-                width: background.width,
-                height: background.height,
-            };
+            let background_rect = Rectangle::new(
+                background.x() + cmd.rect.x(),
+                -scroll + background.y() + cmd.rect.y(),
+                background.width(),
+                background.height(),
+            );
             draw_rect(
                 scene,
                 &DrawRectCmd {
@@ -56,12 +56,12 @@ pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut Scene, resources: &mut Re
         }
 
         for (selection, selection_color) in &line.selections {
-            let selection_rect = Rectangle {
-                x: selection.x + cmd.rect.x,
-                y: -scroll + selection.y + cmd.rect.y,
-                width: selection.width,
-                height: selection.height,
-            };
+            let selection_rect = Rectangle::new(
+                selection.x() + cmd.rect.x(),
+                -scroll + selection.y() + cmd.rect.y(),
+                selection.width(),
+                selection.height(),
+            );
             draw_rect(
                 scene,
                 &DrawRectCmd {
@@ -102,12 +102,12 @@ pub(crate) fn draw_text(cmd: &DrawTextCmd, scene: &mut Scene, resources: &mut Re
     if cmd.show_cursor
         && let Some((cursor, cursor_brush)) = &text_render.cursor
     {
-        let cursor_rect = Rectangle {
-            x: cursor.x + cmd.rect.x,
-            y: -scroll + cursor.y + cmd.rect.y,
-            width: cursor.width,
-            height: cursor.height,
-        };
+        let cursor_rect = Rectangle::new(
+            cursor.x() + cmd.rect.x(),
+            -scroll + cursor.y() + cmd.rect.y(),
+            cursor.width(),
+            cursor.height(),
+        );
         draw_rect(
             scene,
             &DrawRectCmd {

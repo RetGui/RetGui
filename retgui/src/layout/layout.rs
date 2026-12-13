@@ -6,9 +6,9 @@ use retgui_primitives::geometry::{Affine, BezPath, Border, ElementBox, Margin, P
 use retgui_renderer::render_command::DrawBoxShadow;
 use retgui_renderer::{Brush, RenderList};
 
-use crate::Color;
 use crate::elements::scrollable::ScrollState;
 use crate::style::{BoxShadow, Style};
+use crate::{Color, NonNegativeF32};
 
 #[derive(Clone, Default)]
 pub struct Layout {
@@ -206,11 +206,6 @@ impl Layout {
 
         self.local_position = from_gummy_point(result.location);
 
-        let size = Size {
-            width: result.size.width,
-            height: result.size.height,
-        };
-
         self.content_size = Size::new(result.content_size.width, result.content_size.height);
         self.computed_box = ElementBox {
             margin: Margin::new(
@@ -232,7 +227,10 @@ impl Layout {
                 result.padding.left,
             ),
             position: Point::new(0.0, 0.0),
-            size,
+            size: Size::new(
+                NonNegativeF32::new(result.size.width).expect("border box width must be non-negative"),
+                NonNegativeF32::new(result.size.height).expect("border box height must be non-negative"),
+            ),
         };
     }
 
@@ -304,10 +302,12 @@ impl Layout {
 
         let border_rect = self.local_box().border_rectangle();
         let outline_rect = Rectangle::new(
-            border_rect.x - outline_width.left,
-            border_rect.y - outline_width.top,
-            border_rect.width + outline_width.left + outline_width.right,
-            border_rect.height + outline_width.top + outline_width.bottom,
+            border_rect.x() - outline_width.left,
+            border_rect.y() - outline_width.top,
+            NonNegativeF32::new(border_rect.width().get() + outline_width.left + outline_width.right)
+                .expect("outline width must be non-negative"),
+            NonNegativeF32::new(border_rect.height().get() + outline_width.top + outline_width.bottom)
+                .expect("outline height must be non-negative"),
         );
         let outline_radius = [
             (
@@ -587,9 +587,11 @@ mod tests {
     fn offscreen_box_checks_the_text_viewport_and_window_edges() {
         let mut layout = Layout::default();
         layout.computed_border = ComputedBorder::Simple;
-        layout.computed_box.size = Size::new(10.0, 10.0);
+        let box_side = NonNegativeF32::new(10.0).unwrap();
+        layout.computed_box.size = Size::new(box_side, box_side);
         let mut list = RenderList::new();
-        list.set_cull(Some(Rectangle::new(0.0, 0.0, 20.0, 20.0)));
+        let side = NonNegativeF32::new(20.0).unwrap();
+        list.set_cull(Some(Rectangle::new(0.0, 0.0, side, side)));
 
         list.set_transform(Affine::translate((20.0, 0.0)));
         assert!(!layout.box_is_offscreen(&list, 1.25));
@@ -604,13 +606,15 @@ mod tests {
     #[test]
     fn local_geometry_is_independent_of_world_position() {
         let mut layout = Layout::default();
-        layout.computed_box.size = Size::new(30.0, 40.0);
+        let width = NonNegativeF32::new(30.0).unwrap();
+        let height = NonNegativeF32::new(40.0).unwrap();
+        layout.computed_box.size = Size::new(width, height);
         layout.local_position = Point::new(11.0, 17.0);
         layout.update_render_state(Affine::translate((111.0, 217.0)), None);
 
         assert_eq!(
             layout.local_box().border_rectangle(),
-            Rectangle::new(0.0, 0.0, 30.0, 40.0)
+            Rectangle::new(0.0, 0.0, width, height)
         );
         assert_eq!(
             layout.local_transform(2.0) * Point::new(0.0, 0.0),
@@ -618,17 +622,17 @@ mod tests {
         );
         assert_eq!(
             layout.world_box().border_rectangle(),
-            Rectangle::new(111.0, 217.0, 30.0, 40.0),
+            Rectangle::new(111.0, 217.0, width, height),
         );
 
         layout.update_render_state(Affine::translate((511.0, 617.0)), None);
         assert_eq!(
             layout.local_box().border_rectangle(),
-            Rectangle::new(0.0, 0.0, 30.0, 40.0)
+            Rectangle::new(0.0, 0.0, width, height)
         );
         assert_eq!(
             layout.world_box().border_rectangle(),
-            Rectangle::new(511.0, 617.0, 30.0, 40.0),
+            Rectangle::new(511.0, 617.0, width, height),
         );
     }
 }

@@ -1,4 +1,5 @@
-use retgui_primitives::geometry::Point;
+use retgui_primitives::NonNegativeF32;
+use retgui_primitives::geometry::{Point, Rectangle};
 
 use crate::elements::slider::slider_element::SliderDirection;
 use crate::elements::{ElementData, SliderInner};
@@ -50,19 +51,15 @@ impl SliderInner {
         stepped.clamp(self.get_min(), self.get_max())
     }
 
-    pub(super) fn thumb_position(&self, thumb_value: f64) -> Point {
-        self.thumb_position_in_rect(thumb_value, self.element_data().layout.world_box().content_rectangle())
+    pub(super) fn thumb_rect(&self, thumb_value: f64) -> Rectangle {
+        self.thumb_rect_in(thumb_value, self.element_data().layout.world_box().content_rectangle())
     }
 
-    pub(super) fn local_thumb_position(&self, thumb_value: f64) -> Point {
-        self.thumb_position_in_rect(thumb_value, self.element_data().layout.computed_box.content_rectangle())
+    pub(super) fn local_thumb_rect(&self, thumb_value: f64) -> Rectangle {
+        self.thumb_rect_in(thumb_value, self.element_data().layout.computed_box.content_rectangle())
     }
 
-    fn thumb_position_in_rect(
-        &self,
-        thumb_value: f64,
-        content_rectangle: retgui_primitives::geometry::Rectangle,
-    ) -> Point {
+    fn thumb_rect_in(&self, thumb_value: f64, content_rectangle: Rectangle) -> Rectangle {
         let range = self.get_max() - self.get_min();
         let normalized_value = if range == 0.0 {
             0.0
@@ -71,34 +68,34 @@ impl SliderInner {
         };
 
         let value = if self.get_direction() == SliderDirection::Horizontal {
-            normalized_value * content_rectangle.width as f64
+            normalized_value * content_rectangle.width().get() as f64
         } else {
-            normalized_value * content_rectangle.height as f64
+            normalized_value * content_rectangle.height().get() as f64
         };
 
-        let thumb_size = self.get_thumb_size() as f32;
-        let thumb_offset = thumb_size / 2.0;
+        let thumb_size = NonNegativeF32::new(self.get_thumb_size() as f32).expect("thumb size must be non-negative");
+        let thumb_offset = thumb_size.get() / 2.0;
         let x = if self.get_direction() == SliderDirection::Horizontal {
             f32::clamp(
                 content_rectangle.left() + value as f32 - thumb_offset,
                 content_rectangle.left(),
-                (content_rectangle.right() - thumb_size).max(content_rectangle.left()),
+                (content_rectangle.right() - thumb_size.get()).max(content_rectangle.left()),
             )
         } else {
-            content_rectangle.left() - thumb_offset + content_rectangle.width / 2.0
+            content_rectangle.left() - thumb_offset + content_rectangle.width().get() / 2.0
         };
 
         let y = if self.get_direction() == SliderDirection::Horizontal {
-            content_rectangle.top() + content_rectangle.height / 2.0 - thumb_offset
+            content_rectangle.top() + content_rectangle.height().get() / 2.0 - thumb_offset
         } else {
             f32::clamp(
                 content_rectangle.bottom() - value as f32 - thumb_offset,
                 content_rectangle.top(),
-                (content_rectangle.bottom() - thumb_size).max(content_rectangle.top()),
+                (content_rectangle.bottom() - thumb_size.get()).max(content_rectangle.top()),
             )
         };
 
-        Point::new(x as f64, y as f64)
+        Rectangle::new(x, y, thumb_size, thumb_size)
     }
 }
 

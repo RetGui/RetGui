@@ -1,5 +1,6 @@
 use kurbo::Affine;
 
+use crate::NonNegativeF32;
 use crate::geometry::{Border, Margin, Padding, Point, Rectangle, Size};
 
 /// An element's box roughly analogous to CSS's box-model.
@@ -9,7 +10,7 @@ pub struct ElementBox {
     pub border: Border,
     pub padding: Padding,
     pub position: Point,
-    pub size: Size<f32>,
+    pub size: Size<NonNegativeF32>,
 }
 
 impl ElementBox {
@@ -27,8 +28,8 @@ impl ElementBox {
     }
 
     pub fn margin_rectangle_size(&self) -> Size<f32> {
-        let margin_width = self.size.width + self.margin.left + self.margin.right;
-        let margin_height = self.size.height + self.margin.top + self.margin.bottom;
+        let margin_width = self.size.width.get() + self.margin.left + self.margin.right;
+        let margin_height = self.size.height.get() + self.margin.top + self.margin.bottom;
         Size {
             width: margin_width,
             height: margin_height,
@@ -39,19 +40,16 @@ impl ElementBox {
         let margin_position = self.margin_rectangle_position();
         let margin_size = self.margin_rectangle_size();
 
-        Rectangle {
-            x: margin_position.x as f32,
-            y: margin_position.y as f32,
-            width: margin_size.width,
-            height: margin_size.height,
-        }
+        Rectangle::from_signed_size(
+            margin_position.x as f32,
+            margin_position.y as f32,
+            margin_size.width,
+            margin_size.height,
+        )
     }
 
-    pub fn border_rectangle_size(&self) -> Size<f32> {
-        Size {
-            width: self.size.width,
-            height: self.size.height,
-        }
+    pub fn border_rectangle_size(&self) -> Size<NonNegativeF32> {
+        self.size
     }
 
     pub fn border_rectangle_position(&self) -> Point {
@@ -59,20 +57,17 @@ impl ElementBox {
     }
 
     pub fn border_rectangle(&self) -> Rectangle {
-        let border_position = self.border_rectangle_position();
-        let border_size = self.border_rectangle_size();
-
-        Rectangle {
-            x: border_position.x as f32,
-            y: border_position.y as f32,
-            width: border_size.width,
-            height: border_size.height,
-        }
+        Rectangle::new(
+            self.position.x as f32,
+            self.position.y as f32,
+            self.size.width,
+            self.size.height,
+        )
     }
 
     pub fn padding_rectangle_size(&self) -> Size<f32> {
-        let padding_width = self.size.width - self.border.left - self.border.right;
-        let padding_height = self.size.height - self.border.top - self.border.bottom;
+        let padding_width = self.size.width.get() - self.border.left - self.border.right;
+        let padding_height = self.size.height.get() - self.border.top - self.border.bottom;
         Size {
             width: padding_width,
             height: padding_height,
@@ -89,19 +84,19 @@ impl ElementBox {
         let padding_position = self.padding_rectangle_position();
         let padding_size = self.padding_rectangle_size();
 
-        Rectangle {
-            x: padding_position.x as f32,
-            y: padding_position.y as f32,
-            width: padding_size.width,
-            height: padding_size.height,
-        }
+        Rectangle::from_signed_size(
+            padding_position.x as f32,
+            padding_position.y as f32,
+            padding_size.width,
+            padding_size.height,
+        )
     }
 
     pub fn content_rectangle_size(&self) -> Size<f32> {
         let content_width =
-            self.size.width - self.padding.left - self.padding.right - self.border.left - self.border.right;
+            self.size.width.get() - self.padding.left - self.padding.right - self.border.left - self.border.right;
         let content_height =
-            self.size.height - self.padding.top - self.padding.bottom - self.border.top - self.border.bottom;
+            self.size.height.get() - self.padding.top - self.padding.bottom - self.border.top - self.border.bottom;
         Size::new(content_width, content_height)
     }
 
@@ -115,7 +110,7 @@ impl ElementBox {
         let content_position = self.content_rectangle_position();
         let content_size = self.content_rectangle_size();
 
-        Rectangle::new_unchecked(
+        Rectangle::from_signed_size(
             content_position.x as f32,
             content_position.y as f32,
             content_size.width,

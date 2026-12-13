@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use peniko::Color;
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Point, Rectangle};
 use retgui_primitives::gradient::Gradient;
@@ -412,21 +413,18 @@ impl ElementInternals for SliderInner {
         }
 
         let track = self.element_data.layout.local_box().border_rectangle();
-        let thumb_position = self.local_thumb_position(self.value);
-        let thumb = Rectangle::new(
-            thumb_position.x as f32,
-            thumb_position.y as f32,
-            self.thumb_size as f32,
-            self.thumb_size as f32,
-        );
+        let thumb = self.local_thumb_rect(self.value);
         let left = track.left().min(thumb.left());
         let top = track.top().min(thumb.top());
         let right = track.right().max(thumb.right());
         let bottom = track.bottom().max(thumb.bottom());
-        render_list.push_hit_testable(
-            self.element_data.internal_id,
-            Rectangle::new_unchecked(left, top, right - left, bottom - top).scale(scale_factor),
+        let bounds = Rectangle::new(
+            left,
+            top,
+            NonNegativeF32::new(right - left).unwrap(),
+            NonNegativeF32::new(bottom - top).unwrap(),
         );
+        render_list.push_hit_testable(self.element_data.internal_id, bounds.scale(scale_factor));
     }
 
     fn on_event(&mut self, event: &mut EventKind, _text_context: &mut TextContext) {
@@ -485,14 +483,7 @@ impl ElementInternals for SliderInner {
         let element_data = &self.element_data;
         let rect = element_data.layout.world_box().border_rectangle();
 
-        let thumb_pos = self.thumb_position(self.get_value());
-        let thumb_size = self.get_thumb_size();
-        let thumb_rect = Rectangle::new(
-            thumb_pos.x as f32,
-            thumb_pos.y as f32,
-            thumb_size as f32,
-            thumb_size as f32,
-        );
+        let thumb_rect = self.thumb_rect(self.get_value());
 
         let contains = thumb_rect.contains(&point) || rect.contains(&point);
         contains && element_data.layout.clip_bounds.is_none_or(|clip| clip.contains(&point))

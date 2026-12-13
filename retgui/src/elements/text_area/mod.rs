@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use retgui_primitives::Color;
-use retgui_primitives::geometry::{Rectangle, TrblRectangle};
+use retgui_primitives::geometry::{Affine, Rectangle, TrblRectangle};
 
 use retgui_renderer::RenderList;
 use retgui_renderer::text_renderer_data::TextScroll;
@@ -231,11 +231,11 @@ impl ElementInternals for TextAreaInner {
             return;
         }
 
-        let text_position = self.get_computed_box_transformed().content_rectangle();
-        self.state.set_origin(&text_position.position());
+        let text_position = self.get_computed_box_transformed().content_rectangle_position();
+        self.state.set_origin(&text_position);
         self.maybe_start_overlay(render_list);
         self.add_hit_testable(render_list, true, _scale_factor);
-        let content_rectangle = self.element_data.layout.local_box().content_rectangle();
+        let local_box = self.element_data.layout.local_box();
         self.draw_borders(render_list, _scale_factor);
         let is_scrollable = self.element_data.is_scrollable();
         let element_data = &self.element_data;
@@ -245,7 +245,7 @@ impl ElementInternals for TextAreaInner {
         let text_scroll = if is_scrollable {
             Some(physical_text_scroll(
                 self.element_data.scroll().scroll_y(),
-                self.element_data.layout.computed_scroll_track.height,
+                self.element_data.layout.computed_scroll_track.height().get(),
                 _scale_factor,
             ))
         } else {
@@ -253,9 +253,10 @@ impl ElementInternals for TextAreaInner {
         };
 
         if let Some(text_render) = &self.state.text_render {
-            render_list.draw_text(
+            render_list.draw_text_at(
                 text_render,
-                content_rectangle.scale(_scale_factor),
+                local_box.content_rectangle().scale(_scale_factor),
+                Affine::scale(_scale_factor) * local_box.content_rectangle_position(),
                 text_scroll,
                 self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible(),
                 true,
@@ -536,8 +537,8 @@ impl TextAreaInner {
         ImeRequestData::default()
             .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
             .with_cursor_area(
-                LogicalPosition::new(cursor_area.x, cursor_area.y).into(),
-                LogicalSize::new(cursor_area.width, cursor_area.height).into(),
+                LogicalPosition::new(cursor_area.x(), cursor_area.y()).into(),
+                LogicalSize::new(cursor_area.width().get(), cursor_area.height().get()).into(),
             )
             .with_surrounding_text(
                 self.state

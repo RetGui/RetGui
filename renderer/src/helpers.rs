@@ -1,6 +1,7 @@
 use peniko::InterpolationAlphaSpace;
 use peniko::color::ColorSpaceTag;
 
+use retgui_primitives::NonNegativeF32;
 use retgui_primitives::geometry::{Point, Rectangle};
 use retgui_primitives::gradient::{Extend, GradientKind, HueDirection};
 
@@ -28,13 +29,15 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
     match brush {
         Brush::Color(color) => Paint::new_color(*color),
         Brush::Gradient(gradient) => {
+            let width = rect.width().get();
+            let height = rect.height().get();
             let kind: peniko::GradientKind = match &gradient.kind {
                 GradientKind::Linear(linear) => {
-                    let start_x = rect.left() as f64 + (linear.start.x * rect.width as f64);
-                    let start_y = rect.top() as f64 + (linear.start.y * rect.height as f64);
+                    let start_x = rect.left() as f64 + (linear.start.x * width as f64);
+                    let start_y = rect.top() as f64 + (linear.start.y * height as f64);
 
-                    let end_x = rect.left() as f64 + (linear.end.x * rect.width as f64);
-                    let end_y = rect.top() as f64 + (linear.end.y * rect.height as f64);
+                    let end_x = rect.left() as f64 + (linear.end.x * width as f64);
+                    let end_y = rect.top() as f64 + (linear.end.y * height as f64);
 
                     peniko::GradientKind::Linear(peniko::LinearGradientPosition {
                         start: Point::new(start_x, start_y),
@@ -42,13 +45,13 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
                     })
                 }
                 GradientKind::Radial(radial) => {
-                    let start_center_x = rect.left() as f64 + (radial.start_center.x * rect.width as f64);
-                    let start_center_y = rect.top() as f64 + (radial.start_center.y * rect.height as f64);
+                    let start_center_x = rect.left() as f64 + (radial.start_center.x * width as f64);
+                    let start_center_y = rect.top() as f64 + (radial.start_center.y * height as f64);
 
-                    let end_center_x = rect.left() as f64 + (radial.end_center.x * rect.width as f64);
-                    let end_center_y = rect.top() as f64 + (radial.end_center.y * rect.height as f64);
+                    let end_center_x = rect.left() as f64 + (radial.end_center.x * width as f64);
+                    let end_center_y = rect.top() as f64 + (radial.end_center.y * height as f64);
 
-                    let radius_scale = rect.width.max(rect.height);
+                    let radius_scale = width.max(height);
 
                     peniko::GradientKind::Radial(peniko::RadialGradientPosition {
                         start_center: Point::new(start_center_x, start_center_y),
@@ -58,8 +61,8 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
                     })
                 }
                 GradientKind::Sweep(sweep) => {
-                    let center_x = rect.left() as f64 + (sweep.center.x * rect.width as f64);
-                    let center_y = rect.top() as f64 + (sweep.center.y * rect.height as f64);
+                    let center_x = rect.left() as f64 + (sweep.center.x * width as f64);
+                    let center_y = rect.top() as f64 + (sweep.center.y * height as f64);
 
                     peniko::GradientKind::Sweep(peniko::SweepGradientPosition {
                         center: Point::new(center_x, center_y),
@@ -119,7 +122,9 @@ pub(crate) fn text_bounds(lines: &[TextRenderLine]) -> Option<Rectangle> {
     }
 
     if min_x.is_finite() && max_x.is_finite() && min_y.is_finite() && max_y.is_finite() {
-        Some(Rectangle::new(min_x, min_y, max_x - min_x, max_y - min_y))
+        let width = NonNegativeF32::new(max_x - min_x)?;
+        let height = NonNegativeF32::new(max_y - min_y)?;
+        Some(Rectangle::new(min_x, min_y, width, height))
     } else {
         None
     }

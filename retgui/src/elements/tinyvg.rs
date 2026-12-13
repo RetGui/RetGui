@@ -211,21 +211,21 @@ impl TinyVgInner {
         let tiny_vg = resource.data.downcast_ref::<TinyVgData>().unwrap();
 
         let vg_transform = Affine::IDENTITY;
+        let width = rectangle.width().get();
+        let height = rectangle.height().get();
         let mut svg_width = tiny_vg.header.width as f32;
         let mut svg_height = tiny_vg.header.height as f32;
 
         if tiny_vg.header.width == 0 {
-            svg_width = rectangle.width;
+            svg_width = width;
         }
         if tiny_vg.header.height == 0 {
-            svg_height = rectangle.height;
+            svg_height = height;
         }
 
-        let vg_transform = vg_transform.with_translation(kurbo::Vec2::new(rectangle.x as f64, rectangle.y as f64));
-        let vg_transform = vg_transform.pre_scale_non_uniform(
-            rectangle.width as f64 / svg_width as f64,
-            rectangle.height as f64 / svg_height as f64,
-        );
+        let vg_transform = vg_transform.with_translation(kurbo::Vec2::new(rectangle.x() as f64, rectangle.y() as f64));
+        let vg_transform =
+            vg_transform.pre_scale_non_uniform(width as f64 / svg_width as f64, height as f64 / svg_height as f64);
 
         let old_transform = render_list.get_transform();
         render_list.set_transform(old_transform * vg_transform);
@@ -365,12 +365,10 @@ fn to_kurbo_point(point: TinyVgPoint) -> Point {
 }
 
 fn to_rectangle(rectangle: &TinyVgRectangle) -> Rectangle {
-    Rectangle::new(
-        rectangle.x.0 as f32,
-        rectangle.y.0 as f32,
-        rectangle.width.0 as f32,
-        rectangle.height.0 as f32,
-    )
+    Rectangle::from_kurbo(kurbo::Rect::from_origin_size(
+        (rectangle.x.0, rectangle.y.0),
+        (rectangle.width.0, rectangle.height.0),
+    ))
 }
 
 fn to_peniko_color(color: RgbaF32) -> Color {
