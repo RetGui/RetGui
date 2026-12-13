@@ -110,62 +110,70 @@ impl ElementInternals for CheckboxInner {
         &mut self,
         renderer: &mut RenderList,
         resource_manager: Arc<ResourceManager>,
-        _scale_factor: f64,
+        scale_factor: f64,
         _text_context: &mut TextContext,
     ) {
+        const BORDER_WIDTH: f64 = 2.0;
+        const CHECKMARK_STROKE_WIDTH: f64 = 2.0;
+        const UNCHECKED_OUTLINE_WIDTH: f64 = 1.5;
+
         if !self.is_visible() {
             return;
         }
 
         self.maybe_start_overlay(renderer);
 
-        self.add_hit_testable(renderer, true, _scale_factor);
-        self.draw_borders(renderer, _scale_factor);
-        self.maybe_start_layer(renderer, _scale_factor);
+        self.add_hit_testable(renderer, true, scale_factor);
+        self.draw_borders(renderer, scale_factor);
+        self.maybe_start_layer(renderer, scale_factor);
 
         let container_transform = renderer.get_transform();
-        let scroll_y = self.element_data.scroll().scroll_y() as f64 * _scale_factor;
+        let scroll_y = self.element_data.scroll().scroll_y() as f64 * scale_factor;
         renderer.set_transform(container_transform * Affine::translate((0.0, -scroll_y)));
 
         let color = rgb(0, 100, 255);
         let border_color = if self.checked { color } else { rgb(150, 150, 150) };
         renderer.draw_rect_outline(
-            self.box_rect.scale(_scale_factor),
+            self.box_rect.scale(scale_factor),
             Brush::Color(border_color),
-            2.0 * _scale_factor,
+            BORDER_WIDTH * scale_factor,
         );
 
         let s = self.box_rect;
         let blue = rgb(0, 100, 255);
         let grey = rgb(150, 150, 150);
         if self.checked {
-            renderer.draw_rect(s.scale(_scale_factor), Brush::Color(blue));
+            renderer.draw_rect(s.scale(scale_factor), Brush::Color(blue));
 
-            let scale_factor = _scale_factor as f32;
+            let path_scale_factor = scale_factor as f32;
             let mut path = kurbo::BezPath::new();
             path.move_to((
-                ((s.x + s.width * 0.25) * scale_factor) as f64,
-                ((s.y + s.height * 0.5) * scale_factor) as f64,
+                ((s.x + s.width * 0.25) * path_scale_factor) as f64,
+                ((s.y + s.height * 0.5) * path_scale_factor) as f64,
             ));
             path.line_to((
-                ((s.x + s.width * 0.45) * scale_factor) as f64,
-                ((s.y + s.height * 0.7) * scale_factor) as f64,
+                ((s.x + s.width * 0.45) * path_scale_factor) as f64,
+                ((s.y + s.height * 0.7) * path_scale_factor) as f64,
             ));
             path.line_to((
-                ((s.x + s.width * 0.75) * scale_factor) as f64,
-                ((s.y + s.height * 0.3) * scale_factor) as f64,
+                ((s.x + s.width * 0.75) * path_scale_factor) as f64,
+                ((s.y + s.height * 0.3) * path_scale_factor) as f64,
             ));
 
-            renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)), 2.0 * _scale_factor);
+            renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)), CHECKMARK_STROKE_WIDTH * scale_factor);
         } else {
-            renderer.draw_rect_outline(s.scale(_scale_factor), Brush::Color(grey), 1.5 * _scale_factor);
+            renderer.draw_rect_outline(
+                s.scale(scale_factor),
+                Brush::Color(grey),
+                UNCHECKED_OUTLINE_WIDTH * scale_factor,
+            );
         }
 
         renderer.set_transform(container_transform);
 
-        self.draw_children(renderer, resource_manager.clone(), _scale_factor, _text_context);
+        self.draw_children(renderer, resource_manager.clone(), scale_factor, _text_context);
         self.maybe_end_layer(renderer);
-        self.draw_scrollbar(renderer, _scale_factor);
+        self.draw_scrollbar(renderer, scale_factor);
 
         self.maybe_end_overlay(renderer);
     }
