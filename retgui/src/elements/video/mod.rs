@@ -7,8 +7,9 @@ use std::time::Duration;
 use std::time::Instant;
 
 use image::RgbaImage;
+use retgui_primitives::{FillDraw, ImageResource, Paint, ResourceId};
 use retgui_renderer::RenderList;
-use retgui_resource_manager::{ResourceId, ResourceManager, image::ImageResource, resource_type::ResourceType};
+use retgui_resource_manager::{ResourceManager, resource_type::ResourceType};
 use retgui_runtime::RetGuiRuntime;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
@@ -807,9 +808,9 @@ impl ElementInternals for VideoInner {
                 rect.width = width * fit;
                 rect.height = height * fit;
                 if let Some((id, _)) = thumbnail {
-                    render_list.draw_image(rect.scale(scale), id.clone());
+                    render_list.fill(FillDraw::new(rect.scale(scale), Paint::image(id.clone())));
                 } else if let Some(frame) = &self.frame {
-                    render_list.draw_image_frame(rect.scale(scale), frame);
+                    render_list.fill(FillDraw::new(rect.scale(scale), Paint::image_frame(Arc::clone(frame))));
                 }
             }
         }
@@ -863,7 +864,8 @@ fn write_temp_video(bytes: &[u8]) -> std::io::Result<tempfile::TempPath> {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "http_client"))]
 async fn download_video(url: ResourceId) -> Result<tempfile::TempPath, String> {
-    let bytes = retgui_runtime::time::timeout(Duration::from_secs(45), url.fetch_data_from_resource_id())
+    let fetch = retgui_resource_manager::fetch_data_from_resource_id(&url);
+    let bytes = retgui_runtime::time::timeout(Duration::from_secs(45), fetch)
         .await
         .map_err(|_| format!("Download timed out for {url}"))?
         .ok_or_else(|| format!("Could not download {url}"))?;

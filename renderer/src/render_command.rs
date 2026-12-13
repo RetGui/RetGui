@@ -1,120 +1,51 @@
-use std::sync::Arc;
+use peniko::Style;
+use peniko::kurbo::{Affine, Rect};
+use retgui_primitives::{BoxShadowDraw, Color, DrawShape, Paint, TextDraw};
 
-use retgui_primitives::Color;
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Vec2};
+#[derive(Clone, Copy, Debug)]
+pub enum PaintHandle {
+    Solid(Color),
+    Indexed(usize),
+}
 
-use retgui_resource_manager::ResourceId;
-#[cfg(feature = "video")]
-use retgui_resource_manager::image::ImageResource;
-
-use crate::text_renderer_data::{TextRender, TextScroll};
-
-#[derive(Clone)]
+#[derive(Clone, Copy, Debug)]
 pub enum RenderCommand {
-    DrawCircle(DrawCircleCmd),
-    DrawCircleOutline(DrawCircleOutlineCmd),
-    DrawRect(DrawRectCmd),
-    DrawRectOutline(DrawRectOutlineCmd),
-    DrawImage(DrawImageCmd),
-    #[cfg(feature = "video")]
-    DrawImageFrame(DrawImageFrameCmd),
-    DrawText(DrawTextCmd),
-    PushLayer(PushLayerCmd),
+    Rect { rect: Rect, paint: PaintHandle },
+    Path { path: usize, paint: PaintHandle },
+    Text(usize),
+    BoxShadow(usize),
+    PushLayer(usize),
     PopLayer,
-    FillBezPath(FillBezPathCmd),
-    StrokeBezPath(StrokeBezPathCmd),
-    BoxShadowCmd(BoxShadowCmd),
 }
 
-#[derive(Clone)]
-pub struct DrawCircleCmd {
-    pub circle: Circle,
-    pub brush: Brush,
+pub struct RecordedPath {
+    pub shape: DrawShape,
+    pub style: Style,
     pub transform: Affine,
+    pub aliasing_threshold: Option<u8>,
 }
 
-#[derive(Clone)]
-pub struct DrawCircleOutlineCmd {
-    pub circle: Circle,
-    pub outline_brush: Brush,
-    pub thickness: f32,
-    pub transform: Affine,
+pub struct RecordedPaint {
+    pub paint: Paint,
+    pub bounds: Rect,
+    pub rect_transform: Affine,
 }
 
-#[derive(Clone)]
-pub struct DrawRectCmd {
-    pub rect: Rectangle,
-    pub brush: Brush,
-    pub transform: Affine,
+#[derive(Default)]
+pub struct SceneData {
+    pub paints: Vec<RecordedPaint>,
+    pub paths: Vec<RecordedPath>,
+    pub text: Vec<TextDraw>,
+    pub shadows: Vec<BoxShadowDraw>,
+    pub clips: Vec<(DrawShape, Affine)>,
 }
 
-#[derive(Clone)]
-pub struct DrawRectOutlineCmd {
-    pub rect: Rectangle,
-    pub outline_brush: Brush,
-    pub thickness: f64,
-    pub transform: Affine,
-}
-
-#[derive(Clone)]
-pub struct DrawImageCmd {
-    pub rect: Rectangle,
-    pub resource_id: ResourceId,
-    pub transform: Affine,
-}
-
-#[cfg(feature = "video")]
-#[derive(Clone)]
-pub struct DrawImageFrameCmd {
-    pub rect: Rectangle,
-    pub image: Arc<ImageResource>,
-    pub transform: Affine,
-}
-
-#[derive(Clone)]
-pub struct DrawTextCmd {
-    pub rect: Rectangle,
-    pub data: Arc<TextRender>,
-    pub text_scroll: Option<TextScroll>,
-    pub show_cursor: bool,
-    pub use_glyph_cache: bool,
-    pub transform: Affine,
-}
-
-#[derive(Clone)]
-pub enum PushLayerCmd {
-    BezPath(BezPath, Affine),
-    Rect(Rectangle, Affine),
-}
-
-#[derive(Clone)]
-pub struct FillBezPathCmd {
-    pub path: BezPath,
-    pub brush: Brush,
-    pub transform: Affine,
-}
-
-#[derive(Clone)]
-pub struct StrokeBezPathCmd {
-    pub path: BezPath,
-    pub brush: Brush,
-    pub transform: Affine,
-}
-
-#[derive(Clone)]
-pub struct DrawBoxShadow {
-    pub inset: bool,
-    pub offset: Vec2,
-    pub outline: BezPath,
-    pub path: BezPath,
-    pub blur_radius: f64,
-    pub color: Color,
-    pub border_box: Rectangle,
-}
-
-#[derive(Clone)]
-pub struct BoxShadowCmd {
-    pub box_shadow: DrawBoxShadow,
-    pub transform: Affine,
+impl SceneData {
+    pub(crate) fn clear(&mut self) {
+        self.paints.clear();
+        self.paths.clear();
+        self.text.clear();
+        self.shadows.clear();
+        self.clips.clear();
+    }
 }

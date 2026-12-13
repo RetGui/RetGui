@@ -7,27 +7,32 @@ pub mod renderer;
 pub mod vello_cpu;
 
 pub mod blank_renderer;
+#[cfg(any(feature = "vello_cpu_renderer", feature = "vello_gpu_renderer"))]
 pub(crate) mod helpers;
-mod image_adapter;
+#[cfg(any(feature = "vello_cpu_renderer", feature = "vello_gpu_renderer"))]
+mod image_cache;
+#[cfg(feature = "vello_gpu_renderer")]
+mod redraw;
 pub mod render_command;
 mod render_list;
 mod renderer_type;
-pub mod resource_mapper;
 mod screenshot;
 mod target_item;
-pub mod text_renderer_data;
 #[cfg(feature = "vello_gpu_renderer")]
 pub mod vello_gpu;
-#[cfg(feature = "vello_gpu_renderer")]
-mod redraw;
 
-pub use render_command::RenderCommand;
+#[cfg(any(feature = "vello_cpu_renderer", feature = "vello_gpu_renderer"))]
+mod vello_draw;
+
+pub use render_command::{PaintHandle, RecordedPaint, RecordedPath, RenderCommand, SceneData};
+pub use retgui_primitives::{
+    BoxShadowDraw, Brush, Cap, DrawShape, Fill, FillDraw, Join, Paint, Stroke, StrokeDraw, TextDraw, draw, paint,
+    text as text_renderer_data,
+};
 
 pub use render_list::{RenderLayer, RenderList};
 
 pub use renderer_type::RendererType;
-
-pub use retgui_primitives::brush::Brush;
 
 pub use screenshot::Screenshot;
 

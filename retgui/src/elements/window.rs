@@ -56,8 +56,10 @@ use crate::text::text_context::TextContext;
 
 pub type WindowConstructor = Box<dyn FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow>>;
 
+type AnimationTarget = (Weak<RefCell<WindowInternal>>, Weak<RefCell<dyn ElementInternals>>);
+
 thread_local! {
-    static ANIMATIONS: RefCell<(Vec<(Weak<RefCell<WindowInternal>>, Weak<RefCell<dyn ElementInternals>>)>, usize)> =
+    static ANIMATIONS: RefCell<(Vec<AnimationTarget>, usize)> =
         const { RefCell::new((Vec::new(), 0)) };
 }
 
@@ -1194,7 +1196,7 @@ impl WindowInternal {
         resource_manager: Arc<ResourceManager>,
         frame_start: Instant,
         layout_stats: LayoutStats,
-        (buffer_index, mut render_list): (usize, RenderList),
+        (buffer_index, mut render_list): (usize, Box<RenderList>),
     ) {
         let total_start = Instant::now();
 

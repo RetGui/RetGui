@@ -4,11 +4,11 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
-use retgui_primitives::Color;
 use retgui_primitives::geometry::{Rectangle, TrblRectangle};
+use retgui_primitives::text::TextScroll;
+use retgui_primitives::{Color, TextDraw};
 
 use retgui_renderer::RenderList;
-use retgui_renderer::text_renderer_data::TextScroll;
 
 use retgui_resource_manager::ResourceManager;
 
@@ -253,12 +253,12 @@ impl ElementInternals for TextAreaInner {
         };
 
         if let Some(text_render) = &self.state.text_render {
+            let show_cursor =
+                self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible();
             render_list.draw_text(
-                text_render,
-                content_rectangle.scale(_scale_factor),
-                text_scroll,
-                self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible(),
-                true,
+                TextDraw::new(text_render, content_rectangle.scale(_scale_factor))
+                    .with_scroll(text_scroll)
+                    .with_cursor(show_cursor),
             );
         }
 

@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use peniko::Color;
 
-use retgui_primitives::geometry::{Affine, Point, Vec2};
-use retgui_primitives::geometry::{BezPath, Rectangle, TrblRectangle};
+use retgui_primitives::geometry::{Affine, BezPath, Point, Rectangle, TrblRectangle, Vec2};
+use retgui_primitives::{Brush, FillDraw};
 
-use retgui_renderer::{Brush, RenderList};
+use retgui_renderer::RenderList;
 
 use retgui_resource_manager::ResourceManager;
 
@@ -226,7 +226,7 @@ impl ElementInternals for DropdownInner {
         path.close_path();
         path.apply_affine((Affine::IDENTITY).then_translate(Vec2::new(0.0, arrow_rect.height as f64 / 4.0)));
         let arrow_color = Color::from_rgba8(75, 75, 77, 255);
-        render_list.fill_bez_path(path, Brush::Color(arrow_color));
+        render_list.fill(FillDraw::new(path, arrow_color));
 
         if !self.is_floating_window_hidden {
             render_list.start_popup();
@@ -405,10 +405,10 @@ impl ElementInternals for DropdownInner {
 
             let is_hovered = self.currently_hovered_element == Some(index);
             if is_hovered {
-                render_list.draw_rect(
+                render_list.fill(FillDraw::new(
                     child_rect.scale(scale_factor),
                     self.hovered_bg_brush.as_ref().unwrap().clone(),
-                );
+                ));
             }
 
             child

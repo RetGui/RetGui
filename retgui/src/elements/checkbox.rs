@@ -6,11 +6,10 @@ use std::sync::Arc;
 
 use issho::{AccessEvent, IsshoError};
 
-use peniko::kurbo;
+use retgui_primitives::{Color, FillDraw, Stroke, StrokeDraw};
+use retgui_primitives::geometry::{Affine, BezPath, Rectangle, TrblRectangle};
 
-use retgui_primitives::geometry::{Affine, Rectangle, TrblRectangle};
-
-use retgui_renderer::{Brush, RenderList};
+use retgui_renderer::RenderList;
 
 use retgui_resource_manager::ResourceManager;
 
@@ -123,45 +122,27 @@ impl ElementInternals for CheckboxInner {
         self.draw_borders(renderer, _scale_factor);
         self.maybe_start_layer(renderer, _scale_factor);
 
-        let container_transform = renderer.get_transform();
-        let scroll_y = self.element_data.scroll().scroll_y() as f64 * _scale_factor;
-        renderer.set_transform(container_transform * Affine::translate((0.0, -scroll_y)));
-
-        let color = rgb(0, 100, 255);
-        let border_color = if self.checked { color } else { rgb(150, 150, 150) };
-        renderer.draw_rect_outline(
-            self.box_rect.scale(_scale_factor),
-            Brush::Color(border_color),
-            2.0 * _scale_factor,
-        );
-
-        let s = self.box_rect;
+        let scroll_y = self.element_data.scroll().scroll_y() as f64;
+        let transform = Affine::scale(_scale_factor) * Affine::translate((0.0, -scroll_y));
+        let rect = self.box_rect;
         let blue = rgb(0, 100, 255);
         let grey = rgb(150, 150, 150);
+        let border_color = if self.checked { blue } else { grey };
+        let stroke = Stroke::new(2.0);
+        renderer.stroke(StrokeDraw::new(rect, stroke.clone(), border_color).with_transform(transform));
+
         if self.checked {
-            renderer.draw_rect(s.scale(_scale_factor), Brush::Color(blue));
+            renderer.fill(FillDraw::new(rect, blue).with_transform(transform));
 
-            let scale_factor = _scale_factor as f32;
-            let mut path = kurbo::BezPath::new();
-            path.move_to((
-                ((s.x + s.width * 0.25) * scale_factor) as f64,
-                ((s.y + s.height * 0.5) * scale_factor) as f64,
-            ));
-            path.line_to((
-                ((s.x + s.width * 0.45) * scale_factor) as f64,
-                ((s.y + s.height * 0.7) * scale_factor) as f64,
-            ));
-            path.line_to((
-                ((s.x + s.width * 0.75) * scale_factor) as f64,
-                ((s.y + s.height * 0.3) * scale_factor) as f64,
-            ));
-
-            renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)));
+            let point = |x: f32, y: f32| ((rect.x + rect.width * x) as f64, (rect.y + rect.height * y) as f64);
+            let mut path = BezPath::new();
+            path.move_to(point(0.25, 0.5));
+            path.line_to(point(0.45, 0.7));
+            path.line_to(point(0.75, 0.3));
+            renderer.stroke(StrokeDraw::new(path, stroke, Color::WHITE).with_transform(transform));
         } else {
-            renderer.draw_rect_outline(s.scale(_scale_factor), Brush::Color(grey), 1.5 * _scale_factor);
+            renderer.stroke(StrokeDraw::new(rect, Stroke::new(1.5), grey).with_transform(transform));
         }
-
-        renderer.set_transform(container_transform);
 
         self.draw_children(renderer, resource_manager.clone(), _scale_factor, _text_context);
         self.maybe_end_layer(renderer);

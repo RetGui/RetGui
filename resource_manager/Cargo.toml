@@ -4,12 +4,17 @@ version = "0.1.1"
 edition.workspace = true
 
 [features]
-http_client = ["dep:reqwest"]
+http_client = ["dep:reqwest", "retgui_primitives/http_client"]
 
 [dependencies.retgui_logging]
 path = "../logger"
 default-features = false
 version = "0.1.0"
+
+[dependencies.retgui_primitives]
+path = "../primitives"
+default-features = false
+version = "0.1.1"
 
 [dependencies.retgui_runtime]
 path = "../runtime"

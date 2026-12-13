@@ -3,7 +3,12 @@ name = "retgui_primitives"
 version = "0.1.1"
 edition.workspace = true
 
-[dependencies]
+[features]
+# Enables URL identifiers. Fetching them is handled by retgui_resource_manager.
+http_client = []
+
+[dependencies.image]
+workspace = true
 
 [dependencies.smallvec]
 version = "1.16.6"

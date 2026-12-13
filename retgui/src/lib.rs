@@ -2,12 +2,12 @@
 
 pub use image;
 
-pub use retgui_primitives::brush::Brush;
-pub use retgui_primitives::{Color, ColorStop, Extend, Gradient, GradientKind, HueDirection, LinearGradientData, RadialGradientData, SweepGradientData, geometry, palette};
+pub use retgui_primitives::{
+    Brush, Color, ColorStop, Extend, Gradient, GradientKind, HueDirection, ImageResource, LinearGradientData, Paint,
+    RadialGradientData, ResourceId, SweepGradientData, TextDraw, draw, geometry, paint, palette,
+};
 
-pub use retgui_renderer::RendererType;
-
-pub use retgui_resource_manager::ResourceId;
+pub use retgui_renderer::{PaintHandle, RenderCommand, RenderList, RendererType, SceneData};
 
 pub use retgui_runtime::{self, RetGuiRuntime};
 

@@ -6,21 +6,20 @@ use std::sync::Arc;
 
 use peniko::Color;
 use peniko::color::AlphaColor;
-use peniko::kurbo::{self, Stroke, StrokeOpts};
+use peniko::kurbo;
 
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Point, Rectangle, Shape, TOLERANCE};
+use retgui_primitives::{Brush, FillDraw, ResourceId, Stroke, StrokeDraw};
+use retgui_primitives::geometry::{Affine, BezPath, Point, Rectangle, TOLERANCE};
 use retgui_primitives::gradient::{ColorStop, Gradient};
 
 use retgui_renderer::RenderList;
 
 use retgui_resource_manager::resource_type::ResourceType;
-use retgui_resource_manager::{ResourceId, ResourceManager};
+use retgui_resource_manager::ResourceManager;
 
 use tinyvg_rs::TinyVg as TinyVgData;
 use tinyvg_rs::color_table::{ColorTable, RgbaF32};
 use tinyvg_rs::commands::{DrawCommand, Path, PathCommand, Point as TinyVgPoint, Style};
-use tinyvg_rs::common::Unit;
 
 use crate::app::{GUMMY_TREE, PENDING_RESOURCES};
 use crate::elements::element_data::ElementData;
@@ -210,7 +209,6 @@ impl TinyVgInner {
 
         let tiny_vg = resource.data.downcast_ref::<TinyVgData>().unwrap();
 
-        let vg_transform = Affine::IDENTITY;
         let mut svg_width = tiny_vg.header.width as f32;
         let mut svg_height = tiny_vg.header.height as f32;
 
@@ -221,146 +219,82 @@ impl TinyVgInner {
             svg_height = rectangle.height;
         }
 
-        let vg_transform = vg_transform.with_translation(kurbo::Vec2::new(rectangle.x as f64, rectangle.y as f64));
-        let vg_transform = vg_transform.pre_scale_non_uniform(
+        let vg_transform = Affine::translate((rectangle.x as f64, rectangle.y as f64)).pre_scale_non_uniform(
             rectangle.width as f64 / svg_width as f64,
             rectangle.height as f64 / svg_height as f64,
         );
-
-        let old_transform = render_list.get_transform();
-        render_list.set_transform(old_transform * vg_transform);
+        let brush_for = |style: &Style| get_brush(style, &tiny_vg.color_table, override_color);
 
         for command in &tiny_vg.draw_commands {
             match command {
                 DrawCommand::FillPolygon(data) => {
-                    let mut path = BezPath::new();
-                    if let Some(first) = data.points.first() {
-                        path.move_to(to_kurbo_point(*first));
-                        for point in data.points.iter().skip(1) {
-                            path.line_to(to_kurbo_point(*point));
-                        }
-                        path.close_path();
-                    }
-                    let brush = get_brush(&data.style, &tiny_vg.color_table, override_color);
-                    fill_path(render_list, path, brush);
+                    let path = path_from_points(&data.points, true);
+                    render_list.fill(FillDraw::new(path, brush_for(&data.style)).with_transform(vg_transform));
                 }
                 DrawCommand::FillRectangles(data) => {
-                    let brush = get_brush(&data.style, &tiny_vg.color_table, override_color);
+                    let brush = brush_for(&data.style);
                     for rectangle in &data.rectangles {
-                        let rect =
-                            kurbo::Rect::new(rectangle.x.0, rectangle.y.0, rectangle.width.0, rectangle.height.0);
-                        fill_path(render_list, rect.into_path(TOLERANCE), brush.clone());
+                        let rect = to_kurbo_rect(rectangle);
+                        render_list.fill(FillDraw::new(rect, brush.clone()).with_transform(vg_transform));
                     }
                 }
                 DrawCommand::FillPath(data) => {
-                    draw_path(
-                        render_list,
-                        &data.path,
-                        &data.style,
-                        None,
-                        &tiny_vg.color_table,
-                        override_color,
-                    );
+                    let path = assemble_path(&data.path);
+                    render_list.fill(FillDraw::new(path, brush_for(&data.style)).with_transform(vg_transform));
                 }
                 DrawCommand::DrawLines(data) => {
-                    let brush = get_brush(&data.line_style, &tiny_vg.color_table, override_color);
                     let mut path = BezPath::new();
-
                     for line in &data.lines {
                         path.move_to(to_kurbo_point(line.start));
                         path.line_to(to_kurbo_point(line.end));
                     }
-
-                    stroke_path(render_list, &path, data.line_width.0, brush);
+                    let stroke = StrokeDraw::new(path, Stroke::new(data.line_width.0), brush_for(&data.line_style));
+                    render_list.stroke(stroke.with_transform(vg_transform));
                 }
                 DrawCommand::DrawLineLoop(data) => {
-                    let brush = get_brush(&data.line_style, &tiny_vg.color_table, override_color);
-                    let mut path = BezPath::new();
-
-                    if let Some(first) = data.points.first() {
-                        path.move_to(to_kurbo_point(*first));
-                        for point in data.points.iter().skip(1) {
-                            path.line_to(to_kurbo_point(*point));
-                        }
-                        path.close_path();
-                    }
-
-                    stroke_path(render_list, &path, data.line_width.0, brush);
+                    let path = path_from_points(&data.points, true);
+                    let stroke = StrokeDraw::new(path, Stroke::new(data.line_width.0), brush_for(&data.line_style));
+                    render_list.stroke(stroke.with_transform(vg_transform));
                 }
                 DrawCommand::DrawLineStrip(data) => {
-                    let brush = get_brush(&data.style, &tiny_vg.color_table, override_color);
-                    let mut path = BezPath::new();
-
-                    if let Some(first) = data.points.first() {
-                        path.move_to(to_kurbo_point(*first));
-                        for point in data.points.iter().skip(1) {
-                            path.line_to(to_kurbo_point(*point));
-                        }
-                    }
-
-                    stroke_path(render_list, &path, data.line_width.0, brush);
+                    let path = path_from_points(&data.points, false);
+                    let stroke = StrokeDraw::new(path, Stroke::new(data.line_width.0), brush_for(&data.style));
+                    render_list.stroke(stroke.with_transform(vg_transform));
                 }
                 DrawCommand::DrawLinePath(data) => {
-                    draw_path(
-                        render_list,
-                        &data.path,
-                        &data.style,
-                        Some(&data.line_width),
-                        &tiny_vg.color_table,
-                        override_color,
-                    );
+                    let path = assemble_path(&data.path);
+                    let stroke = StrokeDraw::new(path, Stroke::new(data.line_width.0), brush_for(&data.style));
+                    render_list.stroke(stroke.with_transform(vg_transform));
                 }
                 DrawCommand::OutlineFillPolygon(data) => {
-                    let mut path = BezPath::new();
-                    if let Some(first) = data.points.first() {
-                        path.move_to(to_kurbo_point(*first));
-                        for point in data.points.iter().skip(1) {
-                            path.line_to(to_kurbo_point(*point));
-                        }
-                        path.close_path();
-                    }
-
-                    let fill_brush = get_brush(&data.fill_style, &tiny_vg.color_table, override_color);
-                    fill_path(render_list, path.clone(), fill_brush);
-
-                    let line_brush = get_brush(&data.line_style, &tiny_vg.color_table, override_color);
-                    stroke_path(render_list, &path, data.line_width.0, line_brush);
+                    let path = path_from_points(&data.points, true);
+                    let fill = FillDraw::new(path.clone(), brush_for(&data.fill_style));
+                    let stroke = StrokeDraw::new(path, Stroke::new(data.line_width.0), brush_for(&data.line_style));
+                    render_list.fill(fill.with_transform(vg_transform));
+                    render_list.stroke(stroke.with_transform(vg_transform));
                 }
                 DrawCommand::OutlineFillRectangles(data) => {
-                    let fill_brush = get_brush(&data.fill_style, &tiny_vg.color_table, override_color);
-                    let line_brush = get_brush(&data.line_style, &tiny_vg.color_table, override_color);
+                    let fill_brush = brush_for(&data.fill_style);
+                    let line_brush = brush_for(&data.line_style);
 
                     for rectangle in &data.rectangles {
-                        let rect =
-                            kurbo::Rect::new(rectangle.x.0, rectangle.y.0, rectangle.width.0, rectangle.height.0);
-                        let rect_path = rect.into_path(TOLERANCE);
-                        fill_path(render_list, rect_path.clone(), fill_brush.clone());
-                        stroke_path(render_list, &rect_path, data.line_width.0, line_brush.clone());
+                        let rect = to_kurbo_rect(rectangle);
+                        let fill = FillDraw::new(rect, fill_brush.clone());
+                        let stroke = StrokeDraw::new(rect, Stroke::new(data.line_width.0), line_brush.clone());
+                        render_list.fill(fill.with_transform(vg_transform));
+                        render_list.stroke(stroke.with_transform(vg_transform));
                     }
                 }
                 DrawCommand::OutlineFillPath(data) => {
-                    draw_path(
-                        render_list,
-                        &data.path,
-                        &data.fill_style,
-                        None,
-                        &tiny_vg.color_table,
-                        override_color,
-                    );
-                    draw_path(
-                        render_list,
-                        &data.path,
-                        &data.line_style,
-                        Some(&data.line_width),
-                        &tiny_vg.color_table,
-                        override_color,
-                    );
+                    let path = assemble_path(&data.path);
+                    let fill = FillDraw::new(path.clone(), brush_for(&data.fill_style));
+                    let stroke = StrokeDraw::new(path, Stroke::new(data.line_width.0), brush_for(&data.line_style));
+                    render_list.fill(fill.with_transform(vg_transform));
+                    render_list.stroke(stroke.with_transform(vg_transform));
                 }
                 DrawCommand::TextHint(_data) => {}
             }
         }
-
-        render_list.set_transform(old_transform);
     }
 }
 
@@ -372,31 +306,22 @@ fn to_peniko_color(color: RgbaF32) -> Color {
     Color::from(AlphaColor::new([color.0, color.1, color.2, color.3]))
 }
 
-fn fill_path(render_list: &mut RenderList, path: BezPath, brush: Brush) {
-    render_list.fill_bez_path(path, brush);
+fn to_kurbo_rect(rectangle: &tinyvg_rs::commands::Rectangle) -> kurbo::Rect {
+    kurbo::Rect::from_origin_size((rectangle.x.0, rectangle.y.0), (rectangle.width.0, rectangle.height.0))
 }
 
-fn stroke_path(render_list: &mut RenderList, path: &BezPath, line_width: f64, brush: Brush) {
-    let outline = kurbo::stroke(path, &Stroke::new(line_width), &StrokeOpts::default(), TOLERANCE);
-    render_list.fill_bez_path(outline, brush);
-}
-
-fn draw_path(
-    render_list: &mut RenderList,
-    path: &Path,
-    fill_style: &Style,
-    line_width: Option<&Unit>,
-    color_table: &ColorTable,
-    override_color: &Option<Color>,
-) {
-    let bezier_path = assemble_path(path);
-    let brush = get_brush(fill_style, color_table, override_color);
-
-    if let Some(line_width) = line_width {
-        stroke_path(render_list, &bezier_path, line_width.0, brush);
-    } else {
-        fill_path(render_list, bezier_path, brush);
+fn path_from_points(points: &[TinyVgPoint], closed: bool) -> BezPath {
+    let mut path = BezPath::new();
+    if let Some((first, rest)) = points.split_first() {
+        path.move_to(to_kurbo_point(*first));
+        for point in rest {
+            path.line_to(to_kurbo_point(*point));
+        }
+        if closed {
+            path.close_path();
+        }
     }
+    path
 }
 
 fn assemble_path(path: &Path) -> BezPath {

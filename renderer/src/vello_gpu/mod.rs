@@ -1,41 +1,37 @@
 pub mod image;
-mod render_context;
 mod presentation;
+mod render_context;
 pub mod text;
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
-use kurbo::{Affine, Stroke};
+use peniko::kurbo::Affine;
 
-use peniko::kurbo::Shape;
-use peniko::{BlendMode, Compose, Fill, Mix};
-
-use retgui_primitives::Color;
-use retgui_primitives::geometry::{Rectangle, TOLERANCE};
+use retgui_primitives::geometry::Rectangle;
+use retgui_primitives::{Color, ImageSource};
 
 use retgui_resource_manager::ResourceManager;
 
-use vello_common::filter_effects::{Filter, FilterFunction};
+use vello_common::TextureId;
+use vello_common::draw::{FillDraw, Layer, StrokeDraw};
 use vello_common::reset::ResetOptions;
-use vello_common::{TextureId, kurbo, peniko};
 
-use vello_gpu::{ClearSettings, RenderOptions, RenderTarget, Renderer as VelloRenderer, Resources, Scene, TargetInit, TextureBindings};
+use vello_gpu::{
+    ClearSettings, RenderOptions, RenderTarget, Renderer as VelloRenderer, Resources, Scene, TargetInit,
+    TextureBindings,
+};
 
 use wgpu::{CurrentSurfaceTexture, TextureFormat};
 
 use winit::window::Window;
 
-use crate::RenderCommand;
-use crate::helpers::brush_to_paint;
+use crate::TextDraw;
+use crate::image_cache::ImageCache;
 use crate::redraw::request_redraw;
-use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
-use crate::resource_mapper::{RendererResourceId, ResourceMapper};
-#[cfg(feature = "video")]
-use crate::vello_gpu::image::draw_image_frame;
-use crate::vello_gpu::image::{draw_image, upload_image};
+use crate::vello_draw::VelloScene;
+use crate::vello_gpu::image::upload_image;
 use crate::vello_gpu::render_context::{RenderContext, RenderSurface, create_vello_renderer};
 use crate::vello_gpu::text::draw_text;
 
@@ -69,17 +65,25 @@ pub struct VelloGpuRenderer {
     // which is then passed to a renderer for rendering
     scene: Scene,
     surface_clear_color: Color,
+    render_options: RenderOptions<'static>,
 
-    resource_mapper: ResourceMapper,
-    resources_seen: HashSet<RendererResourceId>,
+    images: ImageCache,
 
     window: Arc<dyn Window>,
 
     texture_bindings: TextureBindings,
-    #[cfg(feature = "video")]
     frame_textures: Vec<TextureId>,
     presentation: presentation::WindowPresentation,
+}
 
+fn background(list: &RenderList, color: Color) -> (RenderOptions<'static>, Option<Color>) {
+    let mut options = RenderOptions::default();
+    if list.needs_backdrop || color.components[3] != 1.0 || color != Color::from(color.to_rgba8()) {
+        (options, Some(color))
+    } else {
+        options.target_init = TargetInit::Clear(ClearSettings::Viewport { color });
+        (options, None)
+    }
 }
 
 impl Renderer for VelloGpuRenderer {
@@ -133,8 +137,6 @@ impl Renderer for VelloGpuRenderer {
             _ => panic!("!!!"),
         };
 
-        self.resources_seen.clear();
-        #[cfg(feature = "video")]
         for id in self.frame_textures.drain(..) {
             self.texture_bindings.remove(id);
         }
@@ -142,70 +144,27 @@ impl Renderer for VelloGpuRenderer {
         // Get the RenderSurface (surface + config)
         let surface = &render_state.surface;
 
-        self.scene.set_transform(Affine::IDENTITY);
-
         let (_renderer, resources) = self.renderers[surface.dev_id].as_mut().unwrap();
         let device_handle = &self.context.devices[surface.dev_id];
 
-        for command in render_list.commands() {
-            match command {
-                RenderCommand::DrawCircle(cmd) => draw_circle(&mut self.scene, cmd),
-                RenderCommand::DrawCircleOutline(cmd) => draw_circle_outline(&mut self.scene, cmd),
-                RenderCommand::DrawRect(cmd) => draw_rect(&mut self.scene, cmd),
-                RenderCommand::DrawRectOutline(cmd) => draw_rect_outline(&mut self.scene, cmd),
-                RenderCommand::DrawImage(cmd) => {
-                    if let Some(resource_id) = upload_image(
-                        cmd,
-                        resource_manager.clone(),
-                        &mut self.resource_mapper,
-                        &mut self.texture_bindings,
-                        device_handle,
-                    ) {
-                        draw_image(cmd, &mut self.scene, resource_manager.clone(), resource_id);
-                    }
+        let resolve_image = |source: &ImageSource| {
+            self.images.resolve(source, &resource_manager, |id, image| {
+                let id = TextureId(id);
+                let texture = upload_image(device_handle, &mut self.texture_bindings, id, image)?;
+                if matches!(source, ImageSource::Frame(_)) {
+                    self.frame_textures.push(id);
+                }
+                Some(texture)
+            })
+        };
+        let (options, backdrop) = background(render_list, self.surface_clear_color);
+        self.render_options = options;
+        self.scene
+            .replay(render_list, resources, backdrop, &window, resolve_image);
 
-                    // Track the resources used.
-                    if let Some(resource) = self.resource_mapper.get(&cmd.resource_id) {
-                        self.resources_seen.insert(resource);
-                    }
-                }
-                #[cfg(feature = "video")]
-                RenderCommand::DrawImageFrame(cmd) => {
-                    let id = TextureId(u64::MAX - self.frame_textures.len() as u64);
-                    if draw_image_frame(cmd, &mut self.scene, id, &mut self.texture_bindings, device_handle).is_some() {
-                        self.frame_textures.push(id);
-                    }
-                }
-                RenderCommand::DrawText(cmd) => {
-                    draw_text(cmd, &mut self.scene, resources, &window);
-                }
-                RenderCommand::PushLayer(cmd) => {
-                    push_layer(cmd, &mut self.scene);
-                }
-                RenderCommand::PopLayer => {
-                    pop_layer(&mut self.scene);
-                }
-                RenderCommand::FillBezPath(cmd) => {
-                    draw_filled_bez_path(cmd, &mut self.scene);
-                }
-                RenderCommand::StrokeBezPath(cmd) => {
-                    draw_stroked_bez_path(cmd, &mut self.scene);
-                }
-                RenderCommand::BoxShadowCmd(cmd) => draw_box_shadow(&mut self.scene, cmd),
-            }
-        }
-
-        let has_unseen_resources = self
-            .resource_mapper
-            .get_all_renderer_resource_ids()
-            .any(|resource_id| !self.resources_seen.contains(resource_id));
-        if has_unseen_resources {
-            Self::delete_unseen_resources(
-                &mut self.resources_seen,
-                &mut self.texture_bindings,
-                &mut self.resource_mapper,
-            );
-        }
+        self.images.finish_frame(|id| {
+            self.texture_bindings.remove(TextureId(id));
+        });
     }
 
     fn submit_frame(&mut self, synchronize_with_window: bool) -> Option<crate::renderer::Presentation> {
@@ -270,10 +229,6 @@ impl Renderer for VelloGpuRenderer {
         let texture_view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut options = RenderOptions::default();
-        options.target_init = TargetInit::Clear(ClearSettings::Viewport {
-            color: self.surface_clear_color,
-        });
 
         let (renderer, resources) = self.renderers[surface.dev_id].as_mut().unwrap();
         renderer
@@ -286,7 +241,7 @@ impl Renderer for VelloGpuRenderer {
                     depth_view: None,
                 },
                 &self.texture_bindings,
-                options,
+                self.render_options,
             )
             .unwrap();
 
@@ -321,11 +276,10 @@ impl VelloGpuRenderer {
             state: RenderState::Suspended,
             scene: Scene::new(width as u16, height as u16),
             surface_clear_color: Color::WHITE,
-            resource_mapper: ResourceMapper::new(),
-            resources_seen: HashSet::with_capacity(20),
+            render_options: RenderOptions::default(),
+            images: ImageCache::default(),
             window: window.clone(),
             texture_bindings: Default::default(),
-            #[cfg(feature = "video")]
             frame_textures: Vec::new(),
             presentation: Default::default(),
         };
@@ -359,22 +313,6 @@ impl VelloGpuRenderer {
 
         vello_renderer
     }
-
-    pub(crate) fn delete_unseen_resources(
-        resources_seen: &mut HashSet<RendererResourceId>,
-        texture_bindings: &mut TextureBindings,
-        resource_mapper: &mut ResourceMapper,
-    ) {
-        resource_mapper.resources.retain(|_key, value| {
-            if resources_seen.contains(value) {
-                true
-            } else {
-                texture_bindings.remove(TextureId(value.0));
-
-                false
-            }
-        });
-    }
 }
 
 fn present_mode_for_vsync(enabled: bool) -> wgpu::PresentMode {
@@ -385,112 +323,30 @@ fn present_mode_for_vsync(enabled: bool) -> wgpu::PresentMode {
     }
 }
 
-fn draw_circle(scene: &mut Scene, cmd: &DrawCircleCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(cmd.circle.bounding_box(), &cmd.brush));
-    scene.fill_path(&cmd.circle.to_kurbo().to_path(TOLERANCE));
-}
+impl VelloScene for Scene {
+    type Resources = Resources;
 
-fn draw_rect(scene: &mut Scene, cmd: &DrawRectCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(cmd.rect, &cmd.brush));
-    scene.fill_rect(&cmd.rect.to_kurbo());
-}
-
-fn draw_box_shadow(scene: &mut Scene, cmd: &BoxShadowCmd) {
-    let radius = cmd.box_shadow.blur_radius / 2.0;
-    let filter = Some(Filter::from_function(FilterFunction::Blur {
-        radius: cmd.box_shadow.blur_radius as f32,
-    }));
-
-    if cmd.box_shadow.inset {
-        scene.set_transform(cmd.transform);
-
-        let mut clip_path = kurbo::BezPath::new();
-        let outline_rect = cmd.box_shadow.border_box.expand((radius * 3.0) as f32).to_kurbo();
-        clip_path.extend(&outline_rect.to_path(0.1));
-        clip_path.extend(&cmd.box_shadow.path);
-        scene.push_layer(Some(&cmd.box_shadow.outline), None, None, None, filter);
-        scene.set_fill_rule(Fill::EvenOdd);
-        scene.set_paint(cmd.box_shadow.color);
-        scene.fill_path(&clip_path);
-        scene.pop_layer();
-        scene.set_fill_rule(Fill::NonZero);
-    } else {
-        scene.push_layer(
-            None,
-            Some(BlendMode::new(Mix::Normal, Compose::SrcOver)),
-            None,
-            None,
-            filter,
-        );
-
-        scene.set_transform(cmd.transform * Affine::translate(cmd.box_shadow.offset));
-        scene.set_paint(cmd.box_shadow.color);
-        scene.fill_path(&cmd.box_shadow.path);
-        scene.set_transform(cmd.transform);
-
-        scene.set_blend_mode(BlendMode::new(Mix::Normal, Compose::DestOut));
-        scene.set_paint(Color::WHITE);
-        scene.fill_path(&cmd.box_shadow.outline);
-        scene.set_blend_mode(BlendMode::new(Mix::Normal, Compose::SrcOver));
-
-        scene.pop_layer();
+    fn size(&self) -> (u16, u16) {
+        (self.width(), self.height())
     }
-}
 
-fn draw_circle_outline(scene: &mut Scene, cmd: &DrawCircleOutlineCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_stroke(Stroke::new(cmd.thickness as f64));
-    scene.set_paint(brush_to_paint(cmd.circle.bounding_box(), &cmd.outline_brush));
-    scene.stroke_path(&cmd.circle.to_kurbo().to_path(TOLERANCE));
-}
+    fn fill(&mut self, draw: FillDraw<'_>) {
+        self.fill(draw);
+    }
 
-fn draw_rect_outline(scene: &mut Scene, cmd: &DrawRectOutlineCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_stroke(Stroke::new(cmd.thickness));
-    scene.set_paint(brush_to_paint(cmd.rect, &cmd.outline_brush));
-    scene.stroke_rect(&cmd.rect.to_kurbo());
-}
+    fn stroke(&mut self, draw: StrokeDraw<'_>) {
+        self.stroke(draw);
+    }
 
-fn push_layer(cmd: &PushLayerCmd, scene: &mut Scene) {
-    match cmd {
-        PushLayerCmd::BezPath(path, transform) => {
-            scene.set_transform(*transform);
-            scene.push_layer(Some(path), None, None, None, None);
-        }
-        PushLayerCmd::Rect(rect, transform) => {
-            scene.set_transform(*transform);
-            let clip_path = &rect.to_kurbo().into_path(0.1);
-            scene.push_layer(Some(clip_path), None, None, None, None);
-        }
-    };
-}
+    fn push_layer(&mut self, layer: Layer<'_>, transform: Affine) {
+        self.push_layer(layer, transform);
+    }
 
-fn pop_layer(scene: &mut Scene) {
-    scene.pop_layer();
-}
+    fn pop_layer(&mut self) {
+        self.pop_layer();
+    }
 
-fn draw_filled_bez_path(cmd: &FillBezPathCmd, scene: &mut Scene) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(
-        Rectangle::from_kurbo(cmd.path.bounding_box()),
-        &cmd.brush,
-    ));
-    scene.fill_path(&cmd.path);
-}
-
-fn draw_stroked_bez_path(cmd: &StrokeBezPathCmd, scene: &mut Scene) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(
-        Rectangle::from_kurbo(cmd.path.bounding_box()),
-        &cmd.brush,
-    ));
-    scene.stroke_path(&cmd.path);
+    fn text(&mut self, draw: &TextDraw, resources: &mut Resources, window: &Rectangle) {
+        draw_text(draw, self, resources, window);
+    }
 }

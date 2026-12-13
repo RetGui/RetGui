@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
@@ -7,19 +7,21 @@ use gummy::NodeId;
 
 use retgui_logging::info;
 
+use retgui_primitives::ResourceId;
 use retgui_primitives::geometry::Size;
 
+use retgui_resource_manager::ResourceManager;
 use retgui_resource_manager::resource_type::ResourceType;
-use retgui_resource_manager::{ResourceId, ResourceManager};
 
 use retgui_runtime::RetGuiRuntime;
+use retgui_runtime::sync::oneshot::{self, error::TryRecvError};
 
 #[cfg(all(feature = "audio", target_arch = "wasm32"))]
 use web_time::{Duration, Instant};
 
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, Ime, KeyEvent, MouseScrollDelta, PointerKind, WindowEvent};
-use winit::event_loop::ActiveEventLoop;
+use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
 
 use crate::RetGuiOptions;
 use crate::accessibility::ACCESS_TREE;
@@ -32,7 +34,6 @@ use crate::window_manager::WindowManager;
 thread_local! {
     pub(crate) static ELEMENTS: RefCell<ElementIdMap> = RefCell::new(ElementIdMap::new());
     pub(crate) static PENDING_RESOURCES: RefCell<VecDeque<(ResourceId, ResourceType)>> = const { RefCell::new(VecDeque::new()) };
-    pub(crate) static IN_PROGRESS_RESOURCES: RefCell<VecDeque<(ResourceId, ResourceType)>> = const { RefCell::new(VecDeque::new()) };
     pub(crate) static FOCUS: RefCell<Option<Weak<RefCell<dyn ElementInternals>>>> = RefCell::new(None);
     pub(crate) static WINDOW_MANAGER: RefCell<WindowManager> = RefCell::new(WindowManager::new());
     pub(crate) static GUMMY_TREE: RefCell<GummyTree> = RefCell::new(GummyTree::new());
@@ -48,6 +49,8 @@ pub struct App {
     ///
     /// The resource manager is responsible for loading, caching, and providing access to resources.
     pub(crate) resource_manager: Arc<ResourceManager>,
+    resource_loads: HashMap<(ResourceId, ResourceType), oneshot::Receiver<bool>>,
+    resource_wake: Option<EventLoopProxy>,
 
     pub(crate) runtime: RetGuiRuntime,
 
@@ -73,6 +76,8 @@ impl App {
         Self {
             text_context,
             resource_manager,
+            resource_loads: HashMap::new(),
+            resource_wake: None,
             reload_fonts: false,
             clipboard: Default::default(),
             runtime,
@@ -181,6 +186,7 @@ impl App {
 
     pub fn on_resume(&mut self, event_loop: Option<&dyn ActiveEventLoop>) {
         self.active = true;
+        self.resource_wake = event_loop.map(|event_loop| event_loop.create_proxy());
         self.setup_text_context();
 
         // A custom window factory can register more windows while running.
@@ -250,18 +256,14 @@ impl App {
 
     fn process_resources(&mut self) {
         let mut resource_loaded = false;
-        IN_PROGRESS_RESOURCES.with_borrow_mut(|in_progress| {
-            in_progress.retain(|(resource_id, resource_type)| {
-                if !self.resource_manager.contains(resource_id) {
-                    return true;
-                }
-
+        self.resource_loads.retain(|(_, kind), result| match result.try_recv() {
+            Err(TryRecvError::Empty) => true,
+            Err(TryRecvError::Closed) | Ok(false) => false,
+            Ok(true) => {
                 resource_loaded = true;
-                if *resource_type == ResourceType::Font {
-                    self.reload_fonts = true;
-                }
+                self.reload_fonts |= *kind == ResourceType::Font;
                 false
-            });
+            }
         });
 
         if resource_loaded {
@@ -382,19 +384,29 @@ impl App {
     }
 
     pub fn update_resources(&mut self) {
+        if PENDING_RESOURCES.with_borrow(VecDeque::is_empty) {
+            return;
+        }
+        self.process_resources();
         PENDING_RESOURCES.with_borrow_mut(|pending_resources| {
-            IN_PROGRESS_RESOURCES.with_borrow_mut(|in_progress| {
-                for (resource, resource_type) in pending_resources.drain(..) {
-                    if self.resource_manager.contains(&resource)
-                        || in_progress.contains(&(resource.clone(), resource_type.clone()))
-                    {
-                        continue;
-                    }
-                    self.resource_manager
-                        .async_download_resource(resource.clone(), &resource_type);
-                    in_progress.push_back((resource, resource_type));
+            for key in pending_resources.drain(..) {
+                if self.resource_manager.contains(&key.0) || self.resource_loads.contains_key(&key) {
+                    continue;
                 }
-            });
+                let manager = Arc::clone(&self.resource_manager);
+                let wake = self.resource_wake.clone();
+                let (id, kind) = key.clone();
+                let (sender, result) = oneshot::channel();
+                self.resource_loads.insert(key, result);
+                self.runtime.handle().spawn(async move {
+                    let loaded = manager.load_resource(id, kind).await;
+                    if sender.send(loaded).is_ok()
+                        && let Some(proxy) = wake
+                    {
+                        proxy.wake_up();
+                    }
+                });
+            }
         });
     }
 

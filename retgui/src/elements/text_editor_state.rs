@@ -11,8 +11,7 @@ use parley::{Affinity, BoundingBox, ContentWidths, Cursor, Selection};
 
 use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Point, Rectangle};
-
-use retgui_renderer::text_renderer_data::TextRender;
+use retgui_primitives::text::TextRender;
 
 #[cfg(target_arch = "wasm32")]
 use web_time::{Duration, Instant};

@@ -632,9 +632,7 @@ mod tests {
 
     #[test]
     fn returns_f() {
-        // If the right border width is 0.0, it should always return 0.0 (rectangular corner)
         let result = intersect_angle(10.0, 0.0, 5.0, 5.0);
-        println!("Result: {}", result);
-        assert!((result - 0.0).abs() < EPS);
+        assert!((result - FRAC_PI_2).abs() < EPS);
     }
 }

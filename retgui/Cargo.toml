@@ -11,7 +11,6 @@ repository = "https://github.com/RetGui/retgui"
 [features]
 audio = ["dep:maudio", "dep:windows"]
 video = [
-    "retgui_renderer/video",
     "dep:cc",
     "dep:pkg-config",
     "dep:tempfile",
@@ -176,11 +175,6 @@ optional = true
 [[test]]
 name = "animation"
 path = "tests/animation.rs"
-required-features = ["integration_tests"]
-
-[[test]]
-name = "content_sizing"
-path = "tests/content_sizing.rs"
 required-features = ["integration_tests"]
 
 [[test]]

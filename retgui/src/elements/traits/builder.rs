@@ -110,18 +110,6 @@ pub(crate) trait ElementBuilder: Sized {
         self
     }
 
-    #[cfg(test)]
-    fn outline_color_all(self, value: Color) -> Self {
-        self.element().set_outline_color_all(value);
-        self
-    }
-
-    #[cfg(test)]
-    fn outline_width_all(self, value: Unit) -> Self {
-        self.element().set_outline_width_all(value);
-        self
-    }
-
     fn border_radius_all(self, value: (f32, f32)) -> Self {
         self.element().set_border_radius_all(value);
         self

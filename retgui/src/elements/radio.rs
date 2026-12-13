@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use issho::{AccessEvent, IsshoError, SelectionData, SelectionGroupItem};
 
-use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Affine, Circle, TrblRectangle};
+use retgui_primitives::{FillDraw, Stroke, StrokeDraw};
 
 use retgui_renderer::RenderList;
 
@@ -151,31 +151,18 @@ impl ElementInternals for RadioInner {
         self.draw_borders(render_list, _scale_factor);
         self.maybe_start_layer(render_list, _scale_factor);
 
-        let container_transform = render_list.get_transform();
-        let scroll_y = self.element_data.scroll().scroll_y() as f64 * _scale_factor;
-        render_list.set_transform(container_transform * Affine::translate((0.0, -scroll_y)));
-
         if !self.hide_radio {
-            if self.is_selected() {
-                render_list.draw_circle_outline(
-                    self.circle.scale(_scale_factor),
-                    Brush::Color(rgb(0, 100, 255)),
-                    _scale_factor as f32,
-                );
-                render_list.draw_circle(
-                    self.circle.expand(-4.0).scale(_scale_factor),
-                    Brush::Color(rgb(0, 100, 255)),
-                );
-            } else {
-                render_list.draw_circle_outline(
-                    self.circle.scale(_scale_factor),
-                    Brush::Color(rgb(150, 150, 150)),
-                    _scale_factor as f32,
-                );
+            let scroll_y = self.element_data.scroll().scroll_y() as f64 * _scale_factor;
+            let transform = Affine::translate((0.0, -scroll_y));
+            let selected = self.is_selected();
+            let color = if selected { rgb(0, 100, 255) } else { rgb(150, 150, 150) };
+            let outline = StrokeDraw::new(self.circle.scale(_scale_factor), Stroke::new(_scale_factor), color);
+            render_list.stroke(outline.with_transform(transform));
+            if selected {
+                let dot = self.circle.expand(-4.0).scale(_scale_factor);
+                render_list.fill(FillDraw::new(dot, color).with_transform(transform));
             }
         }
-
-        render_list.set_transform(container_transform);
 
         self.draw_children(render_list, resource_manager, _scale_factor, _text_context);
         self.maybe_end_layer(render_list);

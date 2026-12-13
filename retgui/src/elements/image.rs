@@ -4,10 +4,11 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
+use retgui_primitives::{FillDraw, Paint, ResourceId};
 use retgui_renderer::RenderList;
 
+use retgui_resource_manager::ResourceManager;
 use retgui_resource_manager::resource_type::ResourceType;
-use retgui_resource_manager::{ResourceId, ResourceManager};
 
 use crate::app::{GUMMY_TREE, PENDING_RESOURCES};
 use crate::elements::element_data::ElementData;
@@ -88,7 +89,8 @@ impl ElementInternals for ImageInner {
         self.add_hit_testable(render_list, true, _scale_factor);
         self.draw_borders(render_list, _scale_factor);
         let content_rectangle = self.element_data.layout.local_box().content_rectangle();
-        render_list.draw_image(content_rectangle.scale(_scale_factor), self.resource_id.clone());
+        let paint = Paint::image(self.resource_id.clone());
+        render_list.fill(FillDraw::new(content_rectangle.scale(_scale_factor), paint));
         self.maybe_end_overlay(render_list);
     }
 }

@@ -4,11 +4,11 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::time::Duration;
 
-use retgui_primitives::Color;
 use retgui_primitives::geometry::{Rectangle, TrblRectangle};
+use retgui_primitives::text::TextScroll;
+use retgui_primitives::{Color, TextDraw};
 
 use retgui_renderer::RenderList;
-use retgui_renderer::text_renderer_data::TextScroll;
 
 use retgui_resource_manager::ResourceManager;
 
@@ -71,12 +71,6 @@ impl TextInput {
         self.inner.borrow_mut().disabled(disabled);
     }
 
-    #[cfg(feature = "markdown")]
-    pub(crate) fn disabled(self, disabled: bool) -> Self {
-        self.set_disabled(disabled);
-        self
-    }
-
     /// Returns whether the element is disabled.
     pub fn get_disabled(&self) -> bool {
         self.inner.borrow().disabled
@@ -97,21 +91,9 @@ impl TextInput {
         self.inner.borrow_mut().set_text(text);
     }
 
-    #[cfg(feature = "markdown")]
-    pub(crate) fn text(self, text: &str) -> Self {
-        self.set_text(text);
-        self
-    }
-
     /// Styles the text along ranges.
     pub fn set_ranged_styles(&self, ranged_styles: RangedStyles) {
         self.inner.borrow_mut().set_ranged_styles(ranged_styles);
-    }
-
-    #[cfg(feature = "markdown")]
-    pub(crate) fn ranged_styles(self, ranged_styles: RangedStyles) -> Self {
-        self.set_ranged_styles(ranged_styles);
-        self
     }
 
     /// Returns the ranged styles.
@@ -260,13 +242,13 @@ impl ElementInternals for TextInputInner {
             let viewport = viewport.scale(scale_factor);
             let mut origin = viewport.position();
             origin.x -= self.scroll_x as f64 * scale_factor;
-            render_list.draw_text_at(
-                text_render,
-                viewport,
-                origin,
-                text_scroll,
-                self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible(),
-                true,
+            let show_cursor =
+                self.is_focused() && self.state.editor().raw_selection().is_collapsed() && self.state.cursor_visible();
+            render_list.draw_text(
+                TextDraw::new(text_render, viewport)
+                    .with_origin(origin)
+                    .with_scroll(text_scroll)
+                    .with_cursor(show_cursor),
             );
         }
 

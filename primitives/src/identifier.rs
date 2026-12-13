@@ -2,11 +2,11 @@ use std::fmt::Display;
 use std::hash::{Hash, Hasher};
 use std::mem::discriminant;
 use std::path::PathBuf;
-use std::{fmt, fs, ptr};
+use std::{fmt, ptr};
 
 #[cfg(feature = "http_client")]
-use crate::ResourceId::Url;
-use crate::ResourceId::{File, StaticBytes};
+use ResourceId::Url;
+use ResourceId::{File, StaticBytes};
 
 #[derive(Clone, Debug, Eq)]
 pub enum ResourceId {
@@ -55,35 +55,4 @@ static DUMMY_BYTES: [u8; 0] = [0u8; 0];
 
 impl ResourceId {
     pub const DUMMY: ResourceId = ResourceId::StaticBytes(&DUMMY_BYTES);
-
-    pub async fn fetch_data_from_resource_id(&self) -> Option<Vec<u8>> {
-        match self {
-            #[cfg(feature = "http_client")]
-            Url(url) => {
-                let res = reqwest::get(url).await;
-
-                if let Ok(data) = res {
-                    if !data.status().is_success() {
-                        //tracing::warn!("Failed to fetch the resource from {}, Status: {}", url, data.status());
-                        return None;
-                    }
-
-                    let bytes = data.bytes().await.ok();
-
-                    bytes.map(|b| b.to_vec())
-                } else {
-                    None
-                }
-            }
-            File(path) => {
-                let file = fs::read(path);
-                if let Ok(data) = file {
-                    return Some(data);
-                }
-                //tracing::warn!("Failed to find the local file: {:?}", path.as_os_str().to_str());
-                None
-            }
-            StaticBytes(bytes) => Some(bytes.to_vec()),
-        }
-    }
 }

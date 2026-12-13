@@ -1245,8 +1245,7 @@ dependencies = [
 [[package]]
 name = "glifo"
 version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f12d45bbb0eaf85805a439703c636124b4e70d7a5b5ca97affac0171189c603"
+source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
 dependencies = [
  "bytemuck",
  "foldhash",
@@ -3621,6 +3620,7 @@ name = "retgui_primitives"
 version = "0.1.1"
 dependencies = [
  "dpi 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "image",
  "kurbo",
  "peniko",
  "smallvec",
@@ -3651,6 +3651,7 @@ dependencies = [
  "jiff",
  "reqwest",
  "retgui_logging",
+ "retgui_primitives",
  "retgui_runtime",
  "tinyvg-rs",
 ]
@@ -4780,8 +4781,7 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 [[package]]
 name = "vello_common"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "174bb29766b3db7ed643b6355331752d1efc22c196f809120a963dd9d4ec0764"
+source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
 dependencies = [
  "bytemuck",
  "etagere",
@@ -4798,8 +4798,7 @@ dependencies = [
 [[package]]
 name = "vello_cpu"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae9fbd409e3130cedb84ba0ffbd473e41d2031698520faa053bcafd2bfe4fe5"
+source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
 dependencies = [
  "bytemuck",
  "fearless_simd",
@@ -4813,8 +4812,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e374f6044abd027edf2fffbccb74bb7de396ad94d748f0430a8e2b2639b1670"
+source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
 dependencies = [
  "bytemuck",
  "glifo",
@@ -4829,8 +4827,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu_shaders"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "938210dc843868b72aff78ad0c60689dfcecdcba8e931a751aaf070a3ac98a66"
+source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
 dependencies = [
  "naga",
  "wesl",

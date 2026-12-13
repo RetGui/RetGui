@@ -8,8 +8,8 @@ use gummy::{AvailableSpace, Size};
 
 use parley::{AlignmentOptions, ContentWidths, Selection};
 
-use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Point, Rectangle, Vec2};
+use retgui_primitives::{Brush, TextDraw};
 
 use retgui_renderer::RenderList;
 
@@ -238,12 +238,9 @@ impl ElementInternals for TextInner {
         self.add_hit_testable(render_list, true, _scale_factor);
         let content_rectangle = self.element_data.layout.local_box().content_rectangle();
         self.draw_borders(render_list, _scale_factor);
+        let text = self.state.text_render.as_ref().unwrap();
         render_list.draw_text(
-            self.state.text_render.as_ref().unwrap(),
-            content_rectangle.scale(_scale_factor),
-            None,
-            false,
-            self.state.use_glyph_cache,
+            TextDraw::new(text, content_rectangle.scale(_scale_factor)).with_glyph_cache(self.state.use_glyph_cache),
         );
         self.maybe_end_overlay(render_list);
     }

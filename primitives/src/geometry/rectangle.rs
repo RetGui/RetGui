@@ -97,6 +97,7 @@ impl Rectangle {
         self.x
     }
 
+    #[inline]
     pub fn to_kurbo(&self) -> kurbo::Rect {
         kurbo::Rect::new(self.x as f64, self.y as f64, self.right() as f64, self.bottom() as f64)
     }
@@ -136,8 +137,8 @@ impl Rectangle {
         Rectangle::new(
             self.x - radius,
             self.y - radius,
-            self.width + radius,
-            self.height + radius,
+            self.width + 2.0 * radius,
+            self.height + 2.0 * radius,
         )
     }
 }

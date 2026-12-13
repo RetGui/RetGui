@@ -1,7 +1,7 @@
 use peniko::kurbo::{Affine, Line};
 
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::Rectangle;
+use crate::Brush;
+use crate::geometry::Rectangle;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TextScroll {
@@ -39,11 +39,8 @@ pub struct TextRenderLine {
 #[derive(Clone, Debug)]
 pub struct TextRenderItem {
     pub brush: Brush,
-    #[allow(dead_code)]
     pub underline: Option<TextRenderItemLine>,
-    #[allow(dead_code)]
     pub strikethrough: Option<TextRenderItemLine>,
-    #[allow(dead_code)]
     pub glyph_transform: Option<Affine>,
     pub font_size: f32,
     pub normalized_coords: Vec<i16>,
@@ -54,9 +51,7 @@ pub struct TextRenderItem {
 #[derive(Clone, Debug)]
 pub struct TextRenderItemLine {
     pub brush: Brush,
-    #[allow(dead_code)]
     pub line: Line,
-    #[allow(dead_code)]
     pub width: f32,
 }
 

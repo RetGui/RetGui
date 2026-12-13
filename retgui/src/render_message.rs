@@ -13,17 +13,17 @@ use retgui_resource_manager::ResourceManager;
 use crate::perf_stats::FrameStats;
 
 pub(crate) struct RenderBuffers {
-    slots: Mutex<[Option<RenderList>; 2]>,
+    slots: Mutex<[Option<Box<RenderList>>; 2]>,
 }
 
 impl RenderBuffers {
     pub(crate) fn new() -> Self {
         Self {
-            slots: Mutex::new(std::array::from_fn(|_| Some(RenderList::new()))),
+            slots: Mutex::new(std::array::from_fn(|_| Some(Box::default()))),
         }
     }
 
-    pub(crate) fn acquire(&self) -> Option<(usize, RenderList)> {
+    pub(crate) fn acquire(&self) -> Option<(usize, Box<RenderList>)> {
         let mut slots = self.slots.lock().unwrap();
         let index = slots.iter().position(Option::is_some)?;
         Some((index, slots[index].take().unwrap()))
@@ -38,7 +38,7 @@ impl RenderBuffers {
         self.slots.lock().unwrap().iter().all(Option::is_some)
     }
 
-    pub(crate) fn recycle(&self, index: usize, mut list: RenderList) {
+    pub(crate) fn recycle(&self, index: usize, mut list: Box<RenderList>) {
         list.clear();
         self.slots.lock().unwrap()[index] = Some(list);
     }
@@ -53,7 +53,12 @@ pub enum RenderMessage {
     /// Set the render thread's resource manager.
     SetResourceManager(Arc<ResourceManager>),
     /// Render a frame.
-    DoRender(usize, RenderList, FrameRequest, retgui_primitives::geometry::Size<f32>),
+    DoRender(
+        usize,
+        Box<RenderList>,
+        FrameRequest,
+        retgui_primitives::geometry::Size<f32>,
+    ),
     /// Control Vsync.
     SetVsync(bool),
     /// Take a screenshot.

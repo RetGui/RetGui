@@ -11,11 +11,11 @@ use maudio::engine::Engine;
 use maudio::sound::Sound;
 use maudio::sound::notifier::EndNotifier;
 
-use retgui_primitives::brush::Brush;
+use retgui_primitives::{Brush, ResourceId};
 
 use retgui_renderer::RenderList;
 
-use retgui_resource_manager::{ResourceId, ResourceManager};
+use retgui_resource_manager::ResourceManager;
 
 use retgui_runtime::RetGuiRuntime;
 use retgui_runtime::time::sleep;

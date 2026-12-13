@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 use gummy::AvailableSpace;
 
-use retgui_primitives::brush::Brush;
 use retgui_primitives::geometry::{Rectangle, Size};
+use retgui_primitives::text::TextRender;
+use retgui_primitives::{Brush, FillDraw, Stroke, StrokeDraw, TextDraw};
 
 use retgui_renderer::RenderList;
-use retgui_renderer::text_renderer_data::TextRender;
 
 #[cfg(target_arch = "wasm32")]
 use web_time::{Duration, Instant};
@@ -177,16 +177,14 @@ impl PerfStats {
             FPS_OVERLAY_MARGIN,
             text_size.width + FPS_OVERLAY_PADDING_X * 2.0,
             text_size.height + FPS_OVERLAY_PADDING_Y * 2.0,
-        );
-        render_list.draw_rect(
-            panel.scale(scale_factor),
-            Brush::Color(Color::from_rgba8(16, 16, 18, 215)),
-        );
-        render_list.draw_rect_outline(
-            panel.scale(scale_factor),
-            Brush::Color(Color::from_rgba8(255, 255, 255, 70)),
-            scale_factor,
-        );
+        )
+        .scale(scale_factor);
+        render_list.fill(FillDraw::new(panel, Color::from_rgba8(16, 16, 18, 215)));
+        render_list.stroke(StrokeDraw::new(
+            panel,
+            Stroke::new(scale_factor),
+            Color::from_rgba8(255, 255, 255, 70),
+        ));
 
         let text_rect = Rectangle::new(
             FPS_OVERLAY_MARGIN + FPS_OVERLAY_PADDING_X,
@@ -194,7 +192,7 @@ impl PerfStats {
             text_size.width,
             text_size.height,
         );
-        render_list.draw_text(&self.text_data, text_rect.scale(scale_factor), None, false, true);
+        render_list.draw_text(TextDraw::new(&self.text_data, text_rect.scale(scale_factor)));
         render_list.end_overlay();
     }
 

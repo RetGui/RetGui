@@ -2,9 +2,9 @@ use gummy::NodeId;
 
 use retgui_primitives::geometry::borders::{BOTTOM, CssRoundedRect, LEFT, RIGHT, TOP};
 use retgui_primitives::geometry::{Affine, BezPath, Border, ElementBox, Margin, Padding, Point, Rectangle, Shape, Size, TrblRectangle, Vec2};
+use retgui_primitives::{BoxShadowDraw, Brush, FillDraw, Stroke, StrokeDraw};
 
-use retgui_renderer::render_command::DrawBoxShadow;
-use retgui_renderer::{Brush, RenderList};
+use retgui_renderer::RenderList;
 
 use crate::Color;
 use crate::elements::scrollable::ScrollState;
@@ -61,7 +61,6 @@ enum BezPathOrRect {
 struct ComputedBoxShadow {
     pub inset: bool,
     pub shape: BezPathOrRect,
-    pub offset: Vec2,
     pub blur_radius: f64,
     pub color: Color,
 }
@@ -339,6 +338,8 @@ impl Layout {
 
     fn apply_box_shadows(&mut self, scale_factor: f64, border_radius: [(f32, f32); 4]) {
         let scale_transform = Affine::scale(scale_factor);
+        let shadow_transform =
+            |shadow: &BoxShadow| scale_transform * Affine::translate((shadow.offset_x, shadow.offset_y));
         let box_shadows = &self.cache_border_spec.as_ref().unwrap().box_shadows;
         match &self.computed_border {
             ComputedBorder::CssComputed(css_rect) => {
@@ -353,9 +354,7 @@ impl Layout {
                     border_box: self.local_box().border_rectangle().scale(scale_factor),
                 };
                 for box_shadow in box_shadows {
-                    let offset = Vec2::new(box_shadow.offset_x, box_shadow.offset_y);
-
-                    if box_shadow.inset {
+                    let mut shape = if box_shadow.inset {
                         let element_rect = self.local_box();
                         let borders = element_rect.border;
                         let inset_css_rect = CssRoundedRect::new(
@@ -376,28 +375,17 @@ impl Layout {
                                 )
                             }),
                         );
-                        let mut inset_rect_outline = inset_css_rect.get_outline();
-                        inset_rect_outline.apply_affine(Affine::translate(offset));
-                        inset_rect_outline.apply_affine(scale_transform);
-                        cache_box_shadows.box_shadows.push(ComputedBoxShadow {
-                            inset: box_shadow.inset,
-                            shape: BezPathOrRect::BezPath(inset_rect_outline),
-                            offset: offset * scale_factor,
-                            blur_radius: box_shadow.blur_radius * scale_factor,
-                            color: box_shadow.color,
-                        })
+                        inset_css_rect.get_outline()
                     } else {
-                        let mut shape = css_rect.css_rect.get_outline_with_radius(box_shadow.spread_radius);
-                        shape.apply_affine(Affine::translate(offset));
-                        shape.apply_affine(scale_transform);
-                        cache_box_shadows.box_shadows.push(ComputedBoxShadow {
-                            inset: box_shadow.inset,
-                            shape: BezPathOrRect::BezPath(shape),
-                            offset: offset * scale_factor,
-                            blur_radius: box_shadow.blur_radius * scale_factor,
-                            color: box_shadow.color,
-                        })
-                    }
+                        css_rect.css_rect.get_outline_with_radius(box_shadow.spread_radius)
+                    };
+                    shape.apply_affine(shadow_transform(box_shadow));
+                    cache_box_shadows.box_shadows.push(ComputedBoxShadow {
+                        inset: box_shadow.inset,
+                        shape: BezPathOrRect::BezPath(shape),
+                        blur_radius: box_shadow.blur_radius * scale_factor,
+                        color: box_shadow.color,
+                    });
                 }
                 self.cache_box_shadows = Some(cache_box_shadows);
             }
@@ -413,15 +401,13 @@ impl Layout {
                 };
                 for box_shadow in box_shadows {
                     let radius_modifier = if box_shadow.inset { -1.0 } else { 1.0 };
-                    let offset = Vec2::new(box_shadow.offset_x, box_shadow.offset_y);
                     cache_box_shadows.box_shadows.push(ComputedBoxShadow {
                         inset: box_shadow.inset,
                         shape: BezPathOrRect::Rect(
                             outline
                                 .expand((box_shadow.spread_radius * radius_modifier) as f32)
-                                .scale(scale_factor),
+                                .apply_transform(shadow_transform(box_shadow)),
                         ),
-                        offset: offset * scale_factor,
                         blur_radius: box_shadow.blur_radius * scale_factor,
                         color: box_shadow.color,
                     })
@@ -458,9 +444,9 @@ impl Layout {
                     continue;
                 }
 
-                render_list.draw_outset_box_shadow(DrawBoxShadow {
+                render_list.draw_box_shadow(BoxShadowDraw {
                     inset: false,
-                    offset: shadow.offset,
+                    transform: Affine::IDENTITY,
                     outline: cache_box_shadows.outline.to_path(),
                     path: shadow.shape.to_path(),
                     blur_radius: shadow.blur_radius,
@@ -487,7 +473,7 @@ impl Layout {
             ComputedBorder::Simple => {
                 if !matches!(&background_color, Brush::Color(color) if color.components[3] == 0.0) {
                     let padding_rect = self.local_box().padding_rectangle().scale(scale_factor);
-                    render_list.draw_rect(padding_rect, background_color);
+                    render_list.fill(FillDraw::new(padding_rect, background_color));
                 }
 
                 // Draw a simple border
@@ -496,11 +482,8 @@ impl Layout {
 
                 if thickness != 0.0 && border_color.components[3] != 0.0 {
                     let border_rect = self.local_box().border_rectangle().scale(scale_factor);
-                    render_list.draw_rect_outline(
-                        border_rect,
-                        Brush::Color(border_color),
-                        thickness as f64 * scale_factor,
-                    );
+                    let stroke = Stroke::new(thickness as f64 * scale_factor);
+                    render_list.stroke(StrokeDraw::new(border_rect, stroke, border_color));
                 }
             }
             ComputedBorder::CssComputed(computed_border) => {
@@ -519,9 +502,9 @@ impl Layout {
                     continue;
                 }
 
-                render_list.draw_outset_box_shadow(DrawBoxShadow {
+                render_list.draw_box_shadow(BoxShadowDraw {
                     inset: true,
-                    offset: shadow.offset,
+                    transform: Affine::IDENTITY,
                     outline: cache_box_shadows.inline.to_path(),
                     path: shadow.shape.to_path(),
                     blur_radius: shadow.blur_radius,
@@ -544,20 +527,13 @@ pub(crate) fn draw_borders_generic(
     side_colors: [Color; 4],
     bg_brush: Brush,
 ) {
-    if let Brush::Color(bg_color) = bg_brush {
-        if bg_color.components[3] != 0.0 {
-            let background_path = computed_border.background.clone();
-            render_list.fill_bez_path(background_path, Brush::Color(bg_color));
-        }
-    } else {
-        let background_path = computed_border.background.clone();
-        render_list.fill_bez_path(background_path, bg_brush);
+    if !matches!(&bg_brush, Brush::Color(color) if color.components[3] == 0.0) {
+        render_list.fill(FillDraw::new(computed_border.background.clone(), bg_brush));
     }
 
     for (side_index, side) in computed_border.sides.iter().enumerate() {
         if let Some(side) = side {
-            let side = side.clone();
-            render_list.fill_bez_path(side, Brush::Color(side_colors[side_index]));
+            render_list.fill(FillDraw::new(side.clone(), side_colors[side_index]));
         }
     }
 }
@@ -585,8 +561,10 @@ mod tests {
 
     #[test]
     fn offscreen_box_checks_the_text_viewport_and_window_edges() {
-        let mut layout = Layout::default();
-        layout.computed_border = ComputedBorder::Simple;
+        let mut layout = Layout {
+            computed_border: ComputedBorder::Simple,
+            ..Layout::default()
+        };
         layout.computed_box.size = Size::new(10.0, 10.0);
         let mut list = RenderList::new();
         list.set_cull(Some(Rectangle::new(0.0, 0.0, 20.0, 20.0)));

@@ -1,18 +1,10 @@
-use std::sync::Arc;
+use peniko::kurbo::Rect;
+use peniko::{BlendMode, Style};
 
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
+use retgui_primitives::geometry::{Affine, Rectangle};
+use retgui_primitives::{BoxShadowDraw, Color, DrawShape, FillDraw, Paint, PaintBrush, StrokeDraw, TextDraw};
 
-use retgui_resource_manager::ResourceId;
-#[cfg(feature = "video")]
-use retgui_resource_manager::image::ImageResource;
-
-#[cfg(feature = "video")]
-use crate::render_command::DrawImageFrameCmd;
-
-use crate::render_command::{BoxShadowCmd, DrawBoxShadow, DrawCircleCmd, DrawCircleOutlineCmd, DrawImageCmd, DrawRectCmd, DrawRectOutlineCmd, DrawTextCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
-use crate::text_renderer_data::{TextRender, TextScroll};
-use crate::{HitTestTargets, RenderCommand, TargetItem};
+use crate::{HitTestTargets, PaintHandle, RecordedPaint, RecordedPath, RenderCommand, SceneData, TargetItem};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RenderLayer {
@@ -28,6 +20,8 @@ impl RenderLayer {
 pub struct RenderList {
     active_layer: RenderLayer,
     commands: [Vec<RenderCommand>; RenderLayer::COUNT],
+    data: SceneData,
+    pub(crate) needs_backdrop: bool,
     pub targets: HitTestTargets,
     pub cull: Option<Rectangle>,
     pub transform: Affine,
@@ -49,6 +43,8 @@ impl RenderList {
             active_layer: RenderLayer::Normal,
             targets: HitTestTargets::default(),
             commands: Default::default(),
+            data: SceneData::default(),
+            needs_backdrop: false,
             cull: None,
             transform: Affine::IDENTITY,
             current_clip: None,
@@ -62,6 +58,8 @@ impl RenderList {
         for commands in &mut self.commands {
             commands.clear();
         }
+        self.data.clear();
+        self.needs_backdrop = false;
         self.active_layer = RenderLayer::Normal;
         self.transform = Affine::IDENTITY;
         self.clip_stack.clear();
@@ -88,50 +86,133 @@ impl RenderList {
     /// Tests a physical rectangle in the current local coordinate system against the window.
     #[inline(always)]
     pub fn culls_rect(&self, rect: Rectangle) -> bool {
+        self.culls_bounds(self.transform, || rect.to_kurbo())
+    }
+
+    #[inline]
+    fn culls_bounds(&self, transform: Affine, bounds: impl FnOnce() -> Rect) -> bool {
         let Some(window) = self.cull else { return false };
-        let bounds = self.transform.transform_rect_bbox(rect.to_kurbo());
-        !bounds.overlaps(window.to_kurbo())
-    }
-
-    pub fn draw_circle(&mut self, circle: Circle, brush: Brush) {
-        let transform = self.get_transform();
-        if self.culls_rect(circle.bounding_box()) {
-            return;
-        }
-
-        self.record(RenderCommand::DrawCircle(DrawCircleCmd {
-            circle,
-            brush,
-            transform,
-        }));
-    }
-
-    pub fn draw_circle_outline(&mut self, circle: Circle, outline_brush: Brush, thickness: f32) {
-        let transform = self.get_transform();
-        if self.culls_rect(circle.bounding_box()) {
-            return;
-        }
-
-        self.record(RenderCommand::DrawCircleOutline(DrawCircleOutlineCmd {
-            circle,
-            outline_brush,
-            thickness,
-            transform,
-        }));
+        !Self::world_bounds(transform, bounds()).overlaps(window.to_kurbo())
     }
 
     #[inline(always)]
-    pub fn draw_rect(&mut self, rect: Rectangle, brush: Brush) {
-        let transform = self.get_transform();
-        if self.culls_rect(rect) {
+    fn world_bounds(transform: Affine, rect: Rect) -> Rect {
+        if let [sx, 0.0, 0.0, sy, tx, ty] = transform.as_coeffs() {
+            Rect::new(
+                sx * rect.x0 + tx,
+                sy * rect.y0 + ty,
+                sx * rect.x1 + tx,
+                sy * rect.y1 + ty,
+            )
+            .abs()
+        } else {
+            transform.transform_rect_bbox(rect)
+        }
+    }
+
+    #[inline]
+    fn draw_transform(&self, local: Affine) -> Affine {
+        if local == Affine::IDENTITY {
+            self.transform
+        } else {
+            self.transform * local
+        }
+    }
+
+    #[inline(always)]
+    pub fn fill(&mut self, draw: FillDraw) {
+        let transform = self.draw_transform(draw.transform);
+        if let DrawShape::Rect(rect) = draw.shape
+            && draw.aliasing_threshold.is_none()
+            && let [_, 0.0, 0.0, _, _, _] = transform.as_coeffs()
+        {
+            let bounds = Self::world_bounds(transform, rect);
+            if self.cull.is_some_and(|window| !bounds.overlaps(window.to_kurbo())) {
+                return;
+            }
+            let paint = match Self::solid_color(&draw.paint) {
+                Some(color) => PaintHandle::Solid(color),
+                None => self.index_paint(draw.paint, transform, rect.abs()),
+            };
+            self.record(RenderCommand::Rect {
+                rect: bounds,
+                paint,
+            });
             return;
         }
-
-        self.record(RenderCommand::DrawRect(DrawRectCmd {
-            rect,
-            brush,
+        if self.culls_bounds(transform, || draw.shape.bounds()) {
+            return;
+        }
+        self.record_path(
+            draw.shape,
+            Style::Fill(draw.fill_rule),
             transform,
-        }));
+            draw.aliasing_threshold,
+            draw.paint,
+        );
+    }
+
+    #[inline]
+    pub fn stroke(&mut self, draw: StrokeDraw) {
+        let transform = self.draw_transform(draw.transform);
+        if self.culls_bounds(transform, || draw.cull_bounds()) {
+            return;
+        }
+        self.record_path(
+            draw.shape,
+            Style::Stroke(draw.stroke),
+            transform,
+            draw.aliasing_threshold,
+            draw.paint,
+        );
+    }
+
+    #[inline]
+    fn solid_color(paint: &Paint) -> Option<Color> {
+        match paint.brush {
+            PaintBrush::Solid(color) if paint.blend_mode == BlendMode::default() => Some(color),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    fn index_paint(&mut self, paint: Paint, rect_transform: Affine, bounds: Rect) -> PaintHandle {
+        self.needs_backdrop |= paint.blend_mode != BlendMode::default();
+        let index = self.data.paints.len();
+        self.data.paints.push(RecordedPaint {
+            paint,
+            bounds,
+            rect_transform,
+        });
+        PaintHandle::Indexed(index)
+    }
+
+    fn record_path(
+        &mut self,
+        shape: DrawShape,
+        style: Style,
+        transform: Affine,
+        aliasing_threshold: Option<u8>,
+        paint: Paint,
+    ) {
+        let paint = match Self::solid_color(&paint) {
+            Some(color) => PaintHandle::Solid(color),
+            None => {
+                let bounds = match &style {
+                    Style::Fill(_) => shape.bounds(),
+                    Style::Stroke(stroke) => shape.bounds().inset(stroke.width.abs() * 0.5),
+                };
+                self.index_paint(paint, Affine::IDENTITY, bounds)
+            }
+        };
+        let path = self.data.paths.len();
+        self.data.paths.push(RecordedPath {
+            shape,
+            style,
+            transform,
+            aliasing_threshold,
+        });
+        self.record(RenderCommand::Path { path, paint });
     }
 
     #[inline(always)]
@@ -152,146 +233,30 @@ impl RenderList {
         self.targets.push(self.active_layer, TargetItem::new(id, bounding_box));
     }
 
-    #[inline(always)]
-    pub fn draw_rect_outline(&mut self, rect: Rectangle, outline_brush: Brush, thickness: f64) {
-        let transform = self.get_transform();
-        if self.culls_rect(rect) {
+    pub fn draw_text(&mut self, mut draw: TextDraw) {
+        draw.transform = self.draw_transform(draw.transform);
+        if self.culls_bounds(draw.transform, || draw.viewport.to_kurbo()) {
             return;
         }
-
-        self.record(RenderCommand::DrawRectOutline(DrawRectOutlineCmd {
-            rect,
-            outline_brush,
-            thickness,
-            transform,
-        }));
+        let index = self.data.text.len();
+        self.data.text.push(draw);
+        self.record(RenderCommand::Text(index));
     }
 
-    #[inline(always)]
-    pub fn fill_bez_path(&mut self, path: BezPath, brush: Brush) {
-        let transform = self.get_transform();
-        if should_cull_bez_path(&transform, &path, self.cull.as_ref()) {
-            return;
-        }
-
-        self.record(RenderCommand::FillBezPath(FillBezPathCmd {
-            path,
-            brush,
-            transform,
-        }));
-    }
-
-    #[inline(always)]
-    pub fn stroke_bez_path(&mut self, path: BezPath, brush: Brush) {
-        let transform = self.get_transform();
-        if should_cull_bez_path(&transform, &path, self.cull.as_ref()) {
-            return;
-        }
-
-        self.record(RenderCommand::StrokeBezPath(StrokeBezPathCmd {
-            path,
-            brush,
-            transform,
-        }));
-    }
-
-    #[inline(always)]
-    pub fn draw_text(
-        &mut self,
-        data: &Arc<TextRender>,
-        rect: Rectangle,
-        text_scroll: Option<TextScroll>,
-        show_cursor: bool,
-        use_glyph_cache: bool,
-    ) {
-        self.draw_text_at(data, rect, rect.position(), text_scroll, show_cursor, use_glyph_cache);
-    }
-
-    pub fn draw_text_at(
-        &mut self,
-        data: &Arc<TextRender>,
-        viewport: Rectangle,
-        origin: Point,
-        text_scroll: Option<TextScroll>,
-        show_cursor: bool,
-        use_glyph_cache: bool,
-    ) {
-        let transform = self.get_transform();
-        if self.culls_rect(viewport) {
-            return;
-        }
-
-        self.record(RenderCommand::DrawText(DrawTextCmd {
-            rect: Rectangle { x: origin.x as f32, y: origin.y as f32, ..viewport },
-            data: Arc::clone(data),
-            text_scroll,
-            show_cursor,
-            use_glyph_cache,
-            transform,
-        }));
-    }
-
-    #[inline(always)]
-    pub fn draw_image(&mut self, rect: Rectangle, resource_id: ResourceId) {
-        let transform = self.get_transform();
-        if self.culls_rect(rect) {
-            return;
-        }
-
-        self.record(RenderCommand::DrawImage(DrawImageCmd {
-            rect,
-            resource_id,
-            transform,
-        }));
-    }
-
-    #[cfg(feature = "video")]
-    pub fn draw_image_frame(&mut self, rect: Rectangle, image: &Arc<ImageResource>) {
-        let transform = self.get_transform();
-        if self.culls_rect(rect) {
-            return;
-        }
-
-        self.record(RenderCommand::DrawImageFrame(DrawImageFrameCmd {
-            rect,
-            image: Arc::clone(image),
-            transform,
-        }));
-    }
-
-    #[inline(always)]
-    pub fn push_layer(&mut self, rect: Rectangle) {
-        let transform = self.get_transform();
-        let world_rect = Rectangle::from_kurbo(transform.transform_rect_bbox(rect.to_kurbo()));
-        let previous_clip = self.current_clip;
-        let next_clip = match previous_clip {
-            Some(clip) => Some(
-                clip.intersection(&world_rect)
-                    .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
-            ),
-            None => Some(world_rect),
-        };
-        self.clip_stack.push(previous_clip);
-        self.current_clip = next_clip;
-
-        self.record(RenderCommand::PushLayer(PushLayerCmd::Rect(rect, transform)));
-    }
-
-    pub fn push_layer_with_bez_path(&mut self, path: BezPath) {
-        let transform = self.get_transform();
-        let world_rect = Rectangle::from_kurbo(transform.transform_rect_bbox(path.bounding_box()));
-        let previous_clip = self.current_clip;
-        let next_clip = match previous_clip {
-            Some(clip) => Some(
-                clip.intersection(&world_rect)
-                    .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
-            ),
-            None => Some(world_rect),
-        };
-        self.clip_stack.push(previous_clip);
-        self.current_clip = next_clip;
-
-        self.record(RenderCommand::PushLayer(PushLayerCmd::BezPath(path, transform)));
+    pub fn push_layer(&mut self, shape: impl Into<DrawShape>) {
+        let shape = shape.into();
+        let transform = self.transform;
+        let bounds = Rectangle::from_kurbo(transform.transform_rect_bbox(shape.bounds()));
+        self.clip_stack.push(self.current_clip);
+        self.current_clip = Some(match self.current_clip {
+            Some(clip) => clip
+                .intersection(&bounds)
+                .unwrap_or_else(|| Rectangle::new(0.0, 0.0, -1.0, -1.0)),
+            None => bounds,
+        });
+        let index = self.data.clips.len();
+        self.data.clips.push((shape, transform));
+        self.record(RenderCommand::PushLayer(index));
     }
 
     #[inline(always)]
@@ -308,7 +273,7 @@ impl RenderList {
     pub fn start_popup(&mut self) {
         self.start_overlay_layer(RenderLayer::Popup);
     }
-    
+
     pub fn clip_for_layer(&self, layer: RenderLayer) -> Option<Rectangle> {
         if layer > self.active_layer {
             self.cull
@@ -322,19 +287,16 @@ impl RenderList {
         self.current_clip = self.clip_for_layer(layer);
         self.active_layer = self.active_layer.max(layer);
     }
-    
+
     pub fn end_overlay(&mut self) {
         (self.active_layer, self.current_clip) = self.overlay_stack.pop().expect("renderer overlay stack underflow");
     }
 
-    #[inline(always)]
-    pub fn draw_outset_box_shadow(&mut self, box_shadow: DrawBoxShadow) {
-        let transform = self.get_transform();
-
-        self.record(RenderCommand::BoxShadowCmd(BoxShadowCmd {
-            box_shadow,
-            transform,
-        }));
+    pub fn draw_box_shadow(&mut self, mut draw: BoxShadowDraw) {
+        draw.transform = self.draw_transform(draw.transform);
+        let index = self.data.shadows.len();
+        self.data.shadows.push(draw);
+        self.record(RenderCommand::BoxShadow(index));
     }
 
     pub fn set_cull(&mut self, cull: Option<Rectangle>) {
@@ -344,26 +306,17 @@ impl RenderList {
         }
     }
 
+    #[inline(always)]
     fn record(&mut self, command: RenderCommand) {
         self.commands[self.active_layer as usize].push(command);
+    }
+
+    pub fn scene_data(&self) -> &SceneData {
+        &self.data
     }
 
     /// Visits normal content, overlays, and popups in paint order.
     pub fn commands(&self) -> impl Iterator<Item = &RenderCommand> {
         self.commands.iter().flatten()
     }
-}
-
-#[inline(always)]
-fn should_cull_bez_path(transform: &Affine, path: &BezPath, cull: Option<&Rectangle>) -> bool {
-    if let Some(cull) = cull {
-        let bb = path.bounding_box();
-        let bb_transformed = transform.transform_rect_bbox(bb);
-
-        if !bb_transformed.overlaps(cull.to_kurbo()) {
-            return true;
-        }
-    }
-
-    false
 }

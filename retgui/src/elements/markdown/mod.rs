@@ -3,9 +3,7 @@ use std::str::FromStr;
 
 use pulldown_cmark::{Event, HeadingLevel, Tag, TagEnd};
 
-use retgui_primitives::brush::Brush;
-
-use retgui_resource_manager::ResourceId;
+use retgui_primitives::{Brush, ResourceId};
 
 use crate::elements::traits::builder::ElementBuilder;
 use crate::elements::{CodeEditor, Container, DynElement, Element, Image, Text, TextArea};

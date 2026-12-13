@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use issho::{AccessEvent, ScrollAmount, ScrollEvent};
 
+use retgui_primitives::FillDraw;
 use retgui_primitives::geometry::borders::CssRoundedRect;
-use retgui_primitives::geometry::{Point, Vec2};
-use retgui_primitives::geometry::{Rectangle, Size};
+use retgui_primitives::geometry::{Point, Rectangle, Size, Vec2};
 
 use retgui_renderer::RenderList;
 
@@ -644,7 +644,7 @@ pub fn draw_scrollbar(style: &Style, layout: &Layout, render_list: &mut RenderLi
     let border_spec = CssRoundedRect::new(thumb_rect.to_kurbo(), [0.0, 0.0, 0.0, 0.0], scrollbar_thumb_radius);
     let computed_border_spec = CssComputedBorder::new(border_spec);
 
-    render_list.draw_rect(track_rect, scrollbar_brush.track_color);
+    render_list.fill(FillDraw::new(track_rect, scrollbar_brush.track_color));
     draw_borders_generic(
         render_list,
         &computed_border_spec,

@@ -555,6 +555,7 @@ impl Calendar {
 
 #[cfg(test)]
 mod retained_tests {
+    use crate::elements::Window;
     use crate::events::{ClickEvent, ClickTrigger};
 
     use super::*;
@@ -562,16 +563,17 @@ mod retained_tests {
     #[test]
     fn selecting_day_does_not_rewrite_other_cells() {
         let calendar = Calendar::new();
+        let window = Window::new("Calendar test").push(calendar.clone());
         let cells = calendar.inner.borrow().day_cells.clone();
         let dates = calendar.inner.borrow().day_dates.clone();
         let _unrelated_borrow = cells[20].inner.borrow();
         let mut context = TextContext::default();
         for index in [10, 11, 11] {
-            let mut event = EventKind::Click(ClickEvent::new(
-                DynElement::new(cells[index].inner.clone()),
+            queue_event(EventKind::Click(ClickEvent::new(
+                cells[index].clone(),
                 ClickTrigger::Accessibility,
-            ));
-            calendar.inner.borrow_mut().on_event(&mut event, &mut context);
+            )));
+            assert!(window.dispatch_queued_events(&mut context));
             assert_eq!(calendar.inner.borrow().selected_date, Some(dates[index]));
         }
         assert_eq!(calendar.inner.borrow().day_dates, dates);

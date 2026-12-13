@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use gummy::{AvailableSpace, Size};
 
-use retgui_resource_manager::image::ImageResource;
-use retgui_resource_manager::{ResourceId, ResourceManager};
+use retgui_primitives::{ImageResource, ResourceId};
+use retgui_resource_manager::ResourceManager;
 
 use tinyvg_rs::TinyVg;
 
