@@ -1,7 +1,6 @@
 pub mod image;
 mod render_context;
 mod presentation;
-pub mod text;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -29,7 +28,7 @@ use wgpu::{CurrentSurfaceTexture, TextureFormat};
 use winit::window::Window;
 
 use crate::RenderCommand;
-use crate::helpers::brush_to_paint;
+use crate::helpers::{brush_to_paint, draw_text, fill_glyphs};
 use crate::redraw::request_redraw;
 use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::render_list::RenderList;
@@ -39,7 +38,6 @@ use crate::resource_mapper::{RendererResourceId, ResourceMapper};
 use crate::vello_gpu::image::draw_image_frame;
 use crate::vello_gpu::image::{draw_image, upload_image};
 use crate::vello_gpu::render_context::{RenderContext, RenderSurface, create_vello_renderer};
-use crate::vello_gpu::text::draw_text;
 
 pub struct ActiveRenderState {
     // The fields MUST be in this order, so that the surface is dropped before the window
@@ -176,9 +174,17 @@ impl Renderer for VelloGpuRenderer {
                         self.frame_textures.push(id);
                     }
                 }
-                RenderCommand::DrawText(cmd) => {
-                    draw_text(cmd, &mut self.scene, resources, &window);
-                }
+                RenderCommand::DrawText(cmd) => draw_text(
+                    &mut self.scene,
+                    cmd,
+                    &window,
+                    draw_rect,
+                    Scene::stroke,
+                    |scene, item, paint, transform| {
+                        let run = scene.glyph_run(resources, &item.font, paint, transform);
+                        fill_glyphs(run, item, cmd.use_glyph_cache).ok();
+                    },
+                ),
                 RenderCommand::PushLayer(cmd) => {
                     push_layer(cmd, &mut self.scene);
                 }

@@ -7,6 +7,7 @@ pub mod renderer;
 pub mod vello_cpu;
 
 pub mod blank_renderer;
+#[cfg(any(feature = "vello_cpu_renderer", feature = "vello_gpu_renderer"))]
 pub(crate) mod helpers;
 mod image_adapter;
 pub mod render_command;
