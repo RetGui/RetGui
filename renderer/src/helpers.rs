@@ -9,7 +9,7 @@ use retgui_primitives::gradient::{Extend, GradientKind, HueDirection};
     feature = "vello_gpu_renderer",
     feature = "vello_gpu_renderer_webgl"
 ))]
-use vello_common::paint::PaintType;
+use vello_common::paint::Paint;
 
 #[cfg(any(
     feature = "vello_cpu_renderer",
@@ -24,9 +24,9 @@ use crate::text_renderer_data::TextRenderLine;
     feature = "vello_gpu_renderer",
     feature = "vello_gpu_renderer_webgl"
 ))]
-pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> PaintType {
+pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
     match brush {
-        Brush::Color(color) => PaintType::Solid(*color),
+        Brush::Color(color) => Paint::new_color(*color),
         Brush::Gradient(gradient) => {
             let kind: peniko::GradientKind = match &gradient.kind {
                 GradientKind::Linear(linear) => {
@@ -91,7 +91,7 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> PaintType {
                 })
                 .collect();
 
-            PaintType::Gradient(peniko::Gradient {
+            Paint::new_gradient(peniko::Gradient {
                 kind,
                 extend,
                 interpolation_cs: ColorSpaceTag::Srgb,

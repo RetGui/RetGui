@@ -16,7 +16,9 @@ use retgui_primitives::geometry::{Rectangle, TOLERANCE};
 
 use retgui_resource_manager::ResourceManager;
 
+use vello_common::draw::{FillDraw, Layer, StrokeDraw};
 use vello_common::filter_effects::{Filter, FilterFunction};
+use vello_common::paint::PaintRef;
 use vello_common::reset::ResetOptions;
 use vello_common::{TextureId, kurbo, peniko};
 
@@ -141,8 +143,6 @@ impl Renderer for VelloGpuRenderer {
 
         // Get the RenderSurface (surface + config)
         let surface = &render_state.surface;
-
-        self.scene.set_transform(Affine::IDENTITY);
 
         let (_renderer, resources) = self.renderers[surface.dev_id].as_mut().unwrap();
         let device_handle = &self.context.devices[surface.dev_id];
@@ -386,89 +386,64 @@ fn present_mode_for_vsync(enabled: bool) -> wgpu::PresentMode {
 }
 
 fn draw_circle(scene: &mut Scene, cmd: &DrawCircleCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(cmd.circle.bounding_box(), &cmd.brush));
-    scene.fill_path(&cmd.circle.to_kurbo().to_path(TOLERANCE));
+    let path = cmd.circle.to_kurbo().to_path(TOLERANCE);
+    let paint = brush_to_paint(cmd.circle.bounding_box(), &cmd.brush);
+    scene.fill(FillDraw::new(&path, &paint).with_transform(cmd.transform));
 }
 
 fn draw_rect(scene: &mut Scene, cmd: &DrawRectCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(cmd.rect, &cmd.brush));
-    scene.fill_rect(&cmd.rect.to_kurbo());
+    let paint = brush_to_paint(cmd.rect, &cmd.brush);
+    scene.fill(FillDraw::new(cmd.rect.to_kurbo(), &paint).with_transform(cmd.transform));
 }
 
 fn draw_box_shadow(scene: &mut Scene, cmd: &BoxShadowCmd) {
     let radius = cmd.box_shadow.blur_radius / 2.0;
-    let filter = Some(Filter::from_function(FilterFunction::Blur {
+    let filter = Filter::from_function(FilterFunction::Blur {
         radius: cmd.box_shadow.blur_radius as f32,
-    }));
+    });
+    let layer = Layer::default().with_filter(filter);
 
     if cmd.box_shadow.inset {
-        scene.set_transform(cmd.transform);
-
         let mut clip_path = kurbo::BezPath::new();
         let outline_rect = cmd.box_shadow.border_box.expand((radius * 3.0) as f32).to_kurbo();
         clip_path.extend(&outline_rect.to_path(0.1));
         clip_path.extend(&cmd.box_shadow.path);
-        scene.push_layer(Some(&cmd.box_shadow.outline), None, None, None, filter);
-        scene.set_fill_rule(Fill::EvenOdd);
-        scene.set_paint(cmd.box_shadow.color);
-        scene.fill_path(&clip_path);
-        scene.pop_layer();
-        scene.set_fill_rule(Fill::NonZero);
-    } else {
-        scene.push_layer(
-            None,
-            Some(BlendMode::new(Mix::Normal, Compose::SrcOver)),
-            None,
-            None,
-            filter,
+        scene.push_layer(layer.with_clip(&cmd.box_shadow.outline), cmd.transform);
+        scene.fill(
+            FillDraw::new(&clip_path, cmd.box_shadow.color)
+                .with_transform(cmd.transform)
+                .with_fill_rule(Fill::EvenOdd),
         );
+    } else {
+        scene.push_layer(layer, cmd.transform);
+        let transform = cmd.transform * Affine::translate(cmd.box_shadow.offset);
+        scene.fill(FillDraw::new(&cmd.box_shadow.path, cmd.box_shadow.color).with_transform(transform));
 
-        scene.set_transform(cmd.transform * Affine::translate(cmd.box_shadow.offset));
-        scene.set_paint(cmd.box_shadow.color);
-        scene.fill_path(&cmd.box_shadow.path);
-        scene.set_transform(cmd.transform);
-
-        scene.set_blend_mode(BlendMode::new(Mix::Normal, Compose::DestOut));
-        scene.set_paint(Color::WHITE);
-        scene.fill_path(&cmd.box_shadow.outline);
-        scene.set_blend_mode(BlendMode::new(Mix::Normal, Compose::SrcOver));
-
-        scene.pop_layer();
+        let cutout = PaintRef::from(Color::WHITE).with_blend_mode(BlendMode::new(Mix::Normal, Compose::DestOut));
+        scene.fill(FillDraw::new(&cmd.box_shadow.outline, cutout).with_transform(cmd.transform));
     }
+    scene.pop_layer();
 }
 
 fn draw_circle_outline(scene: &mut Scene, cmd: &DrawCircleOutlineCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_stroke(Stroke::new(cmd.thickness as f64));
-    scene.set_paint(brush_to_paint(cmd.circle.bounding_box(), &cmd.outline_brush));
-    scene.stroke_path(&cmd.circle.to_kurbo().to_path(TOLERANCE));
+    let path = cmd.circle.to_kurbo().to_path(TOLERANCE);
+    let stroke = Stroke::new(cmd.thickness as f64);
+    let paint = brush_to_paint(cmd.circle.bounding_box(), &cmd.outline_brush);
+    scene.stroke(StrokeDraw::new(&path, &stroke, &paint).with_transform(cmd.transform));
 }
 
 fn draw_rect_outline(scene: &mut Scene, cmd: &DrawRectOutlineCmd) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_stroke(Stroke::new(cmd.thickness));
-    scene.set_paint(brush_to_paint(cmd.rect, &cmd.outline_brush));
-    scene.stroke_rect(&cmd.rect.to_kurbo());
+    let stroke = Stroke::new(cmd.thickness);
+    let paint = brush_to_paint(cmd.rect, &cmd.outline_brush);
+    scene.stroke(StrokeDraw::new(cmd.rect.to_kurbo(), &stroke, &paint).with_transform(cmd.transform));
 }
 
 fn push_layer(cmd: &PushLayerCmd, scene: &mut Scene) {
+    let layer = Layer::default();
     match cmd {
-        PushLayerCmd::BezPath(path, transform) => {
-            scene.set_transform(*transform);
-            scene.push_layer(Some(path), None, None, None, None);
-        }
-        PushLayerCmd::Rect(rect, transform) => {
-            scene.set_transform(*transform);
-            let clip_path = &rect.to_kurbo().into_path(0.1);
-            scene.push_layer(Some(clip_path), None, None, None, None);
-        }
-    };
+        PushLayerCmd::BezPath(path, transform) => scene.push_layer(layer.with_clip(path), *transform),
+        PushLayerCmd::Rect(rect, transform) => scene.push_layer(layer.with_clip(rect.to_kurbo()), *transform),
+    }
 }
 
 fn pop_layer(scene: &mut Scene) {
@@ -476,21 +451,12 @@ fn pop_layer(scene: &mut Scene) {
 }
 
 fn draw_filled_bez_path(cmd: &FillBezPathCmd, scene: &mut Scene) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(
-        Rectangle::from_kurbo(cmd.path.bounding_box()),
-        &cmd.brush,
-    ));
-    scene.fill_path(&cmd.path);
+    let paint = brush_to_paint(Rectangle::from_kurbo(cmd.path.bounding_box()), &cmd.brush);
+    scene.fill(FillDraw::new(&cmd.path, &paint).with_transform(cmd.transform));
 }
 
 fn draw_stroked_bez_path(cmd: &StrokeBezPathCmd, scene: &mut Scene) {
-    scene.set_transform(cmd.transform);
-    scene.reset_paint_transform();
-    scene.set_paint(brush_to_paint(
-        Rectangle::from_kurbo(cmd.path.bounding_box()),
-        &cmd.brush,
-    ));
-    scene.stroke_path(&cmd.path);
+    let stroke = Stroke::new(cmd.thickness);
+    let paint = brush_to_paint(Rectangle::from_kurbo(cmd.path.bounding_box()), &cmd.brush);
+    scene.stroke(StrokeDraw::new(&cmd.path, &stroke, &paint).with_transform(cmd.transform));
 }

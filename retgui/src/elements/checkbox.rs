@@ -156,7 +156,7 @@ impl ElementInternals for CheckboxInner {
                 ((s.y + s.height * 0.3) * scale_factor) as f64,
             ));
 
-            renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)));
+            renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)), 2.0 * _scale_factor);
         } else {
             renderer.draw_rect_outline(s.scale(_scale_factor), Brush::Color(grey), 1.5 * _scale_factor);
         }
