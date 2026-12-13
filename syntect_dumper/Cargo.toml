@@ -11,7 +11,7 @@ features = ["blocking"]
 
 [dependencies.syntect]
 workspace = true
-features = ["dump-create"]
+features = ["dump-create", "yaml-load", "plist-load", "regex-fancy"]
 
 [[bin]]
 name = "syntect-dumper"
