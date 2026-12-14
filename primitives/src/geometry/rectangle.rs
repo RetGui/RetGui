@@ -200,12 +200,9 @@ impl Rectangle {
     }
 
     pub fn expand(&self, radius: f32) -> Self {
-        Self::from_signed_size(
-            self.x - radius,
-            self.y - radius,
-            self.width + radius,
-            self.height + radius,
-        )
+        let dx = radius.max(-self.width * 0.5);
+        let dy = radius.max(-self.height * 0.5);
+        Self::from_signed_size(self.x - dx, self.y - dy, self.width + 2.0 * dx, self.height + 2.0 * dy)
     }
 }
 

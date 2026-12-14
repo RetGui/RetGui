@@ -82,7 +82,7 @@ impl CssRoundedRect {
                 Point::new(rect.x0, rect.y1),
             ],
         };
-        css_rounded_rect.scale_radius();
+        Self::scale_radius(rect, &mut css_rounded_rect.outer_radii);
 
         for corner in CORNERS {
             let outer_radius = css_rounded_rect.outer_radii[corner];
@@ -147,6 +147,10 @@ impl CssRoundedRect {
     }
 
     pub fn get_inline(&self) -> BezPath {
+        let padding = self.padding_bounds();
+        if padding.width() <= 0.0 || padding.height() <= 0.0 {
+            return BezPath::new();
+        }
         let mut outline_path = BezPath::new();
 
         for corner in CORNERS {
@@ -160,8 +164,11 @@ impl CssRoundedRect {
                     extend_path_with_arc(&mut outline_path, &arc_path);
                 }
             } else {
-                // If there is no arc (sharp corner), move or line to the corner point
-                let p = self.corners[corner];
+                // A rounded corner with no visible arc covers the entire padding box.
+                if !is_outer_radius_sharp(self.inner_radii[corner]) {
+                    return BezPath::new();
+                }
+                let p = corner_point(padding, corner);
                 if corner == TOP_LEFT {
                     outline_path.move_to(p);
                 } else {
@@ -174,12 +181,51 @@ impl CssRoundedRect {
         outline_path
     }
 
+    fn padding_bounds(&self) -> Rect {
+        Rect::new(
+            self.x0 + self.widths[LEFT],
+            self.y0 + self.widths[TOP],
+            self.x1 - self.widths[RIGHT],
+            self.y1 - self.widths[BOTTOM],
+        )
+    }
+
+    pub fn get_inline_with_radius(&self, radius: f64) -> BezPath {
+        if radius == 0.0 {
+            return self.get_inline();
+        }
+        Self::shadow_path(self.padding_bounds(), self.inner_radii, radius)
+    }
+
     /// Get an outline with a radius relative to the outline.
     pub fn get_outline_with_radius(&self, radius: f64) -> BezPath {
+        Self::shadow_path(self.bounding_box(), self.outer_radii, radius)
+    }
+
+    fn shadow_path(bounds: Rect, radii: [Vec2; 4], spread: f64) -> BezPath {
+        let rect = bounds.inflate(spread, spread);
+        if bounds.width() <= 0.0 || bounds.height() <= 0.0 || rect.width() <= 0.0 || rect.height() <= 0.0 {
+            return BezPath::new();
+        }
+
+        // CSS Backgrounds §4.2 keeps small corners sharp when spread exceeds their radius.
+        let mut radii = radii.map(|r| {
+            let coverage = 2.0 * (r.x / bounds.width()).min(r.y / bounds.height());
+            let adjust = |radius: f64| {
+                if radius < spread && coverage < 1.0 {
+                    radius + spread * (1.0 - (1.0 - radius / spread).powi(3) * (1.0 - coverage.powi(3)))
+                } else {
+                    (radius + spread).max(0.0)
+                }
+            };
+            Vec2::new(adjust(r.x), adjust(r.y))
+        });
+        Self::scale_radius(rect, &mut radii);
+
         let mut box_shadow_arcs: [Option<Arc>; 4] = [None; 4];
 
         for corner in CORNERS {
-            let outer_radius = self.outer_radii[corner];
+            let outer_radius = radii[corner];
             let radius_sign = CORNER_RADIUS_SIGN[corner];
 
             let outer_radius = Vec2::new(radius_sign.x * outer_radius.x, radius_sign.y * outer_radius.y);
@@ -188,15 +234,9 @@ impl CssRoundedRect {
                 continue;
             }
 
-            let center = self.corners[corner].add(outer_radius);
+            let center = corner_point(rect, corner).add(outer_radius);
 
-            let box_shadow_arc = Arc::new(
-                center,
-                self.outer_radii[corner] + Vec2::new(radius, radius),
-                CORNER_START_ANGLES[corner],
-                FRAC_PI_2,
-                0.0,
-            );
+            let box_shadow_arc = Arc::new(center, radii[corner], CORNER_START_ANGLES[corner], FRAC_PI_2, 0.0);
             box_shadow_arcs[corner] = Some(box_shadow_arc);
         }
 
@@ -214,8 +254,7 @@ impl CssRoundedRect {
                 }
             } else {
                 // If there is no arc (sharp corner), move or line to the corner point
-                let sign = CORNER_RADIUS_SIGN[corner];
-                let p = self.corners[corner] + Vec2::new(-sign.x * radius, -sign.y * radius);
+                let p = corner_point(rect, corner);
                 if corner == TOP_LEFT {
                     outline_path.move_to(p);
                 } else {
@@ -229,6 +268,7 @@ impl CssRoundedRect {
     }
 
     fn compute_arcs(&mut self) {
+        let padding = self.padding_bounds();
         for corner in CORNERS {
             let outer_radius = self.outer_radii[corner];
             let inner_radius = self.inner_radii[corner];
@@ -281,30 +321,25 @@ impl CssRoundedRect {
             self.corners_arcs[corner][0] = Some(outside_1st_arc);
             self.corners_arcs[corner][1] = Some(outside_2nd_arc);
             self.background_arcs[corner] = Some(background_arc);
-            self.background_inner_arcs[corner] = Some(background_inner_arc);
 
-            if is_outer_radius_sharp(inner_radius) {
+            if is_outer_radius_sharp(inner_radius) || padding.width() <= 0.0 || padding.height() <= 0.0 {
                 continue;
             }
 
-            let inner_1st_arc = Arc::new(
-                center,
-                self.inner_radii[corner],
-                CORNER_START_ANGLES[corner] + FRAC_PI_2,
-                -FRAC_PI_2 + intersect_angle.x,
-                0.0,
-            );
+            self.background_inner_arcs[corner] = clip_corner(background_inner_arc, corner, padding);
+            // A fully clipped corner still needs its original curve for the border joins.
+            let inner = self.background_inner_arcs[corner].unwrap_or(background_inner_arc);
+            let start = inner.start_angle;
+            let end = start + inner.sweep_angle;
+            let split = CORNER_START_ANGLES[corner] + intersect_angle.x;
+            let join = split.clamp(start, end);
 
-            let inner_2nd_arc = Arc::new(
-                center,
-                self.inner_radii[corner],
-                CORNER_START_ANGLES[corner] + intersect_angle.x,
-                -intersect_angle.x,
-                0.0,
-            );
+            let inner_1st_arc = Arc::new(center, self.inner_radii[corner], end, join - end, 0.0);
 
-            self.corners_arcs[corner][2] = Some(inner_1st_arc);
-            self.corners_arcs[corner][3] = Some(inner_2nd_arc);
+            let inner_2nd_arc = Arc::new(center, self.inner_radii[corner], join, start - join, 0.0);
+
+            self.corners_arcs[corner][2] = (split <= end).then_some(inner_1st_arc);
+            self.corners_arcs[corner][3] = (split >= start).then_some(inner_2nd_arc);
         }
     }
 
@@ -343,6 +378,12 @@ impl CssRoundedRect {
         current_arc = NEXT_ARC[current_arc];
 
         if let Some(arc) = &self.corners_arcs[next_corner][current_arc] {
+            // If clipping removed the other half of the join, follow the padding edge.
+            if self.corners_arcs[next_corner][FOURTH_ARC].is_none() {
+                let padding = self.padding_bounds();
+                path.line_to(corner_point(padding, next_corner));
+                path.line_to(corner_point(padding, NEXT_CORNER[next_corner]));
+            }
             extend_path_with_arc(&mut path, &arc.to_path(0.1));
         } else {
             let offset = CORNER_RADIUS_SIGN[next_corner];
@@ -358,6 +399,11 @@ impl CssRoundedRect {
 
         if let Some(arc) = &self.corners_arcs[corner][current_arc] {
             extend_path_with_arc(&mut path, &arc.to_path(0.1));
+            if self.corners_arcs[corner][THIRD_ARC].is_none() {
+                let padding = self.padding_bounds();
+                path.line_to(corner_point(padding, (corner + 3) % 4));
+                path.line_to(corner_point(padding, corner));
+            }
         } else {
             let offset = CORNER_RADIUS_SIGN[corner];
             let horizontal_side = CORNER_HORIZONTAL_SIDE[corner];
@@ -373,19 +419,19 @@ impl CssRoundedRect {
     }
 
     /// Calculate the scaling factor to apply to the radii to ensure they fit within the rectangle.
-    fn scale_radius(&mut self) {
-        let box_width = self.width();
-        let box_height = self.height();
+    fn scale_radius(rect: Rect, radii: &mut [Vec2; 4]) {
+        let box_width = rect.width().max(0.0);
+        let box_height = rect.height().max(0.0);
 
-        let f_top_x = box_width / (self.outer_radii[TOP_LEFT].x + self.outer_radii[TOP_RIGHT].x);
-        let f_bottom_x = box_width / (self.outer_radii[BOTTOM_LEFT].x + self.outer_radii[BOTTOM_RIGHT].x);
+        let f_top_x = box_width / (radii[TOP_LEFT].x + radii[TOP_RIGHT].x);
+        let f_bottom_x = box_width / (radii[BOTTOM_LEFT].x + radii[BOTTOM_RIGHT].x);
 
-        let f_left_y = box_height / (self.outer_radii[BOTTOM_LEFT].y + self.outer_radii[TOP_LEFT].y);
-        let f_right_y = box_height / (self.outer_radii[BOTTOM_RIGHT].y + self.outer_radii[TOP_RIGHT].y);
+        let f_left_y = box_height / (radii[BOTTOM_LEFT].y + radii[TOP_LEFT].y);
+        let f_right_y = box_height / (radii[BOTTOM_RIGHT].y + radii[TOP_RIGHT].y);
 
         let radius_scale = f_top_x.min(f_left_y).min(f_bottom_x).min(f_right_y).min(1.0);
 
-        for radius in &mut self.outer_radii {
+        for radius in radii {
             *radius *= radius_scale;
         }
     }
@@ -407,6 +453,29 @@ impl CssRoundedRect {
     }
 }
 
+fn corner_point(bounds: Rect, corner: usize) -> Point {
+    let sign = CORNER_RADIUS_SIGN[corner];
+    Point::new(
+        if sign.x > 0.0 { bounds.x0 } else { bounds.x1 },
+        if sign.y > 0.0 { bounds.y0 } else { bounds.y1 },
+    )
+}
+
+// Trim the inner arc at the opposite padding edges without moving its center.
+fn clip_corner(mut arc: Arc, corner: usize, bounds: Rect) -> Option<Arc> {
+    let Vec2 { x, y } = arc.radii;
+    let (w, h) = (bounds.width(), bounds.height());
+    let trim_x = if x > w { (1.0 - w / x).asin() } else { 0.0 };
+    let trim_y = if y > h { (1.0 - h / y).asin() } else { 0.0 };
+    arc.start_angle += if corner == TOP_LEFT || corner == BOTTOM_RIGHT {
+        trim_y
+    } else {
+        trim_x
+    };
+    arc.sweep_angle -= trim_x + trim_y;
+    (arc.sweep_angle > 0.0).then_some(arc)
+}
+
 /// Calculate the angle of intersection between the quarter-ellipse and a line from the border point to the corner point.
 fn intersect_angle(top_left_radius_x: f64, top_left_radius_y: f64, top_width: f64, right_width: f64) -> f64 {
     // 1. Set up the equations and solve for the intersection point using the quadratic formula.
@@ -417,9 +486,12 @@ fn intersect_angle(top_left_radius_x: f64, top_left_radius_y: f64, top_width: f6
     let r_x = top_left_radius_x;
     let r_y = top_left_radius_y;
 
-    if r_x == 0.0 || r_y == 0.0 {
+    if r_x == 0.0 {
         // There is no ellipse, so the corner is rectangular.
         return FRAC_PI_2;
+    }
+    if r_y == 0.0 {
+        return 0.0;
     }
 
     // If one of the vertical borders has a width of 0, the intersection line will be vertical.

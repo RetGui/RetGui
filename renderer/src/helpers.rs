@@ -1,18 +1,19 @@
 use glifo::{Glyph, GlyphRenderError, GlyphRunBackend, GlyphRunBuilder};
 
-use peniko::InterpolationAlphaSpace;
 use peniko::color::ColorSpaceTag;
-use peniko::kurbo::{Affine, Shape, Stroke};
+use peniko::kurbo::{Affine, BezPath, Shape, Stroke};
+use peniko::{BlendMode, Color, Compose, Fill, InterpolationAlphaSpace, Mix};
 
 use retgui_primitives::NonNegativeF32;
-use retgui_primitives::geometry::{Point, Rectangle};
+use retgui_primitives::geometry::{Point, Rectangle, TOLERANCE};
 use retgui_primitives::gradient::{Extend, GradientKind, HueDirection};
 
-use vello_common::draw::StrokeDraw;
-use vello_common::paint::Paint;
+use vello_common::draw::{FillDraw, Layer, StrokeDraw};
+use vello_common::filter_effects::{Filter, FilterFunction};
+use vello_common::paint::{Paint, PaintRef};
 
 use crate::Brush;
-use crate::render_command::{DrawRectCmd, DrawTextCmd};
+use crate::render_command::{BoxShadowCmd, DrawBoxShadow, DrawRectCmd, DrawTextCmd};
 use crate::text_renderer_data::{TextRenderItem, TextRenderLine};
 
 pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
@@ -94,6 +95,59 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
             })
         }
     }
+}
+
+fn inset_shadow_path(shadow: &DrawBoxShadow) -> BezPath {
+    let padding = (shadow.blur_radius * 1.5) as f32;
+    let mut path = shadow.border_box.expand(padding).to_kurbo().to_path(TOLERANCE);
+    let offset = Affine::translate(shadow.offset);
+    path.extend(shadow.path.iter().map(|el| offset * el));
+    path
+}
+
+pub(crate) fn draw_box_shadow<S>(
+    scene: &mut S,
+    cmd: &BoxShadowCmd,
+    push_layer: impl Fn(&mut S, Layer<'_>, Affine),
+    fill: impl Fn(&mut S, FillDraw<'_>),
+    pop_layer: impl Fn(&mut S),
+) {
+    let filter = Filter::from_function(FilterFunction::Blur {
+        radius: (cmd.box_shadow.blur_radius * 0.5) as f32,
+    });
+    let layer = Layer::default().with_filter(filter);
+
+    if cmd.box_shadow.inset {
+        let clip_path = inset_shadow_path(&cmd.box_shadow);
+        push_layer(scene, layer.with_clip(&cmd.box_shadow.outline), cmd.transform);
+        fill(
+            scene,
+            FillDraw::new(&clip_path, cmd.box_shadow.color)
+                .with_transform(cmd.transform)
+                .with_fill_rule(Fill::EvenOdd),
+        );
+    } else {
+        // Blur the whole shadow before cutting out the box, even when the background is transparent.
+        push_layer(scene, Layer::default(), cmd.transform);
+        if cmd.box_shadow.blur_radius > 0.0 {
+            push_layer(scene, layer, cmd.transform);
+        }
+        let transform = cmd.transform * Affine::translate(cmd.box_shadow.offset);
+        fill(
+            scene,
+            FillDraw::new(&cmd.box_shadow.path, cmd.box_shadow.color).with_transform(transform),
+        );
+        if cmd.box_shadow.blur_radius > 0.0 {
+            pop_layer(scene);
+        }
+
+        let cutout = PaintRef::from(Color::WHITE).with_blend_mode(BlendMode::new(Mix::Normal, Compose::DestOut));
+        fill(
+            scene,
+            FillDraw::new(&cmd.box_shadow.outline, cutout).with_transform(cmd.transform),
+        );
+    }
+    pop_layer(scene);
 }
 
 pub(crate) fn draw_text<S>(

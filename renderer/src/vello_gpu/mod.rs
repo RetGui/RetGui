@@ -5,10 +5,9 @@ mod presentation;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use kurbo::{Affine, Stroke};
+use kurbo::Stroke;
 
 use peniko::kurbo::Shape;
-use peniko::{BlendMode, Compose, Fill, Mix};
 
 use retgui_primitives::Color;
 use retgui_primitives::geometry::{Rectangle, TOLERANCE};
@@ -16,8 +15,6 @@ use retgui_primitives::geometry::{Rectangle, TOLERANCE};
 use retgui_resource_manager::ResourceManager;
 
 use vello_common::draw::{FillDraw, Layer, StrokeDraw};
-use vello_common::filter_effects::{Filter, FilterFunction};
-use vello_common::paint::PaintRef;
 use vello_common::reset::ResetOptions;
 use vello_common::{TextureId, kurbo, peniko};
 
@@ -28,9 +25,9 @@ use wgpu::{CurrentSurfaceTexture, TextureFormat};
 use winit::window::Window;
 
 use crate::RenderCommand;
-use crate::helpers::{brush_to_paint, draw_text, fill_glyphs};
+use crate::helpers::{brush_to_paint, draw_box_shadow, draw_text, fill_glyphs};
 use crate::redraw::request_redraw;
-use crate::render_command::{BoxShadowCmd, DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
+use crate::render_command::{DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
@@ -197,7 +194,9 @@ impl Renderer for VelloGpuRenderer {
                 RenderCommand::StrokeBezPath(cmd) => {
                     draw_stroked_bez_path(cmd, &mut self.scene);
                 }
-                RenderCommand::BoxShadowCmd(cmd) => draw_box_shadow(&mut self.scene, cmd),
+                RenderCommand::BoxShadowCmd(cmd) => {
+                    draw_box_shadow(&mut self.scene, cmd, Scene::push_layer, Scene::fill, Scene::pop_layer)
+                }
             }
         }
 
@@ -400,35 +399,6 @@ fn draw_circle(scene: &mut Scene, cmd: &DrawCircleCmd) {
 fn draw_rect(scene: &mut Scene, cmd: &DrawRectCmd) {
     let paint = brush_to_paint(cmd.rect, &cmd.brush);
     scene.fill(FillDraw::new(cmd.rect.to_kurbo(), &paint).with_transform(cmd.transform));
-}
-
-fn draw_box_shadow(scene: &mut Scene, cmd: &BoxShadowCmd) {
-    let radius = cmd.box_shadow.blur_radius / 2.0;
-    let filter = Filter::from_function(FilterFunction::Blur {
-        radius: cmd.box_shadow.blur_radius as f32,
-    });
-    let layer = Layer::default().with_filter(filter);
-
-    if cmd.box_shadow.inset {
-        let mut clip_path = kurbo::BezPath::new();
-        let outline_rect = cmd.box_shadow.border_box.expand((radius * 3.0) as f32).to_kurbo();
-        clip_path.extend(&outline_rect.to_path(0.1));
-        clip_path.extend(&cmd.box_shadow.path);
-        scene.push_layer(layer.with_clip(&cmd.box_shadow.outline), cmd.transform);
-        scene.fill(
-            FillDraw::new(&clip_path, cmd.box_shadow.color)
-                .with_transform(cmd.transform)
-                .with_fill_rule(Fill::EvenOdd),
-        );
-    } else {
-        scene.push_layer(layer, cmd.transform);
-        let transform = cmd.transform * Affine::translate(cmd.box_shadow.offset);
-        scene.fill(FillDraw::new(&cmd.box_shadow.path, cmd.box_shadow.color).with_transform(transform));
-
-        let cutout = PaintRef::from(Color::WHITE).with_blend_mode(BlendMode::new(Mix::Normal, Compose::DestOut));
-        scene.fill(FillDraw::new(&cmd.box_shadow.outline, cutout).with_transform(cmd.transform));
-    }
-    scene.pop_layer();
 }
 
 fn draw_circle_outline(scene: &mut Scene, cmd: &DrawCircleOutlineCmd) {
