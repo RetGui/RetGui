@@ -569,7 +569,7 @@ impl Dropdown {
             .borrow_mut()
             .floating_window
             .style
-            .set_box_shadows(vec![BoxShadow::new(false, 0.0, 4.0, 8.0, 1.0, rgba(0, 0, 0, 255))]);
+            .set_box_shadows(vec![BoxShadow::new(false, 0.0, 4.0, 12.0, 0.0, rgba(0, 0, 0, 80))]);
         inner
             .borrow_mut()
             .floating_window
