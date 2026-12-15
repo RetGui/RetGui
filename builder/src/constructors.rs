@@ -6,7 +6,7 @@ use retgui::ResourceId;
 use retgui::elements::Audio;
 #[cfg(feature = "code_highlighting")]
 use retgui::elements::CodeEditor;
-use retgui::elements::{Button, Calendar, Checkbox, CheckboxGroup, Container, Dropdown, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window};
+use retgui::elements::{Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window};
 
 use crate::Builder;
 
@@ -24,6 +24,14 @@ pub fn checkbox(label: &str, checked: bool) -> Builder<Checkbox> {
 
 pub fn checkbox_group(label: &str) -> Builder<CheckboxGroup> {
     Builder::new(CheckboxGroup::new(label))
+}
+
+pub fn collapsible() -> Builder<Collapsible> {
+    Builder::new(Collapsible::new())
+}
+
+pub fn collapsible_title() -> Builder<CollapsibleTitle> {
+    Builder::new(CollapsibleTitle::new())
 }
 
 pub fn container() -> Builder<Container> {

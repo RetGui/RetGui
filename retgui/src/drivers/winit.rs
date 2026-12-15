@@ -103,6 +103,9 @@ impl Driver for WinitDriver {
     }
 
     fn run(self) {
+        #[cfg(target_os = "linux")]
+        crate::platform::load_double_click_interval();
+
         let mut event_loop_builder = EventLoopBuilder::default();
 
         #[cfg(target_os = "android")]

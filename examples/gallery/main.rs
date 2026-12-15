@@ -6,13 +6,24 @@ use std::time::Duration;
 
 #[cfg(feature = "audio")]
 use retgui::elements::Audio;
-use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Container, Dropdown, DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg, Window};
-use retgui::events::Event;
+use retgui::elements::{
+    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
+    DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg, Window,
+};
+use retgui::events::{ClickTrigger, Event};
 use retgui::geometry::Point;
-use retgui::style::{AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame, Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction};
-use retgui::{Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, fit_content, max_content, pct, px, retgui_main, rgb, rgba};
+use retgui::style::{
+    AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame,
+    Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction,
+};
+use retgui::{
+    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, fit_content, max_content, pct,
+    px, retgui_main, rgb, rgba,
+};
 
-use retgui_builder::{CalendarBuilder, DropdownBuilder, ElementBuilder, RadioBuilder, SliderBuilder, TextBuilder};
+use retgui_builder::{
+    CalendarBuilder, CollapsibleBuilder, DropdownBuilder, ElementBuilder, RadioBuilder, SliderBuilder, TextBuilder,
+};
 
 use serde::Deserialize;
 
@@ -37,7 +48,9 @@ pub fn video() -> retgui::elements::Video {
     let video = retgui::elements::Video::from_url(
         "https://cdn.jsdelivr.net/gh/bower-media-samples/big-buck-bunny-1080p-30s@bbe70105f55cf103c25b92fe061a2ab28e9dd23a/video.mp4",
     );
-    video.set_thumbnail(Some(ResourceId::StaticBytes(include_bytes!("big-buck-bunny-thumbnail.jpg"))));
+    video.set_thumbnail(Some(ResourceId::StaticBytes(include_bytes!(
+        "big-buck-bunny-thumbnail.jpg"
+    ))));
     video.set_frame_rate(Some(24.0));
     video
 }
@@ -103,7 +116,12 @@ pub fn text_input() -> Container {
         }))
         .push(submitted_text)
         .push(Text::new("TextArea (multiline)").margin_vertical(px(6.0)))
-        .push(TextArea::new(sample).width(px(200.0)).height(px(96.0)).overflow_y(Overflow::Scroll))
+        .push(
+            TextArea::new(sample)
+                .width(px(200.0))
+                .height(px(96.0))
+                .overflow_y(Overflow::Scroll),
+        )
 }
 
 pub fn dropdown() -> Container {
@@ -180,7 +198,9 @@ pub fn variable_fonts() -> Container {
         .flex_direction(FlexDirection::Column)
         .row_gap(px(12.0))
         .push(title("Variable Fonts"))
-        .push(Text::new("Roboto: drag the slider to explore font weights from 100 to 900."))
+        .push(Text::new(
+            "Roboto: drag the slider to explore font weights from 100 to 900.",
+        ))
         .push(weight_label)
         .push(weight)
         .push(preview)
@@ -488,6 +508,152 @@ pub fn sliders() -> Container {
         .push(slider_3)
 }
 
+pub fn collapsible() -> Container {
+    Container::new()
+        .display(Display::Flex)
+        .flex_direction(FlexDirection::Column)
+        .max_width(px(380))
+        .row_gap(px(12))
+        .push(packing_list())
+        .push(
+            Text::new("File tree")
+                .font_weight(FontWeight::SEMIBOLD)
+                .margin(px(12), px(0), px(0), px(0)),
+        )
+        .push(file_tree())
+}
+
+fn packing_list() -> Collapsible {
+    let action = Text::new("Show")
+        .font_size(14.0)
+        .color(rgb(18, 85, 155))
+        .selectable(false);
+    let title = CollapsibleTitle::new()
+        .accessibility_name("Show packing list")
+        .display(Display::Flex)
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::SpaceBetween)
+        .width(pct(100))
+        .padding(px(12), px(16), px(12), px(16))
+        .background_color(rgb(229, 241, 253))
+        .border_radius_all((6.0, 6.0))
+        .push(
+            Text::new("Packing list")
+                .font_weight(FontWeight::SEMIBOLD)
+                .selectable(false),
+        )
+        .push(&action);
+
+    Collapsible::new()
+        .display(Display::Flex)
+        .flex_direction(FlexDirection::Column)
+        .push(&title)
+        .content(
+            CheckboxGroup::new("Packing list")
+                .display(Display::Flex)
+                .flex_direction(FlexDirection::Column)
+                .row_gap(px(12))
+                .padding_all(px(16))
+                .push(labeled_checkbox("Passport", true))
+                .push(labeled_checkbox("Phone charger", false))
+                .push(labeled_checkbox("Headphones", false)),
+        )
+        .on_toggle(move |event| {
+            if event.target() == event.current_target() {
+                let opening = !event.collapsed();
+                action.set_text(if opening { "Hide" } else { "Show" });
+                title.set_accessibility_name(if opening {
+                    "Hide packing list"
+                } else {
+                    "Show packing list"
+                });
+            }
+        })
+}
+
+fn labeled_checkbox(label: &str, checked: bool) -> Checkbox {
+    Checkbox::new(label, checked).push(Text::new(label).selectable(false))
+}
+
+fn file_tree() -> Collapsible {
+    let file = |name: &str| Text::new(name).font_size(15.0).padding(px(4), px(0), px(4), px(22));
+
+    folder(
+        "counter",
+        true,
+        Container::new()
+            .push(folder(
+                "src",
+                true,
+                Container::new().push(file("main.rs")).push(file("app.rs")),
+            ))
+            .push(folder(
+                "assets",
+                false,
+                Container::new().push(file("icon.png")).push(file("logo.svg")),
+            ))
+            .push(file("Cargo.toml"))
+            .push(file("README.md")),
+    )
+}
+
+fn folder(name: &'static str, expanded: bool, children: Container) -> Collapsible {
+    let indicator = |open| if open { "−" } else { "+" };
+    let action = move |open| format!("{} {name} folder", if open { "Collapse" } else { "Expand" });
+    let expand_icon = Text::new(indicator(expanded))
+        .width(px(16))
+        .font_size(14.0)
+        .text_align(TextAlign::Center)
+        .color(rgb(18, 85, 155))
+        .background_color(rgb(229, 241, 253))
+        .border_radius_all((3.0, 3.0))
+        .selectable(false);
+    let expand_icon_target = expand_icon.clone();
+
+    Collapsible::new()
+        .expanded(expanded)
+        .display(Display::Flex)
+        .flex_direction(FlexDirection::Column)
+        .push(
+            CollapsibleTitle::new()
+                .accessibility_name(&action(expanded))
+                .display(Display::Flex)
+                .align_items(AlignItems::Center)
+                .column_gap(px(6))
+                .width(pct(100))
+                .padding_vertical(px(5))
+                .push(&expand_icon)
+                .push(Text::new(name).font_weight(FontWeight::SEMIBOLD).selectable(false))
+                .on_click(move |event| {
+                    if matches!(event.trigger, ClickTrigger::Pointer { .. })
+                        && event.click_count() % 2 == 1
+                        && event.target() != expand_icon_target
+                    {
+                        event.prevent_default();
+                        event.current_target().focus_element();
+                    }
+                }),
+        )
+        .content(
+            children
+                .display(Display::Flex)
+                .flex_direction(FlexDirection::Column)
+                .margin(px(0), px(0), px(0), px(8))
+                .border_width(px(0), px(0), px(0), px(1))
+                .border_color_all(rgb(210, 220, 232))
+                .padding(px(0), px(0), px(0), px(13)),
+        )
+        .on_toggle(move |event| {
+            if event.target() == event.current_target() {
+                let opening = !event.collapsed();
+                expand_icon.set_text(indicator(opening));
+                if let Ok(title) = expand_icon.get_parent() {
+                    title.set_accessibility_name(&action(opening));
+                }
+            }
+        })
+}
+
 pub fn scrollable() -> Container {
     let container = Container::new();
 
@@ -677,6 +843,7 @@ fn gallery_examples() -> Vec<GalleryExample> {
         GalleryExample::new("Sliders", sliders()),
         GalleryExample::new("Radio Buttons", radio_buttons()),
         GalleryExample::new("Checkboxes", checkbox()),
+        GalleryExample::titled("Collapsible", collapsible()),
         GalleryExample::new("Scrollable", scrollable()),
         GalleryExample::new("Multiple Windows", multiple_windows()),
     ]

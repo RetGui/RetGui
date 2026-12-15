@@ -19,7 +19,7 @@ use crate::elements::scrollable::{ScrollState, draw_scrollbar};
 use crate::elements::{DynElement, ElementData, ScrollOptions, WindowInternal};
 use crate::events::{PointerId};
 use crate::events::pointer_capture::PointerCapture;
-use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, DropdownItemSelectedHandler, EventCallback, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, FocusHandler, KeyboardInputHandler, PointerCaptureHandler, PointerEnterHandler, PointerEventHandler, PointerLeaveHandler, PointerUpdateHandler, RadioValueChangedHandler, ScrollHandler, SliderValueChangedHandler, TextInputChangedHandler, TextInputSubmittedHandler, UnfocusEvent, UnfocusHandler};
+use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, DropdownItemSelectedHandler, EventCallback, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, FocusHandler, KeyboardInputHandler, PointerCaptureHandler, PointerEnterHandler, PointerEventHandler, PointerLeaveHandler, PointerUpdateHandler, RadioValueChangedHandler, ScrollHandler, SliderValueChangedHandler, TextInputChangedHandler, TextInputSubmittedHandler, ToggleHandler, UnfocusEvent, UnfocusHandler};
 use crate::layout::GummyTree;
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, Style, StyleVariant, TextAlign, TextStyle, Underline, Unit};
 use crate::text::text_context::TextContext;
@@ -421,11 +421,8 @@ pub trait ElementInternals: ElementData + Any + Drop {
             .position(|x| Rc::ptr_eq(&x.inner, &child.inner))
             .ok_or(RetGuiError::ElementNotFound)?;
 
-        let child = children[position].clone();
-
-        // Remove the node from the element.
-
-        children.remove(position);
+        let child = children.remove(position);
+        self.on_child_removed(&child);
 
         // Remove the parent reference.
         child.inner.borrow_mut().element_data_mut().parent = None;
@@ -465,6 +462,8 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
         Ok(child)
     }
+
+    fn on_child_removed(&mut self, _child: &DynElement) {}
 
     fn remove_all_children(&mut self) {
         // @OPTIMIZE: We are copying the vec here.
@@ -585,6 +584,10 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     fn on_click(&mut self, on_click: ClickHandler) {
         self.add_event_listener(EventCallbackKind::Click(on_click), EventListenerOptions::default());
+    }
+
+    fn on_toggle(&mut self, on_toggle: ToggleHandler) {
+        self.add_event_listener(EventCallbackKind::Toggle(on_toggle), EventListenerOptions::default());
     }
 
     fn on_custom_event(&mut self, on_custom_event: CustomHandler) {

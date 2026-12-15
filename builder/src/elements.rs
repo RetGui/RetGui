@@ -1,11 +1,11 @@
 #[cfg(feature = "audio")]
 use retgui::elements::Audio;
-use retgui::elements::{Calendar, Dropdown, Image, Radio, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg};
+use retgui::elements::{AsElement, Calendar, Collapsible, Dropdown, Element, Image, Radio, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg};
 use retgui::events::CalendarDateSelectedEvent;
 use retgui::text::RangedStyles;
 use retgui::{Brush, Color, Gradient, ResourceId};
 
-use crate::ElementBuilder;
+use crate::{ElementBuilder, IntoElement};
 use crate::component::event_handler;
 
 pub trait TextBuilder: ElementBuilder<Element = Text> {
@@ -125,6 +125,23 @@ pub trait DropdownBuilder: ElementBuilder<Element = Dropdown> {
     }
 }
 impl<B: ElementBuilder<Element = Dropdown>> DropdownBuilder for B {}
+
+pub trait CollapsibleBuilder: ElementBuilder<Element = Collapsible> {
+    /// Sets whether the content is expanded without emitting a toggle event.
+    fn expanded(self, expanded: bool) -> Self {
+        self.element().set_collapsed(!expanded);
+        self
+    }
+
+    /// Push the content of a Collapsible.
+    fn content<Root: AsElement, const IS_COMPONENT: bool>(self, child: impl IntoElement<Root, IS_COMPONENT>) -> Self {
+        let child = child.into_element();
+        self.element().push_child(&child);
+        self.element().set_content_child(&child);
+        self
+    }
+}
+impl<B: ElementBuilder<Element = Collapsible>> CollapsibleBuilder for B {}
 
 pub trait CalendarBuilder: ElementBuilder<Element = Calendar> {
     fn on_date_selected<Message: 'static>(self, handler: impl Fn(&mut CalendarDateSelectedEvent) -> Message + 'static) -> Self {

@@ -25,7 +25,7 @@ use winit::window::ImeSurroundingText;
 use crate::app::{GUMMY_TREE, queue_event, request_apply_layout};
 use crate::elements::element_data::ElementData;
 use crate::elements::DynElement;
-use crate::events::{EventKind, KeyboardEvent, TextInputChangedEvent};
+use crate::events::{EventKind, KeyboardEvent, PointerButtonEvent, TextInputChangedEvent};
 use crate::layout::layout_context::TextHashKey;
 use crate::style::{TextStyle, TextStyleProperty};
 use crate::text::parley_editor::{PlainEditor, PlainEditorDriver, PreparedLayout};
@@ -52,8 +52,6 @@ pub(crate) struct TextEditorState {
     pub(crate) text_render: Option<Arc<TextRender>>,
     scale_factor: f64,
 
-    last_click_time: Option<Instant>,
-    click_count: u32,
     pointer_down: bool,
     cursor_pos: Point,
     cursor_visible: bool,
@@ -80,8 +78,6 @@ impl Clone for TextEditorState {
             prepared_layout: None,
             text_render: self.text_render.clone(),
             scale_factor: self.scale_factor,
-            last_click_time: self.last_click_time,
-            click_count: self.click_count,
             pointer_down: self.pointer_down,
             cursor_pos: self.cursor_pos,
             cursor_visible: self.cursor_visible,
@@ -112,8 +108,6 @@ impl TextEditorState {
             prepared_layout: None,
             text_render: None,
             scale_factor: 1.0,
-            last_click_time: None,
-            click_count: 0,
             pointer_down: false,
             cursor_pos: Point::default(),
             cursor_visible: false,
@@ -376,38 +370,26 @@ impl TextEditorState {
         self.clear_cache();
     }
 
-    pub fn pointer_down(&mut self, text_context: &mut TextContext, pointer_position: Point, scroll_y: f64) {
-        self.set_pointer_position(pointer_position, scroll_y);
+    pub fn pointer_down(&mut self, text_context: &mut TextContext, event: &PointerButtonEvent, scroll_y: f64) {
+        self.set_pointer_position(event.position, scroll_y);
         self.cursor_visible = true;
         self.pointer_down = true;
         self.reset_blink();
         if !self.editor.is_composing() {
-            let now = Instant::now();
-            if let Some(last) = self.last_click_time.take() {
-                if now.duration_since(last).as_secs_f64() < 0.25 {
-                    self.click_count = (self.click_count + 1) % 4;
-                } else {
-                    self.click_count = 1;
-                }
-            } else {
-                self.click_count = 1;
-            }
-            self.last_click_time = Some(now);
-            let click_count = self.click_count;
             let cursor_pos = self.cursor_pos;
             let cursor_x = cursor_pos.x as f32;
             let cursor_y = cursor_pos.y as f32;
 
-            if click_count == 1 {
-                /*if let Some(_link) = self.get_cursor_link(cursor_pos, element) {
+            /*if event.click_count() == 1 {
+                if let Some(_link) = self.get_cursor_link(cursor_pos, element) {
                     // TODO generate event
                     return;
-                }*/
-            }
+                }
+            }*/
 
             let mut drv = self.driver(text_context);
 
-            match click_count {
+            match event.click_count() {
                 2 => drv.select_word_at_point(cursor_x, cursor_y),
                 3 => drv.select_line_at_point(cursor_x, cursor_y),
                 _ => drv.move_to_point(cursor_x, cursor_y),
