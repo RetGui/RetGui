@@ -12,6 +12,7 @@ pub(crate) use event_dispatch::EventDispatcher;
 
 use std::any::Any;
 use std::cell::RefCell;
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -24,16 +25,30 @@ use crate::elements::DynElement;
 
 pub(crate) mod pointer_capture;
 
+mod click;
 mod event_dispatch;
 mod helpers;
 mod mouse_wheel;
 
 /// Pointer Info similar to the web's PointerId.
-#[derive(Hash, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Eq)]
 pub struct PointerId {
     device_id: Option<DeviceId>,
     pub pointer_kind: PointerKind,
     primary: bool,
+}
+
+impl PartialEq for PointerId {
+    fn eq(&self, other: &Self) -> bool {
+        self.device_id == other.device_id && self.pointer_kind == other.pointer_kind
+    }
+}
+
+impl Hash for PointerId {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.device_id.hash(state);
+        self.pointer_kind.hash(state);
+    }
 }
 
 impl PointerId {
@@ -181,6 +196,14 @@ pub enum ClickTrigger {
 pub struct ClickEvent {
     base: BaseEvent,
     pub trigger: ClickTrigger,
+    click_count: u32,
+}
+
+/// Sent after a [`Collapsible`](crate::elements::Collapsible) toggles.
+#[derive(Clone)]
+pub struct ToggleEvent {
+    base: BaseEvent,
+    collapsed: bool,
 }
 
 impl ClickEvent {
@@ -188,13 +211,43 @@ impl ClickEvent {
         Self {
             base: BaseEvent::new(target),
             trigger,
+            click_count: 1,
         }
+    }
+
+    fn from_pointer(target: DynElement, release: &PointerButtonEvent) -> Self {
+        Self {
+            base: BaseEvent::new(target),
+            trigger: ClickTrigger::Pointer {
+                button: release.button,
+                position: release.position,
+            },
+            click_count: release.click_count,
+        }
+    }
+
+    pub fn click_count(&self) -> u32 {
+        self.click_count
+    }
+}
+
+impl ToggleEvent {
+    pub fn new(target: DynElement, collapsed: bool) -> Self {
+        Self {
+            base: BaseEvent::new(target),
+            collapsed,
+        }
+    }
+
+    pub fn collapsed(&self) -> bool {
+        self.collapsed
     }
 }
 
 #[derive(Clone)]
 pub struct PointerButtonEvent {
     base: BaseEvent,
+    click_count: u32,
     pub button: Option<PointerButton>,
     pub position: Point,
     pub pointer_id: PointerId,
@@ -207,11 +260,16 @@ impl PointerButtonEvent {
 
         Self {
             base: BaseEvent::new(target),
+            click_count: 1,
             button,
             position,
             pointer_id: pointer,
             state,
         }
+    }
+
+    pub fn click_count(&self) -> u32 {
+        self.click_count
     }
 }
 
@@ -576,6 +634,16 @@ impl Event for ClickEvent {
     }
 }
 
+impl Event for ToggleEvent {
+    fn base(&self) -> &BaseEvent {
+        &self.base
+    }
+
+    fn base_mut(&mut self) -> &mut BaseEvent {
+        &mut self.base
+    }
+}
+
 impl Event for PointerButtonEvent {
     fn base(&self) -> &BaseEvent {
         &self.base
@@ -815,6 +883,7 @@ pub type ScrollHandler = Rc<dyn Fn(&mut ScrollEvent)>;
 pub type SliderValueChangedHandler = Rc<dyn Fn(&mut SliderValueChangedEvent)>;
 pub type TextInputChangedHandler = Rc<dyn Fn(&mut TextInputChangedEvent)>;
 pub type TextInputSubmittedHandler = Rc<dyn Fn(&mut TextInputSubmittedEvent)>;
+pub type ToggleHandler = Rc<dyn Fn(&mut ToggleEvent)>;
 pub type UnfocusHandler = Rc<dyn Fn(&mut UnfocusEvent)>;
 pub type UserEventData = dyn Any;
 
@@ -839,6 +908,7 @@ pub enum EventCallbackKind {
     SliderValueChanged(SliderValueChangedHandler),
     TextInputChanged(TextInputChangedHandler),
     TextInputSubmitted(TextInputSubmittedHandler),
+    Toggle(ToggleHandler),
     Unfocus(UnfocusHandler),
 }
 
@@ -866,6 +936,7 @@ pub enum EventKind {
     PointerUp(PointerButtonEvent),
     PointerDown(PointerButtonEvent),
     Click(ClickEvent),
+    Toggle(ToggleEvent),
     Focus(FocusEvent),
     KeyDown(KeyboardEvent),
     KeyUp(KeyboardEvent),
@@ -924,6 +995,7 @@ impl Event for EventKind {
             Self::PointerUp(event) => event.base(),
             Self::PointerDown(event) => event.base(),
             Self::Click(event) => event.base(),
+            Self::Toggle(event) => event.base(),
             Self::Focus(event) => event.base(),
             Self::KeyDown(event) => event.base(),
             Self::KeyUp(event) => event.base(),
@@ -955,6 +1027,7 @@ impl Event for EventKind {
             Self::PointerUp(event) => event.base_mut(),
             Self::PointerDown(event) => event.base_mut(),
             Self::Click(event) => event.base_mut(),
+            Self::Toggle(event) => event.base_mut(),
             Self::Focus(event) => event.base_mut(),
             Self::KeyDown(event) => event.base_mut(),
             Self::KeyUp(event) => event.base_mut(),
@@ -980,9 +1053,14 @@ impl Event for EventKind {
 
 #[cfg(test)]
 mod tests {
-    use crate::elements::Container;
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
 
-    use super::{DynElement, Event, EventKind, FocusEvent};
+    use crate::app::queue_event;
+    use crate::elements::{Collapsible, CollapsibleTitle, Container, Element, ElementBuilder, ElementInternals, Window};
+    use crate::text::text_context::TextContext;
+
+    use super::{ClickEvent, ClickTrigger, DynElement, Event, EventKind, FocusEvent};
 
     fn event_target() -> DynElement {
         DynElement::new(Container::new().inner)
@@ -1003,6 +1081,112 @@ mod tests {
 
         assert!(event.is_propagation_stopped());
         assert!(event.is_default_prevented());
+    }
+
+    fn queue_click(title: &CollapsibleTitle) {
+        queue_event(EventKind::Click(ClickEvent::new(
+            title.as_dyn_element(),
+            ClickTrigger::Programmatic,
+        )));
+    }
+
+    #[test]
+    fn queued_clicks_toggle_the_nearest_panel_and_bubble_from_it() {
+        let title = CollapsibleTitle::new();
+        let inner = Collapsible::new().push(Container::new().push(&title));
+        let outer = Collapsible::new().push(&inner);
+        let window = Window::new("Toggle test").push(&outer);
+        let states = Rc::new(RefCell::new(Vec::new()));
+        outer.add_toggle_listener({
+            let states = states.clone();
+            let target = inner.as_dyn_element();
+            move |event| {
+                assert!(event.target() == target);
+                states.borrow_mut().push(event.collapsed());
+            }
+        });
+
+        for _ in 0..3 {
+            queue_click(&title);
+        }
+        window.dispatch_queued_events(&mut TextContext::default());
+
+        assert_eq!(*states.borrow(), [false, true, false]);
+        assert!(!inner.collapsed());
+        assert!(outer.collapsed());
+    }
+
+    #[test]
+    fn clearing_an_explicit_target_restores_the_nearest_panel() {
+        let title = CollapsibleTitle::new();
+        let nearest = Collapsible::new().push(&title);
+        let other = Collapsible::new();
+        let window = Window::new("Toggle target").push(&nearest).push(&other);
+        let mut context = TextContext::default();
+
+        title.set_target(&other);
+        queue_click(&title);
+        window.dispatch_queued_events(&mut context);
+        assert!(!other.collapsed());
+        assert!(nearest.collapsed());
+
+        title.clear_target();
+        queue_click(&title);
+        window.dispatch_queued_events(&mut context);
+        assert!(!nearest.collapsed());
+        assert!(!other.collapsed());
+    }
+
+    #[test]
+    fn unavailable_explicit_target_does_not_toggle_the_nearest_panel() {
+        let title = CollapsibleTitle::new();
+        let nearest = Collapsible::new().push(&title);
+        let window = Window::new("Expired target").push(&nearest);
+        let target = Collapsible::new();
+        let weak = Rc::downgrade(&target.inner);
+        title.set_target(&target);
+        queue_click(&title);
+        window.dispatch_queued_events(&mut TextContext::default());
+        assert!(nearest.collapsed());
+
+        drop(target);
+        assert!(weak.upgrade().is_none());
+
+        queue_click(&title);
+        window.dispatch_queued_events(&mut TextContext::default());
+        assert!(nearest.collapsed());
+    }
+
+    #[test]
+    fn title_toggles_immediately_before_delivering_the_notification() {
+        let title = CollapsibleTitle::new();
+        let panel = Collapsible::new();
+        let window = Window::new("Toggle notification").push(&title).push(&panel);
+        title.set_target(&panel);
+        let notifications = Rc::new(Cell::new(0));
+        panel.add_toggle_listener({
+            let notifications = notifications.clone();
+            move |event| {
+                assert!(!event.collapsed());
+                notifications.set(notifications.get() + 1);
+                event.prevent_default();
+            }
+        });
+
+        let mut context = TextContext::default();
+        let mut click = EventKind::Click(ClickEvent::new(title.as_dyn_element(), ClickTrigger::Programmatic));
+        title.inner.borrow_mut().on_event(&mut click, &mut context);
+        assert!(!panel.collapsed());
+        assert_eq!(notifications.get(), 0);
+
+        window.dispatch_queued_events(&mut context);
+        assert_eq!(notifications.get(), 1);
+        assert!(!panel.collapsed());
+
+        panel.set_collapsed(true);
+        window.dispatch_queued_events(&mut context);
+        assert!(panel.collapsed());
+        assert_eq!(notifications.get(), 1);
     }
 
     #[test]

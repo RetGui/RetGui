@@ -386,6 +386,9 @@ impl Window {
 
     /// Called when the window gains/loses focus.
     pub(crate) fn on_focused(&self, focused: bool) {
+        if !focused {
+            self.inner.borrow_mut().event_dispatcher.on_focus_lost();
+        }
         self.inner.borrow().on_focused(focused);
     }
 
@@ -422,7 +425,10 @@ impl Window {
                     Ime::Enabled | Ime::Commit(_) | Ime::Disabled => Some(false),
                     _ => None,
                 } {
-                    self.inner.borrow().ime_composing.set(is_composing);
+                    let mut window = self.inner.borrow_mut();
+                    if window.ime_composing.replace(is_composing) != is_composing {
+                        window.event_dispatcher.reset_click_sequence();
+                    }
                 }
             }
             _ => {}

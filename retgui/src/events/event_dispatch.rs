@@ -4,11 +4,13 @@ use std::rc::{Rc, Weak};
 
 use retgui_primitives::geometry::Point;
 use retgui_renderer::HitTestTargets;
+
 use crate::app::{FOCUS, dequeue_event};
 use crate::elements::{DynElement, ElementInternals, Window};
+use crate::events::click::ClickState;
 use crate::events::helpers::{TargetPath, call_user_event_handlers, freeze_target_list, find_target, nearest_common_ancestor};
-use crate::events::{ClickEvent, ClickTrigger, Event, EventKind, PointerEnterEvent, PointerLeaveEvent};
-use crate::events::{PointerButton, PointerId};
+use crate::events::{ClickEvent, Event, EventKind, PointerEnterEvent, PointerLeaveEvent};
+use crate::events::{PointerButton, PointerId, PointerKind};
 use crate::text::text_context::TextContext;
 
 pub(super) fn dispatch_event(
@@ -60,12 +62,15 @@ pub(super) fn dispatch_event_once(event: &mut EventKind, text_context: &mut Text
     }
 }
 
+type ActivePress = (Weak<RefCell<dyn ElementInternals>>, u32);
+
 /// Responsible for dispatching events.
 pub(crate) struct EventDispatcher {
     /// A "frozen" target list used to diff against the current target list.
     /// This is useful for pointer enter, leave, etc.
     previous_targets: Vec<Weak<RefCell<dyn ElementInternals>>>,
-    active_pointer_targets: HashMap<PointerId, Weak<RefCell<dyn ElementInternals>>>,
+    active_pointer_targets: HashMap<(PointerId, Option<PointerButton>), ActivePress>,
+    last_press: Option<ClickState>,
     hit_test_targets: HitTestTargets,
 }
 
@@ -74,8 +79,27 @@ impl EventDispatcher {
     pub fn new() -> Self {
         Self {
             previous_targets: Default::default(),
-            active_pointer_targets: Default::default(),
+            active_pointer_targets: HashMap::new(),
+            last_press: None,
             hit_test_targets: HitTestTargets::default(),
+        }
+    }
+
+    pub(crate) fn reset_click_sequence(&mut self) {
+        self.last_press = None;
+    }
+
+    pub(crate) fn on_focus_lost(&mut self) {
+        self.reset_click_sequence();
+        self.active_pointer_targets.clear();
+    }
+
+    fn cancel_press(&mut self, pointer: PointerId, button: Option<PointerButton>) {
+        if let Some(last) = &self.last_press
+            && last.pointer_id == pointer
+            && last.button == button
+        {
+            self.last_press = None;
         }
     }
 
@@ -135,51 +159,63 @@ impl EventDispatcher {
         }
     }
 
-    fn maybe_dispatch_pointer_click(
+    fn prepare_pointer_button(
         &mut self,
-        dispatched_pointer_up_down_target: Option<Rc<RefCell<dyn ElementInternals>>>,
+        event: &mut EventKind,
+        target: &Rc<RefCell<dyn ElementInternals>>,
+    ) -> Option<Weak<RefCell<dyn ElementInternals>>> {
+        match event {
+            EventKind::PointerDown(button) => {
+                let press = ClickState::press(self.last_press.as_ref(), target.borrow().id(), button);
+                button.click_count = press.count;
+                self.last_press = Some(press);
+                self.active_pointer_targets.insert(
+                    (button.pointer_id, button.button),
+                    (Rc::downgrade(target), button.click_count),
+                );
+                None
+            }
+            EventKind::PointerUp(button) => {
+                let key = (button.pointer_id, button.button);
+                let ((pressed_id, _), (pressed_target, count)) = self.active_pointer_targets.remove_entry(&key)?;
+                button.click_count = count;
+                if !pressed_target.ptr_eq(&Rc::downgrade(target)) {
+                    self.cancel_press(pressed_id, button.button);
+                }
+                // Android can change the primary flag as fingers lift.
+                // Use the primary status from the start of the press.
+                pressed_id.is_primary_pointer().then_some(pressed_target)
+            }
+            _ => None,
+        }
+    }
+
+    fn maybe_dispatch_pointer_click(
+        &self,
+        pressed_target: Option<Weak<RefCell<dyn ElementInternals>>>,
         target_was_pointer_captured: bool,
         event_kind: &EventKind,
         text_context: &mut TextContext,
     ) {
-        match event_kind {
-            EventKind::PointerDown(pb) if pb.pointer_id.is_primary_pointer() && pb.button == Some(PointerButton::Left) => {
-                let down_target = dispatched_pointer_up_down_target.unwrap();
-                self.active_pointer_targets.insert(pb.pointer_id, Rc::downgrade(&down_target));
-            }
+        let EventKind::PointerUp(button) = event_kind else {
+            return;
+        };
+        if button.button != Some(PointerButton::Left) {
+            return;
+        }
+        let Some(down_target) = pressed_target.and_then(|target| target.upgrade()) else {
+            return;
+        };
+        let up_target = button.target().inner;
+        let click_target = if target_was_pointer_captured {
+            Some(up_target)
+        } else {
+            nearest_common_ancestor(&down_target, &up_target)
+        };
 
-            EventKind::PointerUp(pb) if pb.pointer_id.is_primary_pointer() && pb.button == Some(PointerButton::Left) => {
-                let pointer_id = pb.pointer_id;
-                if let Some(down_target) = self
-                    .active_pointer_targets
-                    .get(&pointer_id)
-                    .and_then(|target| target.upgrade())
-                {
-                    let up_target = dispatched_pointer_up_down_target.unwrap();
-
-                    let click_target = if target_was_pointer_captured {
-                        Some(up_target.clone())
-                    } else {
-                        nearest_common_ancestor(&down_target, &up_target)
-                    };
-
-                    if let Some(click_target) = click_target {
-                        let trigger = ClickTrigger::Pointer {
-                            button: pb.button,
-                            position: pb.position,
-                        };
-                        let mut click_event =
-                            EventKind::Click(ClickEvent::new(DynElement::new(click_target.clone()), trigger));
-                        let click_targets = freeze_target_list(click_target);
-
-                        dispatch_event(&mut click_event, &click_targets, text_context);
-                    }
-                }
-
-                self.active_pointer_targets.remove(&pointer_id);
-            }
-
-            _ => {}
+        if let Some(target) = click_target {
+            let mut click = EventKind::Click(ClickEvent::from_pointer(DynElement::new(target.clone()), button));
+            dispatch_event(&mut click, &freeze_target_list(target), text_context);
         }
     }
 
@@ -229,7 +265,6 @@ impl EventDispatcher {
         root: Rc<RefCell<dyn ElementInternals>>,
         text_context: &mut TextContext,
     ) -> bool {
-        // TODO: Should we do something when the pointer leaves the winit window?
         let window = root
             .borrow()
             .element_data()
@@ -239,6 +274,20 @@ impl EventDispatcher {
             .map(|inner| Window { inner })
             .expect("Could not get window");
         let pointer_capture = window.inner.borrow().pointer_capture.clone();
+
+        // TODO: Should we do something when a non-touch pointer leaves the winit window?
+        // Winit ends a canceled touch with PointerLeft and no release. A
+        // normal tap has already removed its press before this notification.
+        if let EventKind::PointerLeave(leave) = event_kind
+            && matches!(leave.pointer_id.pointer_kind, PointerKind::Touch(_))
+        {
+            let key = (leave.pointer_id, Some(PointerButton::Left));
+            if self.active_pointer_targets.remove(&key).is_some() {
+                self.cancel_press(leave.pointer_id, Some(PointerButton::Left));
+            }
+            // Focus loss may already have cleared the press.
+            pointer_capture.borrow_mut().release(&leave.pointer_id, text_context);
+        }
 
         let mut targets = TargetPath::new();
         let mut is_pointer_captured = false;
@@ -266,6 +315,7 @@ impl EventDispatcher {
             targets.push(root.clone());
         }
 
+        let pressed_target = self.prepare_pointer_button(event_kind, &targets[0]);
         if event_kind.is_system_pointer_event() && let Some(pointer_id) = event_kind.pointer_id() {
             self.maybe_dispatch_pointer_leave(pointer_id, text_context, &targets);
             self.maybe_dispatch_pointer_enter(text_context, &targets);
@@ -274,13 +324,6 @@ impl EventDispatcher {
         event_kind.retarget(DynElement::new(targets[0].clone()));
         dispatch_event(event_kind, &targets, text_context);
         let prevent_defaults = event_kind.is_default_prevented();
-
-        let dispatched_pointer_up_down_target =
-            if matches!(event_kind, EventKind::PointerUp(_) | EventKind::PointerDown(_)) {
-                Some(event_kind.target().inner)
-            } else {
-                None
-            };
 
         // NOTE: May dispatch gotpointercapture and lostpointercapture. Handles capturing and bubbling.
         // The event dispatch flow looks like this:
@@ -303,12 +346,7 @@ impl EventDispatcher {
             }
         }
 
-        self.maybe_dispatch_pointer_click(
-            dispatched_pointer_up_down_target,
-            is_pointer_captured,
-            event_kind,
-            text_context,
-        );
+        self.maybe_dispatch_pointer_click(pressed_target, is_pointer_captured, event_kind, text_context);
 
         if event_kind.is_system_pointer_event() {
             self.previous_targets.clear();

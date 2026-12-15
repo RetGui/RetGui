@@ -109,28 +109,29 @@ impl PointerCapture {
         did_pointer_capture_change
     }
 
+    /// Release capture at the end of a press or when a touch is canceled.
+    pub(super) fn release(&mut self, pointer_id: &PointerId, text_context: &mut TextContext) -> bool {
+        // 9.5 Implicit release of pointer capture
+        // https://w3c.github.io/pointerevents/#implicit-release-of-pointer-capture
+        // Immediately after firing the pointerup or pointercancel events, the user agent MUST clear the pending pointer capture target override
+        // for the pointerId of the pointerup or pointercancel event that was just dispatched
+        self.pending_pointer_captures.remove(pointer_id);
+        self.process_pending_pointer_capture(text_context, pointer_id)
+    }
+
     pub(super) fn maybe_handle_implicit_pointer_capture_release(
         &mut self,
         message: &EventKind,
         text_context: &mut TextContext,
         pointer_id: &PointerId,
     ) -> bool {
-        // 9.5 Implicit release of pointer capture
-        // https://w3c.github.io/pointerevents/#implicit-release-of-pointer-capture
-        let is_pointer_up_event = matches!(message, EventKind::PointerUp(_));
-        let mut did_pointer_capture_change = false;
-        if is_pointer_up_event
-        /* || is_pointer_canceled */
-        {
-            // Immediately after firing the pointerup or pointercancel events, the user agent MUST clear the pending pointer capture target override
-            // for the pointerId of the pointerup or pointercancel event that was just dispatched
-            let _ = self.pending_pointer_captures.remove(pointer_id);
-
-            did_pointer_capture_change = self.process_pending_pointer_capture(text_context, pointer_id);
+        // EventDispatcher handles the pointercancel case separately on winit's PointerLeft.
+        if matches!(message, EventKind::PointerUp(_)) {
+            self.release(pointer_id, text_context)
         } else if message.is_system_pointer_event() {
-            did_pointer_capture_change = self.process_pending_pointer_capture(text_context, pointer_id);
+            self.process_pending_pointer_capture(text_context, pointer_id)
+        } else {
+            false
         }
-
-        did_pointer_capture_change
     }
 }
