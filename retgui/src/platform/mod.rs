@@ -6,12 +6,38 @@ use winit::window::Window;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub(crate) use linux::load_double_click_interval;
+pub(crate) use linux::load_desktop_settings;
 #[cfg(target_os = "macos")]
 mod macos;
 
 #[cfg(not(any(windows, target_os = "macos")))]
 const FALLBACK_DOUBLE_CLICK_INTERVAL: Duration = Duration::from_millis(500);
+const FALLBACK_CURSOR_BLINK_INTERVAL: Duration = Duration::from_millis(500);
+
+pub(crate) fn cursor_blink_interval() -> Option<Duration> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::GetCaretBlinkTime;
+        // SAFETY: This queries a system setting and has no preconditions.
+        match unsafe { GetCaretBlinkTime() } {
+            0 => Some(FALLBACK_CURSOR_BLINK_INTERVAL),
+            u32::MAX => None, // INFINITE
+            millis => Some(Duration::from_millis(millis.into())),
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        macos::cursor_blink_interval()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux::cursor_blink_interval()
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    {
+        Some(FALLBACK_CURSOR_BLINK_INTERVAL)
+    }
+}
 
 pub(crate) fn double_click_interval() -> Duration {
     #[cfg(windows)]

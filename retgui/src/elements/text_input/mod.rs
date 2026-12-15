@@ -25,7 +25,7 @@ use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInterna
 use crate::events::{Event, EventKind, TextInputSubmittedEvent};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextInputContext, LayoutContext, TextHashKey};
-use crate::style::{Animation, Display, Repeat, Style, TextStyle, TimingFunction, Unit};
+use crate::style::{Display, Style, TextStyle, Unit};
 use crate::text::RangedStyles;
 use crate::text::text_context::TextContext;
 
@@ -479,14 +479,7 @@ impl ElementInternals for TextInputInner {
         }
         self.element_data.animations = animations;
 
-        if self.is_focused() && self.state.editor().raw_selection().is_collapsed() {
-            if !self.state.is_blinking() {
-                self.state.reset_blink();
-            }
-            self.state.cursor_blink();
-        } else {
-            self.state.disable_blink();
-        }
+        self.state.update_cursor_blink(self.is_focused());
     }
 }
 
@@ -634,7 +627,10 @@ impl TextInputInner {
 
     /// Starts the cursor blink animation.
     fn start_cursor_blink(&mut self) {
-        self.state.reset_blink();
+        self.request_window_redraw();
+        let Some(animation) = self.state.start_cursor_blink(crate::platform::cursor_blink_interval()) else {
+            return;
+        };
 
         if self
             .element_data
@@ -646,20 +642,15 @@ impl TextInputInner {
         }
 
         let should_schedule = self.element_data.animations.is_empty();
-        self.element_data.animations.push(Animation::new(
-            Duration::from_millis(500),
-            Repeat::Forever,
-            TimingFunction::Linear,
-        ));
+        self.element_data.animations.push(animation);
         if should_schedule {
             self.schedule_element_animations();
         }
-        self.request_window_redraw();
     }
 
     /// Stops the cursor blink animation.
     fn stop_cursor_blink(&mut self) {
-        self.state.disable_blink();
+        self.state.stop_cursor_blink();
 
         let had_animations = !self.element_data.animations.is_empty();
         self.element_data

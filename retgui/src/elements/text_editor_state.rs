@@ -27,7 +27,7 @@ use crate::elements::element_data::ElementData;
 use crate::elements::DynElement;
 use crate::events::{EventKind, KeyboardEvent, PointerButtonEvent, TextInputChangedEvent};
 use crate::layout::layout_context::TextHashKey;
-use crate::style::{TextStyle, TextStyleProperty};
+use crate::style::{Animation, Repeat, TextStyle, TextStyleProperty, TimingFunction};
 use crate::text::parley_editor::{PlainEditor, PlainEditorDriver, PreparedLayout};
 use crate::text::text_context::TextContext;
 use crate::text::{RangedStyles, text_render_data};
@@ -56,8 +56,8 @@ pub(crate) struct TextEditorState {
     cursor_pos: Point,
     cursor_visible: bool,
     modifiers: Option<ModifiersState>,
-    start_time: Option<Instant>,
-    blink_period: Duration,
+    blink_start: Option<Instant>,
+    blink_interval: Option<Duration>,
 
     /// True if the node needs laid-out.
     pub is_layout_dirty: bool,
@@ -82,8 +82,8 @@ impl Clone for TextEditorState {
             cursor_pos: self.cursor_pos,
             cursor_visible: self.cursor_visible,
             modifiers: self.modifiers,
-            start_time: self.start_time,
-            blink_period: self.blink_period,
+            blink_start: self.blink_start,
+            blink_interval: self.blink_interval,
             is_layout_dirty: self.is_layout_dirty,
         }
     }
@@ -112,8 +112,8 @@ impl TextEditorState {
             cursor_pos: Point::default(),
             cursor_visible: false,
             modifiers: None,
-            start_time: None,
-            blink_period: Default::default(),
+            blink_start: None,
+            blink_interval: None,
             is_layout_dirty: true,
         }
     }
@@ -311,11 +311,15 @@ impl TextEditorState {
         None
     }
 
-    /// Resets the cursor blink.
-    pub fn reset_blink(&mut self) {
-        self.start_time = Some(Instant::now());
-        // TODO: for real world use, this should be reading from the system settings
-        self.blink_period = Duration::from_millis(500);
+    pub(super) fn start_cursor_blink(&mut self, interval: Option<Duration>) -> Option<Animation> {
+        self.blink_interval = interval.filter(|duration| !duration.is_zero());
+        self.reset_blink();
+        self.blink_interval
+            .map(|interval| Animation::new(interval, Repeat::Forever, TimingFunction::Linear))
+    }
+
+    fn reset_blink(&mut self) {
+        self.blink_start = self.blink_interval.map(|_| Instant::now());
         self.cursor_visible = true;
     }
 
@@ -323,31 +327,22 @@ impl TextEditorState {
         self.cursor_visible
     }
 
-    pub fn is_blinking(&self) -> bool {
-        self.start_time.is_some()
+    pub(super) fn stop_cursor_blink(&mut self) {
+        self.blink_start = None;
+        self.blink_interval = None;
     }
 
-    pub fn disable_blink(&mut self) {
-        self.start_time = None;
+    pub(super) fn update_cursor_blink(&mut self, focused: bool) {
+        self.update_cursor_blink_at(focused, Instant::now());
     }
 
-    #[allow(dead_code)]
-    pub fn next_blink_time(&self) -> Option<Instant> {
-        self.start_time.map(|start_time| {
-            let phase = Instant::now().duration_since(start_time);
-
-            start_time
-                + Duration::from_nanos(
-                    ((phase.as_nanos() / self.blink_period.as_nanos() + 1) * self.blink_period.as_nanos()) as u64,
-                )
-        })
-    }
-
-    pub fn cursor_blink(&mut self) {
-        self.cursor_visible = self.start_time.is_some_and(|start_time| {
-            let elapsed = Instant::now().duration_since(start_time);
-            (elapsed.as_millis() / self.blink_period.as_millis()).is_multiple_of(2)
-        });
+    fn update_cursor_blink_at(&mut self, focused: bool, now: Instant) {
+        if !focused || !self.editor.raw_selection().is_collapsed() {
+            self.blink_start = None;
+        } else if let Some(interval) = self.blink_interval {
+            let elapsed = now.duration_since(*self.blink_start.get_or_insert(now));
+            self.cursor_visible = (elapsed.as_nanos() / interval.as_nanos()).is_multiple_of(2);
+        }
     }
 
     pub(crate) fn driver<'a>(&'a mut self, text_context: &'a mut TextContext) -> PlainEditorDriver<'a> {
@@ -372,7 +367,6 @@ impl TextEditorState {
 
     pub fn pointer_down(&mut self, text_context: &mut TextContext, event: &PointerButtonEvent, scroll_y: f64) {
         self.set_pointer_position(event.position, scroll_y);
-        self.cursor_visible = true;
         self.pointer_down = true;
         self.reset_blink();
         if !self.editor.is_composing() {

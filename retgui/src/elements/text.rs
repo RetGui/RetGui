@@ -1,8 +1,6 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-#[cfg(not(target_arch = "wasm32"))]
-use std::time;
 
 use gummy::{AvailableSpace, Size};
 
@@ -18,11 +16,6 @@ use retgui_resource_manager::ResourceManager;
 use rustc_hash::FxHashMap;
 
 use smol_str::{SmolStr, ToSmolStr};
-
-use time::{Duration, Instant};
-
-#[cfg(target_arch = "wasm32")]
-use web_time as time;
 
 use crate::elements::element_data::ElementData;
 use crate::elements::text_editor_state::parley_box_to_rect;
@@ -65,10 +58,6 @@ pub struct TextState {
     pub(crate) text_render: Option<Arc<TextRender>>,
     /// True if the pointer is pressed on the element.
     pub(crate) pointer_down: bool,
-    /// The last time the cursor animation started.
-    pub(crate) start_time: Option<Instant>,
-    /// Blink period used for animating the text cursor.
-    pub(crate) blink_period: Duration,
     /// The underlying string for this text element.
     text: SmolStr,
     /// The scale factor including zoom and display scaling.
@@ -145,8 +134,6 @@ impl Default for TextState {
             use_glyph_cache: true,
             pointer_down: false,
             cursor_pos: Point::new(0.0, 0.0),
-            start_time: None,
-            blink_period: Default::default(),
             is_layout_dirty: false,
         }
     }
@@ -410,7 +397,6 @@ impl TextInner {
         state.cursor_pos = event.position - origin.to_vec2();
         let previous_selection = (state.selection.anchor(), state.selection.focus());
         state.pointer_down = true;
-        state.cursor_reset();
         let click_count = event.click_count();
         let cursor_pos = state.cursor_pos;
         match click_count {
@@ -434,7 +420,6 @@ impl TextInner {
     /// Handles pointer up. This involves text selection.
     fn handle_pointer_up(&mut self, event: &mut PointerButtonEvent) {
         self.state.pointer_down = false;
-        self.state.cursor_reset();
         self.release_pointer_capture(event.pointer_id);
         event.prevent_default();
     }
@@ -448,7 +433,6 @@ impl TextInner {
         // macOS seems to generate a spurious move after selecting word?
         if self.state.pointer_down && prev_pos != self.state.cursor_pos {
             let previous_selection = (self.state.selection.anchor(), self.state.selection.focus());
-            self.state.cursor_reset();
             let cursor_pos = self.state.cursor_pos;
             self.state.extend_selection_to_point(cursor_pos);
             if previous_selection != (self.state.selection.anchor(), self.state.selection.focus()) {
@@ -563,7 +547,6 @@ impl TextInner {
             _ => return,
         };
 
-        self.state.cursor_reset();
         if previous_selection != (self.state.selection.anchor(), self.state.selection.focus()) {
             self.state
                 .update_text_selection(&self.text_style.selection_brush);
@@ -724,12 +707,6 @@ impl TextState {
         self.current_render_key = self.current_layout_key;
 
         self.update_text_selection(selection_brush);
-    }
-
-    /// Reset the cursor blink animation timings.
-    pub fn cursor_reset(&mut self) {
-        self.start_time = Some(Instant::now());
-        self.blink_period = Duration::from_millis(500);
     }
 
     /// Extend the text selection to the point.
