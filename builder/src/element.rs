@@ -4,7 +4,7 @@ use retgui::Color;
 use retgui::Gradient;
 use retgui::elements::Element;
 use retgui::elements::{AsElement, ScrollOptions};
-use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, UnfocusEvent};
+use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
 use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
 
 use crate::component::{IntoElement, event_handler};
@@ -90,6 +90,11 @@ pub trait ElementBuilder: Sized {
 
     fn on_click<Message: 'static>(self, on_click: impl Fn(&mut ClickEvent) -> Message + 'static) -> Self {
         self.element().add_click_listener(event_handler(on_click));
+        self
+    }
+
+    fn on_toggle<Message: 'static>(self, on_toggle: impl Fn(&mut ToggleEvent) -> Message + 'static) -> Self {
+        self.element().add_toggle_listener(event_handler(on_toggle));
         self
     }
 

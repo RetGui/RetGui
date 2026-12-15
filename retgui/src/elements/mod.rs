@@ -22,6 +22,8 @@ pub use crate::elements::checkbox::Checkbox;
 pub use crate::elements::checkboxgroup::CheckboxGroup;
 #[cfg(feature = "code_highlighting")]
 pub use crate::elements::codeeditor::CodeEditor;
+pub use crate::elements::collapsible::Collapsible;
+pub use crate::elements::collapsible::collapsible_title::CollapsibleTitle;
 pub use crate::elements::container::Container;
 pub use crate::elements::dropdown::Dropdown;
 pub use crate::elements::dyn_element::DynElement;
@@ -57,6 +59,7 @@ mod checkbox;
 mod checkboxgroup;
 #[cfg(feature = "code_highlighting")]
 mod codeeditor;
+mod collapsible;
 mod container;
 mod dropdown;
 mod dyn_element;

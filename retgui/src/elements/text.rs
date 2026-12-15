@@ -63,10 +63,6 @@ pub struct TextState {
     /// The laid out glyphs, lines, and cursors needed to draw the text.
     /// This includes all text data and is not culled.
     pub(crate) text_render: Option<Arc<TextRender>>,
-    /// The last time the text was clicked.
-    pub(crate) last_click_time: Option<Instant>,
-    /// Click count used to determine how text should be selected e.g. words, lines, etc.
-    pub(crate) click_count: u32,
     /// True if the pointer is pressed on the element.
     pub(crate) pointer_down: bool,
     /// The last time the cursor animation started.
@@ -147,8 +143,6 @@ impl Default for TextState {
             current_render_key: None,
             content_widths: None,
             use_glyph_cache: true,
-            last_click_time: None,
-            click_count: 0,
             pointer_down: false,
             cursor_pos: Point::new(0.0, 0.0),
             start_time: None,
@@ -261,6 +255,7 @@ impl ElementInternals for TextInner {
             EventKind::PointerUp(event) if event.button == Some(PointerButton::Left) => {
                 self.handle_pointer_up(event);
             }
+            EventKind::LostPointerCapture(_) => self.state.pointer_down = false,
             EventKind::PointerMoved(event) => {
                 self.handle_pointer_move(event);
             }
@@ -410,22 +405,13 @@ impl TextInner {
     fn handle_pointer_down(&mut self, event: &mut PointerButtonEvent) {
         self.focus();
 
+        let origin = self.get_computed_box_transformed().content_rectangle_position();
         let state: &mut TextState = &mut self.state;
+        state.cursor_pos = event.position - origin.to_vec2();
         let previous_selection = (state.selection.anchor(), state.selection.focus());
         state.pointer_down = true;
         state.cursor_reset();
-        let now = Instant::now();
-        if let Some(last) = state.last_click_time.take() {
-            if now.duration_since(last).as_secs_f64() < 0.25 {
-                state.click_count = (state.click_count + 1) % 4;
-            } else {
-                state.click_count = 1;
-            }
-        } else {
-            state.click_count = 1;
-        }
-        state.last_click_time = Some(now);
-        let click_count = state.click_count;
+        let click_count = event.click_count();
         let cursor_pos = state.cursor_pos;
         match click_count {
             2 => state.select_word_at_point(cursor_pos),
@@ -436,7 +422,7 @@ impl TextInner {
         if selection_changed {
             state.update_text_selection(&self.text_style.selection_brush);
         }
-        if click_count == 1 {
+        if !matches!(click_count, 2 | 3) {
             self.set_pointer_capture(event.pointer_id);
         }
         if selection_changed {

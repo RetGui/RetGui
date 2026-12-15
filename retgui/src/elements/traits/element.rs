@@ -13,7 +13,7 @@ use crate::app::queue_event;
 use crate::elements::scrollable::{ScrollOptions, ScrollState};
 use crate::elements::{AsElement, DynElement};
 use crate::events::PointerId;
-use crate::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, UnfocusEvent};
+use crate::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Underline, Unit};
 
 pub trait Element: Clone + AsElement {
@@ -137,6 +137,11 @@ pub trait Element: Clone + AsElement {
     /// Adds a click listener.
     fn add_click_listener(&self, on_click: impl Fn(&mut ClickEvent) + 'static) {
         self.with_mut(|element| element.on_click(Rc::new(on_click)));
+    }
+
+    /// Adds a toggle listener.
+    fn add_toggle_listener(&self, on_toggle: impl Fn(&mut ToggleEvent) + 'static) {
+        self.with_mut(|element| element.on_toggle(Rc::new(on_toggle)));
     }
 
     /// Adds a custom event listener.
