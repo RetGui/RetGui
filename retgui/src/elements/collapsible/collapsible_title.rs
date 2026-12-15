@@ -134,7 +134,40 @@ impl ElementInternals for CollapsibleTitleInner {
     }
 }
 
+impl CollapsibleTitle {
+    pub fn new() -> Self {
+        Self {
+            inner: CollapsibleTitleInner::new(),
+        }
+    }
+
+    /// Set the Collapsible target.
+    pub fn set_target(&self, target: Option<&Collapsible>) {
+        self.inner.borrow_mut().set_target(target);
+    }
+}
+
 impl CollapsibleTitleInner {
+    fn new() -> Rc<RefCell<Self>> {
+        let inner = Rc::new_cyclic(|me: &Weak<RefCell<Self>>| {
+            RefCell::new(Self {
+                element_data: ElementData::new(me.clone(), true),
+                target: None,
+            })
+        });
+        let mut inner_mut = inner.borrow_mut();
+        inner_mut.element_data.style.set_width(fit_content());
+        inner_mut.element_data.create_layout_node(None);
+        inner_mut.element_data.set_accessibility_role(Role::Button);
+        drop(inner_mut);
+        inner
+    }
+
+    /// Set the Collapsible target.
+    fn set_target(&mut self, target: Option<&Collapsible>) {
+        self.target = target.map(|target| Rc::downgrade(&target.inner));
+    }
+
     fn toggle(&self) {
         if let Some(target) = self.resolve_target()
             && let Some(collapsible) = (&mut *target.inner.borrow_mut() as &mut dyn Any).downcast_mut::<CollapsibleInner>()
@@ -151,34 +184,5 @@ impl CollapsibleTitleInner {
 
         std::iter::successors(self.parent(), |node| node.borrow().parent())
             .find(|node| (&*node.borrow() as &dyn Any).is::<CollapsibleInner>())
-    }
-}
-
-impl CollapsibleTitle {
-    pub fn new() -> Self {
-        let inner = Rc::new_cyclic(|me: &Weak<RefCell<CollapsibleTitleInner>>| {
-            RefCell::new(CollapsibleTitleInner {
-                element_data: ElementData::new(me.clone(), true),
-                target: None,
-            })
-        });
-        let mut inner_mut = inner.borrow_mut();
-        inner_mut.element_data.style.set_width(fit_content());
-        inner_mut.element_data.create_layout_node(None);
-        inner_mut.element_data.set_accessibility_role(Role::Button);
-        drop(inner_mut);
-        Self { inner }
-    }
-
-    /// Toggles this panel even if it is outside the title's ancestor chain.
-    /// The title holds a weak reference and does nothing while the panel is
-    /// detached from a window or after it is dropped.
-    pub fn set_target(&self, target: &Collapsible) {
-        self.inner.borrow_mut().target = Some(Rc::downgrade(&target.inner));
-    }
-
-    /// Restores lookup of the nearest enclosing collapsible on each activation.
-    pub fn clear_target(&self) {
-        self.inner.borrow_mut().target = None;
     }
 }
