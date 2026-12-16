@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 #[cfg(feature = "audio")]
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -747,15 +747,11 @@ pub fn checkbox() -> Container {
 
 #[cfg(feature = "audio")]
 pub fn audio() -> Audio {
-    let mut asset_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    asset_path.push("assets");
-    asset_path.push("1-11. Mice on Venus.mp3");
-    Audio::new(Path::new(asset_path.as_path()))
-}
-
-#[cfg(not(feature = "audio"))]
-pub fn audio() -> Container {
-    Container::new()
+    #[cfg(target_arch = "wasm32")]
+    let path = "examples/gallery/assets/1-11. Mice on Venus.mp3";
+    #[cfg(not(target_arch = "wasm32"))]
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/1-11. Mice on Venus.mp3");
+    Audio::new(Path::new(path))
 }
 
 struct GalleryExample {
@@ -812,6 +808,7 @@ impl NavigationSelection {
 fn gallery_examples() -> Vec<GalleryExample> {
     vec![
         GalleryExample::new("Animations", animations()),
+        #[cfg(feature = "audio")]
         GalleryExample::titled("Audio", audio()),
         #[cfg(all(
             feature = "video",

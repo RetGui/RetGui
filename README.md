@@ -117,7 +117,7 @@ pub fn main() {
 ## Features
 | Feature               | Description                                                                 | Platforms Not Supported |
 |-----------------------|-----------------------------------------------------------------------------|-------------------------|
-| audio                 | Enables playing audio via MiniAudio.                                        | Web, Android, and iOS   |
+| audio                 | Plays audio with MiniAudio on desktop and HTML audio on the web.            | Android and iOS         |
 | video                 | Enables MP4 playback via GStreamer.                                      | Android and iOS         |
 | clipboard             | Enables clipboard support in text elements.                                 |                         |
 | vello_cpu_renderer    | Enables the Vello CPU renderer.                                             |                         |

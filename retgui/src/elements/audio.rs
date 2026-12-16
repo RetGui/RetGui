@@ -1,27 +1,18 @@
-//! Stores one or more elements.
+//! Audio playback with RetGui controls.
 
-use std::any::Any;
-use std::cell::{OnceCell, RefCell};
-use std::path::Path;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
-use std::time::Duration;
-
-use maudio::engine::Engine;
-use maudio::sound::Sound;
-use maudio::sound::notifier::EndNotifier;
 
 use retgui_primitives::brush::Brush;
-
 use retgui_renderer::RenderList;
-
 use retgui_resource_manager::{ResourceId, ResourceManager};
 
-use retgui_runtime::RetGuiRuntime;
-use retgui_runtime::time::sleep;
-
 use crate::elements::element_data::ElementData;
-use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
+use crate::elements::internal_helpers::{
+    apply_generic_container_layout, draw_generic_container, push_child_to_element,
+};
 use crate::elements::traits::builder::ElementBuilder;
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, DynElement, Element, ElementInternals, Slider, Text, TinyVg, scrollable};
@@ -31,49 +22,42 @@ use crate::style::{AlignItems, Display, Unit};
 use crate::text::text_context::TextContext;
 use crate::{Color, fit_content, pct, rgb};
 
-#[derive(Clone)]
-pub struct SoundData {
-    sound: Rc<RefCell<Sound>>,
-    end_notifier: EndNotifier,
-}
+#[cfg(not(target_arch = "wasm32"))]
+mod native;
+#[cfg(target_arch = "wasm32")]
+mod web;
 
-pub struct AudioContext {
-    pub engine: Engine,
-}
+#[cfg(not(target_arch = "wasm32"))]
+use native::Player;
+#[cfg(target_arch = "wasm32")]
+use web::Player;
 
-/// Update interval for audio elements.
-#[cfg(feature = "audio")]
-const AUDIO_UI_UPDATE_INTERVAL: Duration = Duration::from_millis(250);
+// StaticBytes resource IDs compare by address. Keep a single instance of each icon.
+static PLAY: ResourceId = ResourceId::StaticBytes(include_bytes!("../../../assets/play.tvg"));
+static PAUSE: ResourceId = ResourceId::StaticBytes(include_bytes!("../../../assets/pause.tvg"));
+const VOLUME: ResourceId = ResourceId::StaticBytes(include_bytes!("../../../assets/volume.tvg"));
 
-thread_local! {
-    pub static AUDIO_CONTEXT: OnceCell<Rc<RefCell<AudioContext>>> = const { OnceCell::new() };
-}
-
-const PLAY: &[u8] = include_bytes!("../../../assets/play.tvg");
-const PAUSE: &[u8] = include_bytes!("../../../assets/pause.tvg");
-const VOLUME: &[u8] = include_bytes!("../../../assets/volume.tvg");
-
+/// Plays an audio file.
 #[derive(Clone)]
 pub struct Audio {
     pub(crate) inner: Rc<RefCell<AudioInner>>,
 }
 
-/// Stores one or more elements.
-///
-/// If overflow is set to scroll, it will become scrollable.
-#[derive(Clone)]
 pub(crate) struct AudioInner {
     element_data: ElementData,
+    path: PathBuf,
+    player: Option<Player>,
     play_button: Button,
     play_button_icon: TinyVg,
     track: Slider,
-    controls: bool,
-    play_icon: ResourceId,
-    pause_icon: ResourceId,
-    _volume_icon: ResourceId,
     volume_track: Slider,
     duration: Text,
-    sound_data: Option<SoundData>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct PlaybackTimes {
+    position: f64,
+    duration: f64,
 }
 
 impl Element for Audio {}
@@ -106,7 +90,16 @@ impl crate::elements::ElementData for AudioInner {
 
 impl ElementInternals for AudioInner {
     fn deep_clone(&self) -> DynElement {
-        DynElement::new(clone_element::<Self, _>(self, |_, _| None))
+        let inner = clone_element(self, |_, _| None);
+        {
+            let mut audio = inner.borrow_mut();
+            audio.attach(&Rc::downgrade(&inner));
+            let controls = audio.element_data.children.len();
+            for child in self.element_data.children.iter().skip(controls) {
+                audio.push(child.borrow().deep_clone());
+            }
+        }
+        DynElement::new(inner)
     }
 
     fn apply_layout(
@@ -139,85 +132,16 @@ impl ElementInternals for AudioInner {
 }
 
 impl Audio {
+    /// On desktop, `path` names a local file. On the web it is a URL relative to the
+    /// page or an absolute URL. Start playback from a user gesture such as a click.
     pub fn new(path: &Path) -> Self {
-        let play_icon = ResourceId::StaticBytes(PLAY);
-        let pause_icon = ResourceId::StaticBytes(PAUSE);
-        let volume_icon = ResourceId::StaticBytes(VOLUME);
-        let play_button = Button::new().accessibility_name("play");
-        let play = TinyVg::new(play_icon.clone())
-            .color(Color::WHITE)
-            .width(Unit::Px(16.0))
-            .height(Unit::Px(16.0));
-        let track = Slider::new(16.0).width(Unit::Px(200.0));
-        track.set_thumb_color(Brush::Color(Color::WHITE));
-        let volume_track = Slider::new(16.0);
-        volume_track.set_thumb_color(Brush::Color(Color::WHITE));
-        volume_track.set_min(0.0);
-        volume_track.set_max(100.0);
-        volume_track.set_value(100.0);
-        volume_track.set_step(1.0);
-        let duration = Text::new("").line_height(0.5).color(Color::WHITE);
-        duration.set_selectable(false);
-        let inner = Rc::new_cyclic(|me: &Weak<RefCell<AudioInner>>| {
-            RefCell::new(AudioInner {
-                element_data: ElementData::new(me.clone(), true),
-                play_button: play_button.clone(),
-                play_button_icon: play.clone(),
-                track: track.clone(),
-                controls: true,
-                play_icon,
-                pause_icon,
-                _volume_icon: volume_icon.clone(),
-                duration: duration.clone(),
-                volume_track: volume_track.clone(),
-                sound_data: None,
-            })
-        });
-        let inner2 = inner.clone();
-        let inner3 = inner.clone();
-        let inner4 = inner.clone();
-        let mut inner_mut = inner.borrow_mut();
-        inner_mut.set_width(fit_content());
-        inner_mut.set_max_width(pct(100));
-        inner_mut.set_height(Unit::Px(24.0));
-        inner_mut.set_align_items(AlignItems::Center);
-        inner_mut.set_background_brush(Brush::Color(rgb(72, 72, 72)));
-        inner_mut.set_padding_all(Unit::Px(6.0));
-        inner_mut.set_column_gap(Unit::Px(12.0));
-        inner_mut.element_data.create_layout_node(None);
-        inner_mut.push(
-            play_button
-                .push(play)
-                .on_click(move |_event| {
-                    inner2.borrow_mut().toggle();
-                })
-                .as_dyn_element(),
-        );
-        inner_mut.push(
-            track
-                .on_slider_value_changed(move |event| inner3.borrow_mut().set_cursor(event.value as f32))
-                .as_dyn_element(),
-        );
-        inner_mut.push(DynElement::new(duration.inner));
-        inner_mut.push(
-            TinyVg::new(volume_icon)
-                .color(Color::WHITE)
-                .width(Unit::Px(16.0))
-                .height(Unit::Px(16.0))
-                .as_dyn_element(),
-        );
-        inner_mut.push(
-            volume_track
-                .on_slider_value_changed(move |event| inner4.borrow_mut().set_volume(event.value as f32))
-                .as_dyn_element(),
-        );
-        inner_mut.set_sound(path);
-        drop(inner_mut);
-        Self { inner }
+        Self {
+            inner: AudioInner::new(path),
+        }
     }
 
     pub fn set_controls(&self, controls: bool) {
-        self.inner.borrow_mut().set_controls(controls);
+        self.set_display(if controls { Display::Flex } else { Display::None });
     }
 
     pub fn play(self) -> Self {
@@ -236,36 +160,110 @@ impl Audio {
     }
 
     pub fn is_playing(&self) -> bool {
-        self.inner.borrow_mut().is_playing()
+        self.inner.borrow().is_playing()
     }
 }
 
-/// Fetches or initializes the reference-counted AudioContext from thread-local storage.
-fn get_context() -> Rc<RefCell<AudioContext>> {
-    AUDIO_CONTEXT.with(|cell| {
-        cell.get_or_init(|| {
-            #[cfg(target_os = "windows")]
-            {
-                // Winit wants single threaded and miniaudio defaults to multithreaded.
-                // If we use single threaded before miniaudio starts, it should safely fallback
-                // to single threaded.
-                use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
-                unsafe {
-                    CoInitializeEx(None, COINIT_APARTMENTTHREADED).unwrap();
-                }
-            }
-            Rc::new(RefCell::new(AudioContext {
-                engine: Engine::new().expect("Failed to create engine"),
-            }))
-        })
-        .clone()
-    })
+impl Clone for AudioInner {
+    fn clone(&self) -> Self {
+        // deep_clone rebuilds the controls with callbacks bound to the new player.
+        let mut data = self.element_data.clone();
+        data.children.clear();
+        let audio = Self::with_element_data(data, &self.path);
+        audio.volume_track.set_value(self.volume_track.get_value());
+        audio
+    }
 }
 
 impl AudioInner {
+    fn new(path: &Path) -> Rc<RefCell<Self>> {
+        let inner = Rc::new_cyclic(|me: &Weak<RefCell<Self>>| {
+            RefCell::new(Self::with_element_data(ElementData::new(me.clone(), true), path))
+        });
+        {
+            let mut audio = inner.borrow_mut();
+            audio.set_width(fit_content());
+            audio.set_max_width(pct(100));
+            audio.set_height(Unit::Px(24.0));
+            audio.set_align_items(AlignItems::Center);
+            audio.set_background_brush(Brush::Color(rgb(72, 72, 72)));
+            audio.set_padding_all(Unit::Px(6.0));
+            audio.set_column_gap(Unit::Px(12.0));
+            audio.element_data.create_layout_node(None);
+            audio.attach(&Rc::downgrade(&inner));
+        }
+        inner
+    }
+
+    fn with_element_data(element_data: ElementData, path: &Path) -> Self {
+        let play_button = Button::new().accessibility_name("play");
+        let play_button_icon = TinyVg::new(PLAY.clone())
+            .color(Color::WHITE)
+            .width(Unit::Px(16.0))
+            .height(Unit::Px(16.0));
+        let track = Slider::new(16.0).width(Unit::Px(200.0));
+        track.set_thumb_color(Brush::Color(Color::WHITE));
+        track.set_step(0.1);
+        track.set_accessibility_name("Seek");
+        let volume_track = Slider::new(16.0);
+        volume_track.set_thumb_color(Brush::Color(Color::WHITE));
+        volume_track.set_accessibility_name("Volume");
+        volume_track.set_value(100.0);
+        let duration = Text::new("").line_height(0.5).color(Color::WHITE);
+        duration.set_selectable(false);
+        Self {
+            element_data,
+            path: path.to_owned(),
+            player: None,
+            play_button,
+            play_button_icon,
+            track,
+            volume_track,
+            duration,
+        }
+    }
+
+    fn attach(&mut self, owner: &Weak<RefCell<AudioInner>>) {
+        let audio = owner.clone();
+        let button = self
+            .play_button
+            .clone()
+            .push(self.play_button_icon.clone())
+            .on_click(move |_| {
+                if let Some(audio) = audio.upgrade() {
+                    audio.borrow_mut().toggle();
+                }
+            });
+        let audio = owner.clone();
+        let track = self.track.clone().on_slider_value_changed(move |event| {
+            if let Some(audio) = audio.upgrade() {
+                audio.borrow_mut().seek(event.value);
+            }
+        });
+        let audio = owner.clone();
+        let volume = self.volume_track.clone().on_slider_value_changed(move |event| {
+            if let Some(audio) = audio.upgrade() {
+                audio.borrow_mut().set_volume(event.value);
+            }
+        });
+        self.push(button.as_dyn_element());
+        self.push(track.as_dyn_element());
+        self.push(self.duration.as_dyn_element());
+        self.push(
+            TinyVg::new(VOLUME)
+                .color(Color::WHITE)
+                .width(Unit::Px(16.0))
+                .height(Unit::Px(16.0))
+                .as_dyn_element(),
+        );
+        self.push(volume.as_dyn_element());
+        self.player = Player::open(&self.path, owner.clone());
+        self.set_volume(self.volume_track.get_value());
+        self.update();
+    }
+
     fn toggle(&mut self) {
-        let is_playing = self.is_playing();
-        if is_playing {
+        if self.is_playing() {
             self.pause();
         } else {
             self.play();
@@ -273,116 +271,77 @@ impl AudioInner {
     }
 
     fn is_playing(&self) -> bool {
-        if let Some(sound_data) = &self.sound_data {
-            sound_data.sound.borrow().is_playing()
-        } else {
-            false
-        }
-    }
-
-    fn set_sound(&mut self, path: &Path) {
-        let ctx = get_context();
-        let ctx = ctx.borrow_mut();
-        let mut sound: Sound = ctx.engine.new_sound_from_file(path).unwrap();
-        let end_notifier = sound.set_end_callback().unwrap();
-        let duration = sound.length_seconds().unwrap_or_default() as f64;
-        self.track.set_max(duration);
-
-        let current_time = sound.cursor_seconds().unwrap() as u32;
-        let time = format_time(current_time, duration as u32);
-        self.duration.set_text(&time);
-        // Todo: Clean up old sound data
-        self.sound_data = Some(SoundData {
-            sound: Rc::new(RefCell::new(sound)),
-            end_notifier,
-        });
-        drop(ctx);
-        self.set_volume(self.volume_track.get_value() as f32)
+        self.player.as_ref().is_some_and(Player::is_playing)
     }
 
     fn play(&mut self) {
-        if self.is_playing() {
-            return;
-        }
-        if let Some(sound_data) = &self.sound_data {
-            sound_data.end_notifier.clear();
-            self.play_button.clone().accessibility_name("pause");
-            self.play_button_icon.set_resource_id(self.pause_icon.clone());
-            sound_data
-                .sound
-                .borrow_mut()
-                .play_sound()
-                .expect("Failed to play sound");
-            let me = self.element_data.me.clone();
-            RetGuiRuntime::spawn_local(async move {
-                loop {
-                    sleep(AUDIO_UI_UPDATE_INTERVAL).await;
-                    let Some(element) = me.upgrade() else { return };
-                    let element = element.borrow();
-                    let audio = (&*element as &dyn Any).downcast_ref::<AudioInner>().unwrap();
-                    let playing = audio.is_playing();
-                    audio.update();
-                    if !playing {
-                        return;
-                    }
-                }
-            });
-        }
-    }
-
-    fn pause(&mut self) {
-        self.play_button.clone().accessibility_name("play");
-        self.play_button_icon.set_resource_id(self.play_icon.clone());
-        if let Some(sound_data) = &self.sound_data {
-            sound_data
-                .sound
-                .borrow_mut()
-                .stop_sound()
-                .expect("Failed to pause sound");
+        if let Some(player) = &mut self.player
+            && !player.is_playing()
+        {
+            player.play();
             self.update();
         }
     }
 
-    fn set_cursor(&self, value: f32) {
-        if let Some(sound_data) = &self.sound_data {
-            sound_data.sound.borrow_mut().seek_to_second(value).unwrap();
+    fn pause(&mut self) {
+        if let Some(player) = &mut self.player {
+            player.pause();
+            self.update();
         }
     }
 
-    fn set_volume(&self, value: f32) {
-        let value = value / 100.0;
-        if let Some(sound_data) = &self.sound_data {
-            sound_data.sound.borrow_mut().set_volume(value);
+    fn seek(&mut self, seconds: f64) {
+        if let Some(player) = &mut self.player
+            && seconds.is_finite()
+            && self.track.get_max() > 0.0
+        {
+            player.seek(seconds.clamp(0.0, self.track.get_max()));
+            self.update();
         }
     }
 
-    pub(crate) fn update(&self) {
-        if let Some(sound_data) = &self.sound_data {
-            let sound = sound_data.sound.borrow_mut();
-            let current_time = sound.cursor_seconds().unwrap() as f64;
-
-            if self.track.get_value() != current_time {
-                self.track.set_value(current_time);
-                let total_time = sound.length_seconds().unwrap() as u32;
-                let time = format_time(current_time as u32, total_time);
-                self.duration.set_text(&time);
-            }
-            sound_data.end_notifier.take_with(|| {
-                self.play_button.clone().accessibility_name("play");
-                self.play_button_icon.set_resource_id(self.play_icon.clone());
-            });
-            self.request_window_redraw();
+    fn set_volume(&mut self, percent: f64) {
+        if let Some(player) = &mut self.player
+            && percent.is_finite()
+        {
+            player.set_volume((percent / 100.0).clamp(0.0, 1.0));
         }
     }
 
-    pub fn set_controls(&mut self, controls: bool) {
-        self.controls = controls;
-        if self.controls {
-            self.set_display(Display::Flex);
+    fn update(&self) -> bool {
+        let playing = self.is_playing();
+        let icon = if playing { &PAUSE } else { &PLAY };
+        if &self.play_button_icon.get_resource_id() != icon {
+            self.play_button
+                .set_accessibility_name(if playing { "pause" } else { "play" });
+            self.play_button_icon.set_resource_id(icon.clone());
+        }
+        let times = self.player.as_ref().and_then(Player::times);
+        let PlaybackTimes { position, duration } = times.unwrap_or_default();
+        // Browser duration is NaN before metadata arrives and can be infinite for streams.
+        let duration = finite_time(duration);
+        let position = finite_time(position);
+        if self.track.get_max() != duration {
+            self.track.set_max(duration);
+        }
+        if self.track.get_value() != position.min(duration) {
+            self.track.set_value(position.min(duration));
+        }
+        let label = if times.is_some() {
+            format_time(position as u32, duration as u32)
         } else {
-            self.set_display(Display::None);
+            "Audio unavailable".to_owned()
+        };
+        if self.duration.text() != label {
+            self.duration.set_text(&label);
         }
+        self.request_window_redraw();
+        playing
     }
+}
+
+fn finite_time(time: f64) -> f64 {
+    if time.is_finite() { time.max(0.0) } else { 0.0 }
 }
 
 fn format_time(current_time: u32, total_time: u32) -> String {

@@ -9,7 +9,13 @@ homepage = "https://retguigui.com/"
 repository = "https://github.com/RetGui/retgui"
 
 [features]
-audio = ["dep:maudio", "windows/Win32_System_Com"]
+audio = [
+    "dep:maudio",
+    "windows/Win32_System_Com",
+    "dep:wasm-bindgen-futures",
+    "web-sys/HtmlAudioElement",
+    "web-sys/MediaError",
+]
 video = [
     "retgui_renderer/video",
     "dep:cc",
@@ -168,7 +174,7 @@ path = "../resource_manager"
 default-features = false
 version = "0.1.1"
 
-[dependencies.maudio]
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies.maudio]
 git = "https://github.com/someotherself/maudio.git"
 rev = "e787d754e96dd1d548e2c79c37a40dfc213995df"
 optional = true

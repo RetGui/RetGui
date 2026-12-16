@@ -14,9 +14,6 @@ use retgui_resource_manager::{ResourceId, ResourceManager};
 
 use retgui_runtime::RetGuiRuntime;
 
-#[cfg(all(feature = "audio", target_arch = "wasm32"))]
-use web_time::{Duration, Instant};
-
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, Ime, KeyEvent, MouseScrollDelta, PointerKind, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
