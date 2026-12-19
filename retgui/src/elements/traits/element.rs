@@ -15,8 +15,51 @@ use crate::elements::{AsElement, DynElement};
 use crate::events::PointerId;
 use crate::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Underline, Unit};
+use crate::theme::{ColorRole, ShapeRole, TypographyRole, scope};
 
 pub trait Element: Clone + AsElement {
+    /// Uses a Material background and provides its paired content color.
+    fn set_background_role(&self, role: ColorRole) {
+        self.with_mut(|element| {
+            element.style_mut().background_role = Some(role);
+            scope::refresh(element);
+        });
+    }
+
+    /// Supplies a Material content color to this element and its descendants.
+    fn set_color_role(&self, role: ColorRole) {
+        self.with_mut(|element| {
+            let theme = &mut element.element_data_mut().theme;
+            theme.color = Some(role);
+            theme.overrides.color = false;
+            scope::refresh(element);
+        });
+    }
+
+    fn set_border_role(&self, role: ColorRole) {
+        self.with_mut(|element| {
+            element.style_mut().border_role = Some(role);
+            element.apply_borders(element.element_data().applied_scale_factor);
+            element.request_window_redraw();
+        });
+    }
+
+    /// Supplies a Material type role. Individually set font properties take precedence.
+    fn set_typography_role(&self, role: TypographyRole) {
+        self.with_mut(|element| {
+            element.element_data_mut().theme.typography = Some(role);
+            scope::refresh(element);
+        });
+    }
+
+    fn set_shape_role(&self, role: ShapeRole) {
+        self.with_mut(|element| {
+            element.style_mut().shape_role = Some(role);
+            element.apply_borders(element.element_data().applied_scale_factor);
+            element.request_window_redraw();
+        });
+    }
+
     /// Returns the element's children.
     fn get_children(&self) -> Vec<DynElement> {
         self.with(|element| element.get_children().to_vec())
@@ -577,6 +620,10 @@ pub trait Element: Clone + AsElement {
 
     fn set_line_height(&self, line_height: f32) {
         self.with_mut(|element| element.set_line_height(line_height));
+    }
+
+    fn set_letter_spacing(&self, spacing: f32) {
+        self.with_mut(|element| element.set_letter_spacing(spacing));
     }
 
     fn set_font_weight(&self, font_weight: FontWeight) {

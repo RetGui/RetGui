@@ -21,6 +21,8 @@ use crate::events::{ClickEvent, ClickTrigger, EventKind};
 use crate::layout::GummyTree;
 use crate::fit_content;
 use crate::text::text_context::TextContext;
+use crate::theme::{ColorRole, ShapeRole, TypographyRole};
+use crate::{geometry::TrblRectangle, px};
 
 #[derive(Clone)]
 pub struct Button {
@@ -164,6 +166,10 @@ impl Button {
         });
         let mut inner_mut = inner.borrow_mut();
         inner_mut.element_data.style.set_width(fit_content());
+        inner_mut.element_data.style.background_role = Some(ColorRole::Primary);
+        inner_mut.element_data.style.shape_role = Some(ShapeRole::Large);
+        inner_mut.element_data.style.themed_padding = Some(TrblRectangle::new(px(10), px(24), px(10), px(24)));
+        inner_mut.element_data.theme.typography = Some(TypographyRole::LabelLarge);
         inner_mut.element_data.create_layout_node(None);
         inner_mut.element_data.set_accessibility_role(Role::Button);
         drop(inner_mut);

@@ -28,6 +28,7 @@ use crate::events::{CheckboxToggledEvent, EventKind};
 use crate::layout::GummyTree;
 use crate::style::Unit;
 use crate::text::text_context::TextContext;
+use crate::theme::ColorRole;
 use crate::{auto, px, rgb};
 
 #[derive(Clone)]
@@ -132,8 +133,9 @@ impl ElementInternals for CheckboxInner {
         let scroll_y = self.element_data.scroll().scroll_y() as f64 * scale_factor;
         renderer.set_transform(container_transform * Affine::translate((0.0, -scroll_y)));
 
-        let color = rgb(0, 100, 255);
-        let border_color = if self.checked { color } else { rgb(150, 150, 150) };
+        let active = ColorRole::Primary.resolve_or(rgb(0, 100, 255));
+        let inactive = ColorRole::OnSurfaceVariant.resolve_or(rgb(150, 150, 150));
+        let border_color = if self.checked { active } else { inactive };
         renderer.draw_rect_outline(
             self.box_rect.scale(scale_factor),
             Brush::Color(border_color),
@@ -141,10 +143,8 @@ impl ElementInternals for CheckboxInner {
         );
 
         let s = self.box_rect;
-        let blue = rgb(0, 100, 255);
-        let grey = rgb(150, 150, 150);
         if self.checked {
-            renderer.draw_rect(s.scale(scale_factor), Brush::Color(blue));
+            renderer.draw_rect(s.scale(scale_factor), Brush::Color(active));
 
             let path_scale_factor = scale_factor as f32;
             let width = s.width();
@@ -163,11 +163,12 @@ impl ElementInternals for CheckboxInner {
                 ((s.y() + height * 0.3) * path_scale_factor) as f64,
             ));
 
-            renderer.stroke_bez_path(path, Brush::Color(rgb(255, 255, 255)), CHECKMARK_STROKE_WIDTH * scale_factor);
+            let checkmark = ColorRole::OnPrimary.resolve_or(crate::Color::WHITE);
+            renderer.stroke_bez_path(path, Brush::Color(checkmark), CHECKMARK_STROKE_WIDTH * scale_factor);
         } else {
             renderer.draw_rect_outline(
                 s.scale(scale_factor),
-                Brush::Color(grey),
+                Brush::Color(inactive),
                 UNCHECKED_OUTLINE_WIDTH * scale_factor,
             );
         }

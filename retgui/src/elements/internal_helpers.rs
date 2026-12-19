@@ -13,6 +13,7 @@ use crate::elements::{DynElement, ElementInternals};
 use crate::events::pointer_capture::PointerCapture;
 use crate::layout::GummyTree;
 use crate::text::text_context::TextContext;
+use crate::theme::scope::{self, ThemeContext};
 
 /// A helper to push children.
 pub fn push_child_to_element(parent: &mut dyn ElementInternals, child: Rc<RefCell<dyn ElementInternals>>) {
@@ -47,7 +48,8 @@ pub(crate) fn push_child(
             .as_ref()
             .filter(|window| window.strong_count() > 0)
             .cloned();
-        if child_data.window.is_some() {
+        scope::inherit(&mut *child, &parent_data.theme.context(&parent_data.style));
+        if child.element_data().window.is_some() {
             child.on_added_to_window();
         }
         child.set_scale_factor(parent_data.applied_scale_factor);
@@ -133,6 +135,7 @@ pub(super) fn detach_child(child: &mut dyn ElementInternals) {
     if child.element_data_mut().window.take().is_some() {
         child.on_removed_from_window();
     }
+    scope::inherit(child, &ThemeContext::default());
 }
 
 /// Clears focus without queuing an unfocus event.

@@ -24,6 +24,7 @@ use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, Dropdow
 use crate::layout::GummyTree;
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, Style, StyleVariant, TextAlign, TextStyle, Underline, Unit};
 use crate::text::text_context::TextContext;
+use crate::theme::scope;
 use crate::{Color, RetGuiError};
 
 thread_local! {
@@ -977,6 +978,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_font_family(&mut self, font_family: String) {
+        self.element_data_mut().theme.overrides.family = true;
         if let Some(style) = self.text_style_mut() {
             style.font_family = font_family;
             self.on_text_style_changed();
@@ -985,6 +987,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_text_brush(&mut self, brush: Brush) {
+        self.element_data_mut().theme.overrides.color = true;
         if let Some(style) = self.text_style_mut() {
             style.text_brush = brush;
             self.on_text_style_changed();
@@ -993,11 +996,16 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_background_brush(&mut self, brush: Brush) {
+        let had_role = self.style().background_role.is_some();
         self.style_mut().set_background_brush(brush);
+        if had_role {
+            scope::refresh(self);
+        }
         self.request_window_redraw();
     }
 
     fn set_font_size(&mut self, font_size: f32) {
+        self.element_data_mut().theme.overrides.size = true;
         if let Some(style) = self.text_style_mut() {
             style.font_size = font_size;
             self.on_text_style_changed();
@@ -1008,6 +1016,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_line_height(&mut self, line_height: f32) {
+        self.element_data_mut().theme.overrides.line_height = true;
         if let Some(style) = self.text_style_mut() {
             style.line_height = line_height;
             self.on_text_style_changed();
@@ -1018,6 +1027,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_font_weight(&mut self, font_weight: FontWeight) {
+        self.element_data_mut().theme.overrides.weight = true;
         if let Some(style) = self.text_style_mut() {
             style.font_weight = font_weight;
             self.on_text_style_changed();
@@ -1026,8 +1036,18 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn set_font_style(&mut self, font_style: FontStyle) {
+        self.element_data_mut().theme.overrides.style = true;
         if let Some(style) = self.text_style_mut() {
             style.font_style = font_style;
+            self.on_text_style_changed();
+            self.mark_dirty();
+        }
+    }
+
+    fn set_letter_spacing(&mut self, spacing: f32) {
+        self.element_data_mut().theme.overrides.letter_spacing = true;
+        if let Some(style) = self.text_style_mut() {
+            style.letter_spacing = spacing;
             self.on_text_style_changed();
             self.mark_dirty();
         }
@@ -1050,6 +1070,10 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn on_text_style_changed(&mut self) {}
+
+    /// Updates any theme-dependent paint or layout owned by a custom widget.
+    /// Read it with [`MaterialTheme::global`](crate::theme::MaterialTheme::global).
+    fn on_theme_changed(&mut self) {}
 
     fn set_overflow(&mut self, overflow_x: Overflow, overflow_y: Overflow) {
         self.style_mut().set_overflow([overflow_x, overflow_y]);
@@ -1232,6 +1256,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     /// Sets the selection color.
     fn set_selection_brush(&mut self, selection_brush: Brush) {
+        self.element_data_mut().theme.overrides.selection = true;
         if let Some(style) = self.text_style_mut() {
             style.selection_brush = selection_brush;
             self.mark_dirty();
@@ -1240,6 +1265,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     /// Sets the text cursor color.
     fn set_cursor_brush(&mut self, cursor_brush: Option<Brush>) {
+        self.element_data_mut().theme.overrides.cursor = true;
         if let Some(style) = self.text_style_mut() {
             style.cursor_brush = cursor_brush;
             self.request_window_redraw();
@@ -1456,8 +1482,6 @@ fn apply_focused_outline(data: &mut crate::elements::element_data::ElementData) 
     let outline_width = data.style.get_outline_width();
     data.unfocused_outline_color.get_or_insert(outline_color);
     data.unfocused_outline_width.get_or_insert(outline_width);
-    data.style
-        .set_outline_color(TrblRectangle::new_all(crate::palette::css::DODGER_BLUE));
     data.style.set_outline_width(TrblRectangle::new_all(Unit::Px(2.0)));
     data.apply_borders(data.applied_scale_factor);
 }

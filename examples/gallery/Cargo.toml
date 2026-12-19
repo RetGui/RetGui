@@ -14,6 +14,7 @@ default = ["audio", "video"]
 
 [dependencies]
 retgui_builder = { path = "../../builder" }
+theme_studio = { path = "../theme_studio" }
 serde = { version = "1", features = ["derive"] }
 util = { path = "../util" }
 
@@ -32,3 +33,6 @@ features = [
     "clipboard",
     "vello_gpu_renderer"
 ]
+
+[dev-dependencies]
+retgui = { path = "../../retgui", default-features = false, features = ["vello_cpu_renderer"] }

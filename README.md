@@ -130,6 +130,9 @@ pub fn main() {
 | link                  | Allows opening links with your default browser.                             |                         |
 
 ## Showcase
+
+Run `cargo run -p gallery` to open the widget gallery. The **Theme studio** page lets you edit the global palette, type scale, and corner shapes. Use **Switch theme** at the top right from any page. Run `cargo run -p theme_studio` for the standalone example.
+
 <p>
   <img src="./images/gallery.png" alt="The RetGui gallery example." width="40%">
   <img src="./images/counter.png" alt="The RetGui counter example." width="40%">

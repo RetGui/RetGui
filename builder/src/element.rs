@@ -8,12 +8,38 @@ use retgui::elements::Element;
 use retgui::elements::{AsElement, ScrollOptions};
 use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
 use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
+use retgui::theme::{ColorRole, ShapeRole, TypographyRole};
 
 use crate::component::{IntoElement, event_handler};
 
 pub trait ElementBuilder: Sized {
     type Element: Element;
     fn element(&self) -> &Self::Element;
+
+    fn background_role(self, role: ColorRole) -> Self {
+        self.element().set_background_role(role);
+        self
+    }
+
+    fn color_role(self, role: ColorRole) -> Self {
+        self.element().set_color_role(role);
+        self
+    }
+
+    fn border_role(self, role: ColorRole) -> Self {
+        self.element().set_border_role(role);
+        self
+    }
+
+    fn typography_role(self, role: TypographyRole) -> Self {
+        self.element().set_typography_role(role);
+        self
+    }
+
+    fn shape_role(self, role: ShapeRole) -> Self {
+        self.element().set_shape_role(role);
+        self
+    }
 
     fn push<Root: AsElement, const IS_COMPONENT: bool>(self, child: impl IntoElement<Root, IS_COMPONENT>) -> Self {
         self.element().push_child(child.into_element());
@@ -399,6 +425,11 @@ pub trait ElementBuilder: Sized {
 
     fn line_height(self, line_height: f32) -> Self {
         self.element().set_line_height(line_height);
+        self
+    }
+
+    fn letter_spacing(self, spacing: f32) -> Self {
+        self.element().set_letter_spacing(spacing);
         self
     }
 

@@ -28,6 +28,7 @@ use crate::layout::layout_context::{GummyTextAreaContext, LayoutContext, TextHas
 use crate::style::{Display, Style, TextStyle, Unit};
 use crate::text::RangedStyles;
 use crate::text::text_context::TextContext;
+use crate::theme::{ColorRole, ShapeRole};
 
 /// Editable text area.
 #[derive(Clone)]
@@ -418,6 +419,8 @@ impl ElementInternals for TextAreaInner {
         style.set_border_color(TrblRectangle::new_all(BORDER_COLOR));
         style.set_border_width(TrblRectangle::new_all(Unit::Px(1.0)));
         style.set_border_radius([(5.0, 5.0); 4]);
+        style.border_role = Some(ColorRole::Outline);
+        style.shape_role = Some(ShapeRole::ExtraSmall);
 
         let padding = Unit::Px(4.0);
         style.set_padding(TrblRectangle::new_all(padding));
@@ -595,6 +598,7 @@ impl TextAreaInner {
         ELEMENTS.with_borrow_mut(|elements| {
             elements.insert(inner_mut.deref());
         });
+        crate::theme::scope::refresh_widget(&mut *inner_mut);
         drop(inner_mut);
         inner
     }

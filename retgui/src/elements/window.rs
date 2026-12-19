@@ -34,7 +34,7 @@ use web_time::{Duration, Instant};
 use winit::event::MouseScrollDelta;
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::window::{Window as WinitWindow, WindowAttributes};
+use winit::window::{Theme as WindowTheme, Window as WinitWindow, WindowAttributes};
 
 #[cfg(target_arch = "wasm32")]
 use {wasm_bindgen::JsCast, winit::platform::web::WindowAttributesWeb};
@@ -54,6 +54,7 @@ use crate::render_message::{RenderBuffers, RenderCompletion};
 use crate::render_message::RenderMessage;
 use crate::style::StyleVariant;
 use crate::text::text_context::TextContext;
+use crate::theme::{ColorRole, global};
 
 pub type WindowConstructor = Box<dyn FnMut(&dyn ActiveEventLoop) -> Box<dyn WinitWindow>>;
 
@@ -465,6 +466,7 @@ impl WindowInternal {
 
     /// Called when the window should be redrawn.
     fn on_redraw_requested(window: &RefCell<Self>, app: &mut App) {
+        global::flush();
         let delta = {
             let mut window = window.borrow_mut();
             window.redraw_scheduled.set(true);
@@ -581,6 +583,7 @@ impl WindowInternal {
 
         {
             let mut inner_mut = inner.borrow_mut();
+            inner_mut.element_data.style.background_role = Some(ColorRole::Surface);
             inner_mut.element_data.create_layout_node(None);
             inner_mut.set_width(pct(100));
             inner_mut.set_height(pct(100));
@@ -948,6 +951,7 @@ impl WindowInternal {
             });
             self.redraw_scheduled.set(false);
             self.winit_window = Some(winit_window.clone());
+            global::system_changed(winit_window.theme().unwrap_or(WindowTheme::Light));
             self.on_scale_factor_changed(winit_window.scale_factor());
 
             let renderer_type = self.renderer_type;
