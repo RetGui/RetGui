@@ -80,9 +80,6 @@ mod tinyvg;
 mod traits;
 mod window;
 
-#[cfg(test)]
-pub(crate) use traits::builder::ElementBuilder;
-
 #[cfg(all(
     feature = "video",
     any(

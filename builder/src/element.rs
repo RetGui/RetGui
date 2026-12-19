@@ -18,8 +18,8 @@ pub trait ElementBuilder: Sized {
         self
     }
 
-    fn add_event_listener(self, callback: EventCallbackKind, options: EventListenerOptions) -> Self {
-        self.element().listen_event(callback, options);
+    fn on_event(self, callback: EventCallbackKind, options: EventListenerOptions) -> Self {
+        self.element().add_event_listener(callback, options);
         self
     }
 
@@ -47,7 +47,7 @@ pub trait ElementBuilder: Sized {
         self,
         handler: impl Fn(&mut DropdownItemSelectedEvent) -> Message + 'static,
     ) -> Self {
-        self.add_event_listener(
+        self.on_event(
             EventCallbackKind::DropdownItemSelected(Rc::new(event_handler(handler))),
             EventListenerOptions::default(),
         )

@@ -321,7 +321,6 @@ impl Radio {
 #[cfg(test)]
 mod retained_tests {
     use crate::elements::Container;
-    use crate::elements::ElementBuilder;
 
     use super::*;
 
@@ -331,7 +330,10 @@ mod retained_tests {
         let first = Radio::new("first", "First", value.clone());
         let second = Radio::new("second", "Second", value);
         let unrelated = Container::new();
-        let _root = Container::new().push(first.clone()).push(second.clone()).push(unrelated.clone());
+        let root = Container::new();
+        root.push_child(&first);
+        root.push_child(&second);
+        root.push_child(&unrelated);
         // An event must not borrow or traverse unrelated elements.
         let _unrelated_borrow = unrelated.inner.borrow_mut();
         assert!(second.inner.borrow_mut().on_access_event(AccessEvent::Select).is_ok());

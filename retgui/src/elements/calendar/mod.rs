@@ -17,7 +17,6 @@ use crate::app::queue_event;
 use crate::elements::dropdown::DropdownInner;
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
-use crate::elements::traits::builder::ElementBuilder;
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, Container, Dropdown, DynElement, Element, ElementInternals, Text, TextInner};
 use crate::events::{CalendarDateSelectedEvent, Event, EventCallbackKind, EventKind, EventListenerOptions};
@@ -168,14 +167,14 @@ impl ElementInternals for CalendarInner {
                 if (self.start_year..=self.end_year).contains(&(date.year() as i32)) {
                     self.select_date(Some(date));
                     if let Some(index) = self.selected_index {
-                        self.day_cells[index].clone().focus();
+                        self.day_cells[index].focus_element();
                     }
                     queue_event(EventKind::CalendarDateSelected(CalendarDateSelectedEvent::new(
                         DynElement::new(self.element_data.me.upgrade().unwrap()),
                         date,
                     )));
                 } else {
-                    self.day_cells[index].clone().unfocus();
+                    self.day_cells[index].unfocus_element();
                 }
             }
         }
@@ -202,10 +201,7 @@ impl Calendar {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CalendarInner>>| {
             RefCell::new(CalendarInner {
                 element_data: ElementData::new(me.clone(), true),
-                week_grid: Container::new()
-                    .display(Display::Flex)
-                    .flex_direction(FlexDirection::Column)
-                    .with(|el| el.to_dyn_element()),
+                week_grid: Container::new().as_dyn_element(),
                 days: Vec::new(),
                 day_cells: Vec::new(),
                 day_dates: Vec::new(),
@@ -214,59 +210,64 @@ impl Calendar {
                 day_labels: Vec::new(),
                 today_index: None,
                 focus_year: start_of_month.year().extended_year(),
-                day_header: Container::new().with(|el| el.to_dyn_element()),
+                day_header: Container::new().as_dyn_element(),
                 first_day,
-                nav: Container::new().with(|el| el.to_dyn_element()),
+                nav: Container::new().as_dyn_element(),
                 focus_month: start_of_month.month().ordinal,
-                year_dropdown: Dropdown::new().width(px(100)).with(|el| el.to_dyn_element()),
-                month_dropdown: Dropdown::new().width(px(100)).with(|el| el.to_dyn_element()),
+                year_dropdown: Dropdown::new().as_dyn_element(),
+                month_dropdown: Dropdown::new().as_dyn_element(),
                 start_year: MIN_YEAR,
                 end_year: start_of_month.year().extended_year() + 2,
                 locale,
             })
         });
         let mut inner_mut = inner.borrow_mut();
+        let week_grid = inner_mut.week_grid.clone();
+        week_grid.set_display(Display::Flex);
+        week_grid.set_flex_direction(FlexDirection::Column);
+        inner_mut.year_dropdown.set_width(px(100));
+        inner_mut.month_dropdown.set_width(px(100));
         inner_mut.setup_years();
         inner_mut.setup_months();
         inner_mut.element_data.style.set_width(fit_content());
         inner_mut.element_data.create_layout_node(None);
 
+        let day_header = inner_mut.day_header.clone();
         let mut current_header_day = inner_mut.first_day;
         for _ in 0..COLUMNS {
             let day = Text::new(day_abbreviation(&inner_mut.locale, current_header_day).as_str());
             day.set_selectable(false);
-            inner_mut.day_header.clone().push(
-                Container::new()
-                    .display(Display::Flex)
-                    .justify_content(JustifyContent::Center)
-                    .align_items(AlignItems::Center)
-                    .push(day)
-                    .width(CELL_SIZE)
-                    .height(CELL_SIZE),
-            );
+            let cell = Container::new();
+            cell.set_display(Display::Flex);
+            cell.set_justify_content(JustifyContent::Center);
+            cell.set_align_items(AlignItems::Center);
+            cell.push_child(day);
+            cell.set_width(CELL_SIZE);
+            cell.set_height(CELL_SIZE);
+            day_header.push_child(cell);
             current_header_day = Weekday::from_days_since_sunday(current_header_day as isize + 1)
         }
         for _ in 0..ROWS {
-            let mut week = Container::new()
-                .display(Display::Flex)
-                .flex_direction(FlexDirection::Row);
+            let week = Container::new();
+            week.set_display(Display::Flex);
+            week.set_flex_direction(FlexDirection::Row);
             for _ in 0..COLUMNS {
                 let day_text = Text::new("");
                 day_text.set_selectable(false);
-                let day = Button::new()
-                    .display(Display::Flex)
-                    .border_radius_all((4.0, 4.0))
-                    .border_width_all(px(2))
-                    .justify_content(JustifyContent::Center)
-                    .align_items(AlignItems::Center)
-                    .width(CELL_SIZE)
-                    .height(CELL_SIZE)
-                    .push(day_text.clone());
-                week = week.push(day.clone());
-                inner_mut.days.push(day_text.with(|el| el.to_dyn_element()));
-                inner_mut.day_cells.push(day.with(|el| el.to_dyn_element()));
+                let day = Button::new();
+                day.set_display(Display::Flex);
+                day.set_border_radius_all((4.0, 4.0));
+                day.set_border_width_all(px(2));
+                day.set_justify_content(JustifyContent::Center);
+                day.set_align_items(AlignItems::Center);
+                day.set_width(CELL_SIZE);
+                day.set_height(CELL_SIZE);
+                day.push_child(&day_text);
+                week.push_child(&day);
+                inner_mut.days.push(day_text.as_dyn_element());
+                inner_mut.day_cells.push(day.as_dyn_element());
             }
-            inner_mut.week_grid.clone().push(week);
+            week_grid.push_child(week);
         }
         inner_mut.update_calendar();
 
@@ -274,21 +275,16 @@ impl Calendar {
         inner_mut.set_flex_direction(FlexDirection::Column);
 
         let nav = inner_mut.nav.clone();
-        nav.clone()
-            .display(Display::Flex)
-            .justify_content(JustifyContent::SpaceAround)
-            .align_items(AlignItems::Center)
-            .flex_direction(FlexDirection::Row)
-            .width(px(CELL_SIZE.raw_value() * 7.0))
-            .push(inner_mut.year_dropdown.clone())
-            .push(inner_mut.month_dropdown.clone());
-        inner_mut.push(DynElement::new(nav.inner));
-
-        let day_header = inner_mut.day_header.clone();
-        inner_mut.push(DynElement::new(day_header.inner));
-
-        let week_grid = inner_mut.week_grid.clone();
-        inner_mut.push(DynElement::new(week_grid.inner));
+        nav.set_display(Display::Flex);
+        nav.set_justify_content(JustifyContent::SpaceAround);
+        nav.set_align_items(AlignItems::Center);
+        nav.set_flex_direction(FlexDirection::Row);
+        nav.set_width(px(CELL_SIZE.raw_value() * 7.0));
+        nav.push_child(&inner_mut.year_dropdown);
+        nav.push_child(&inner_mut.month_dropdown);
+        inner_mut.push(nav);
+        inner_mut.push(day_header);
+        inner_mut.push(week_grid);
 
         drop(inner_mut);
         Self { inner }
@@ -306,11 +302,11 @@ impl Calendar {
         self.inner.borrow_mut().select_date(date);
     }
 
-    pub(crate) fn on_date_selected(self, handler: impl Fn(&mut CalendarDateSelectedEvent) + 'static) -> Self {
+    pub fn add_date_selected_listener(&self, handler: impl Fn(&mut CalendarDateSelectedEvent) + 'static) {
         self.add_event_listener(
             EventCallbackKind::CalendarDateSelected(Rc::new(handler)),
             EventListenerOptions::default(),
-        )
+        );
     }
 
     pub fn set_start_year(&self, year: i32) {
@@ -322,7 +318,6 @@ impl Calendar {
         assert!((MIN_YEAR..=MAX_YEAR).contains(&year), "Unsupported year");
         self.inner.borrow_mut().set_end_year(year);
     }
-
 }
 
 impl CalendarInner {
@@ -393,7 +388,7 @@ impl CalendarInner {
                     .unwrap()
                     .set_text(&date_str);
             });
-            day_element.clone().color(if selected {
+            day_element.set_color(if selected {
                 rgb(255, 255, 255)
             } else if !(self.start_year..=self.end_year).contains(&(date.year() as i32)) {
                 rgb(170, 170, 170)
@@ -416,17 +411,16 @@ impl CalendarInner {
             if selected {
                 label.push_str(", selected");
             }
-            cell.clone()
-                .border_color_all(if date == today {
-                    if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
-                } else {
-                    crate::Color::TRANSPARENT
-                })
-                .background_color(if selected {
-                    rgb(38, 67, 101)
-                } else {
-                    crate::Color::TRANSPARENT
-                });
+            cell.set_border_color_all(if date == today {
+                if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
+            } else {
+                crate::Color::TRANSPARENT
+            });
+            cell.set_background_color(if selected {
+                rgb(38, 67, 101)
+            } else {
+                crate::Color::TRANSPARENT
+            });
             cell.with_mut(|element| {
                 element.element_data_mut().set_accessibility_name(label);
                 element.element_data_mut().set_accessibility_enabled(
@@ -440,30 +434,29 @@ impl CalendarInner {
     }
 
     fn set_day_selected(&self, index: usize, selected: bool) {
-        self.days[index].clone().color(if selected {
+        self.days[index].set_color(if selected {
             rgb(255, 255, 255)
         } else if self.day_dates[index].month() as u8 == self.focus_month {
             rgb(0, 0, 0)
         } else {
             rgb(120, 120, 120)
         });
-        self.day_cells[index]
-            .clone()
-            .border_color_all(if self.today_index == Some(index) {
-                if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
-            } else {
-                crate::Color::TRANSPARENT
-            })
-            .background_color(if selected {
-                rgb(38, 67, 101)
-            } else {
-                crate::Color::TRANSPARENT
-            });
+        let cell = &self.day_cells[index];
+        cell.set_border_color_all(if self.today_index == Some(index) {
+            if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
+        } else {
+            crate::Color::TRANSPARENT
+        });
+        cell.set_background_color(if selected {
+            rgb(38, 67, 101)
+        } else {
+            crate::Color::TRANSPARENT
+        });
         let mut label = self.day_labels[index].clone();
         if selected {
             label.push_str(", selected");
         }
-        self.day_cells[index].with_mut(|element| {
+        cell.with_mut(|element| {
             element.element_data_mut().set_accessibility_name(label);
         });
     }
@@ -547,33 +540,30 @@ impl CalendarInner {
     }
 }
 
-impl Calendar {
-    pub fn add_date_selected_listener(&self, handler: impl Fn(&mut CalendarDateSelectedEvent) + 'static) {
-        self.clone().on_date_selected(handler);
-    }
-}
-
 #[cfg(test)]
 mod retained_tests {
+    use crate::elements::Window;
     use crate::events::{ClickEvent, ClickTrigger};
 
     use super::*;
 
     #[test]
     fn selecting_day_does_not_rewrite_other_cells() {
+        let window = Window::new("Calendar");
         let calendar = Calendar::new();
+        window.push_child(&calendar);
         let cells = calendar.inner.borrow().day_cells.clone();
-        let dates = calendar.inner.borrow().day_dates.clone();
+        let dates = calendar.visible_dates();
         let _unrelated_borrow = cells[20].inner.borrow();
         let mut context = TextContext::default();
         for index in [10, 11, 11] {
-            let mut event = EventKind::Click(ClickEvent::new(
-                DynElement::new(cells[index].inner.clone()),
+            queue_event(EventKind::Click(ClickEvent::new(
+                cells[index].clone(),
                 ClickTrigger::Accessibility,
-            ));
-            calendar.inner.borrow_mut().on_event(&mut event, &mut context);
-            assert_eq!(calendar.inner.borrow().selected_date, Some(dates[index]));
+            )));
+            window.dispatch_queued_events(&mut context);
+            assert_eq!(calendar.selected_date(), Some(dates[index]));
         }
-        assert_eq!(calendar.inner.borrow().day_dates, dates);
+        assert_eq!(calendar.visible_dates(), dates);
     }
 }

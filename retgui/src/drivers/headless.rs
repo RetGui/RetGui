@@ -276,8 +276,7 @@ mod harness_tests {
 
     use retgui_primitives::geometry::Size;
 
-    use crate::elements::ElementBuilder;
-    use crate::elements::{Container, Window};
+    use crate::elements::{Container, Element, Window};
     use crate::{RendererType, px};
 
     use super::run;
@@ -287,14 +286,14 @@ mod harness_tests {
         run("headless click", |test| {
             let clicked = Rc::new(Cell::new(false));
             let clicked_copy = clicked.clone();
-            let button = Container::new()
-                .width(px(100))
-                .height(px(50))
-                .on_pointer_button_up(move |_| clicked_copy.set(true));
-            let window = Window::new_with_renderer("Headless", RendererType::Blank)
-                .width(px(200))
-                .height(px(100))
-                .push(button.clone());
+            let button = Container::new();
+            button.set_width(px(100));
+            button.set_height(px(50));
+            button.add_pointer_button_up_listener(move |_| clicked_copy.set(true));
+            let window = Window::new_with_renderer("Headless", RendererType::Blank);
+            window.set_width(px(200));
+            window.set_height(px(100));
+            window.push_child(&button);
 
             test.open(&window, Size::new(200.0, 100.0));
             test.click(&button);
@@ -306,23 +305,28 @@ mod harness_tests {
     #[test]
     fn pointer_capture_keeps_overlay_target_until_release() {
         use retgui_primitives::geometry::Point;
-        use crate::elements::{AsElement, Element};
+
+        use crate::elements::AsElement;
         use crate::events::Event;
         use crate::style::Position;
 
         run("overlay pointer capture", |test| {
-            let overlay = Container::new().width(px(40)).height(px(40));
+            let overlay = Container::new();
+            overlay.set_width(px(40));
+            overlay.set_height(px(40));
             overlay.set_overlay(true);
             overlay.set_position(Position::Absolute);
             overlay.add_pointer_button_down_listener(|event| {
                 event.target().with_mut(|element| element.set_pointer_capture(event.pointer_id));
             });
-            let content = Container::new().width(px(100)).height(px(40));
-            let window = Window::new_with_renderer("Capture", RendererType::Blank)
-                .width(px(100))
-                .height(px(40))
-                .push(overlay.clone())
-                .push(content.clone());
+            let content = Container::new();
+            content.set_width(px(100));
+            content.set_height(px(40));
+            let window = Window::new_with_renderer("Capture", RendererType::Blank);
+            window.set_width(px(100));
+            window.set_height(px(40));
+            window.push_child(&overlay);
+            window.push_child(&content);
             let last_target = Rc::new(Cell::new(None));
             let observed = last_target.clone();
             window.add_pointer_moved_listener(move |event| {
@@ -348,25 +352,25 @@ mod harness_tests {
         run("headless multi-window click", |test| {
             let first_clicked = Rc::new(Cell::new(false));
             let first_clicked_copy = first_clicked.clone();
-            let first_button = Container::new()
-                .width(px(100))
-                .height(px(50))
-                .on_pointer_button_up(move |_| first_clicked_copy.set(true));
-            let first_window = Window::new_with_renderer("First", RendererType::Blank)
-                .width(px(200))
-                .height(px(100))
-                .push(first_button);
+            let first_button = Container::new();
+            first_button.set_width(px(100));
+            first_button.set_height(px(50));
+            first_button.add_pointer_button_up_listener(move |_| first_clicked_copy.set(true));
+            let first_window = Window::new_with_renderer("First", RendererType::Blank);
+            first_window.set_width(px(200));
+            first_window.set_height(px(100));
+            first_window.push_child(first_button);
 
             let second_clicked = Rc::new(Cell::new(false));
             let second_clicked_copy = second_clicked.clone();
-            let second_button = Container::new()
-                .width(px(100))
-                .height(px(50))
-                .on_pointer_button_up(move |_| second_clicked_copy.set(true));
-            let second_window = Window::new_with_renderer("Second", RendererType::Blank)
-                .width(px(200))
-                .height(px(100))
-                .push(second_button.clone());
+            let second_button = Container::new();
+            second_button.set_width(px(100));
+            second_button.set_height(px(50));
+            second_button.add_pointer_button_up_listener(move |_| second_clicked_copy.set(true));
+            let second_window = Window::new_with_renderer("Second", RendererType::Blank);
+            second_window.set_width(px(200));
+            second_window.set_height(px(100));
+            second_window.push_child(&second_button);
 
             test.open(&first_window, Size::new(200.0, 100.0));
             test.open(&second_window, Size::new(200.0, 100.0));
@@ -380,9 +384,9 @@ mod harness_tests {
     #[test]
     fn drawing_clears_the_window_redraw_flag() {
         run("headless redraw flag", |test| {
-            let window = Window::new_with_renderer("Redraw", RendererType::Blank)
-                .width(px(200))
-                .height(px(100));
+            let window = Window::new_with_renderer("Redraw", RendererType::Blank);
+            window.set_width(px(200));
+            window.set_height(px(100));
 
             test.open(&window, Size::new(200.0, 100.0));
             assert!(!window.redraw_requested());
@@ -399,14 +403,14 @@ mod harness_tests {
     #[test]
     fn headless_cpu_renderer_produces_a_screenshot() {
         run("headless screenshot", |test| {
-            let content = Container::new()
-                .width(px(80))
-                .height(px(40))
-                .background_color(crate::Color::from_rgb8(255, 0, 0));
-            let window = Window::new_with_renderer("Screenshot", RendererType::VelloCPU)
-                .width(px(80))
-                .height(px(40))
-                .push(content.clone());
+            let content = Container::new();
+            content.set_width(px(80));
+            content.set_height(px(40));
+            content.set_background_color(crate::Color::from_rgb8(255, 0, 0));
+            let window = Window::new_with_renderer("Screenshot", RendererType::VelloCPU);
+            window.set_width(px(80));
+            window.set_height(px(40));
+            window.push_child(&content);
 
             test.open(&window, Size::new(80.0, 40.0));
             let screenshot = test.screenshot(&window);
@@ -417,7 +421,7 @@ mod harness_tests {
             let center = (20 * 80 + 40) * 4;
             assert_eq!(&screenshot.pixels[center..center + 4], &[255, 0, 0, 255]);
 
-            content.background_color(crate::Color::from_rgb8(0, 255, 0));
+            content.set_background_color(crate::Color::from_rgb8(0, 255, 0));
             test.drive();
             let updated = test.screenshot(&window);
             assert_eq!(&updated.pixels[center..center + 4], &[0, 255, 0, 255]);

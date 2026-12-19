@@ -73,7 +73,7 @@ pub trait Element: Clone + AsElement {
     }
 
     /// Adds an event listener.
-    fn listen_event(&self, callback: EventCallbackKind, options: EventListenerOptions) {
+    fn add_event_listener(&self, callback: EventCallbackKind, options: EventListenerOptions) {
         self.with_mut(|element| element.add_event_listener(callback, options));
     }
 

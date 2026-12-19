@@ -18,7 +18,7 @@ use web_time::Instant;
 use crate::app::PENDING_RESOURCES;
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, push_child_to_element};
-use crate::elements::traits::{builder::ElementBuilder, clone_element};
+use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, Container, DynElement, Element, ElementInternals, Slider, Text, TinyVg};
 use crate::events::{ClickTrigger, Event, EventKind, Key, KeyboardEvent, NamedKey};
 use crate::layout::GummyTree;
@@ -232,16 +232,17 @@ impl Video {
 
 impl Controls {
     fn new(owner: &Weak<RefCell<VideoInner>>) -> Self {
-        let bar = Container::new()
-            .height(Unit::Px(CONTROLS_HEIGHT))
-            .align_items(AlignItems::Center)
-            .background_color(rgb(72, 72, 72));
+        let bar = Container::new();
+        bar.set_height(Unit::Px(CONTROLS_HEIGHT));
+        bar.set_align_items(AlignItems::Center);
+        bar.set_background_color(rgb(72, 72, 72));
         bar.set_flex_shrink(0.0);
         bar.set_padding_all(Unit::Px(6.0));
         bar.set_column_gap(Unit::Px(8.0));
 
         let icon = control_icon(PLAY);
-        let button = Button::new().push(icon.clone());
+        let button = Button::new();
+        button.push_child(&icon);
         button.set_accessibility_name("Play");
         let video = owner.clone();
         button.add_click_listener(move |_| {
@@ -282,10 +283,12 @@ impl Controls {
             }
         });
 
-        let time = Text::new("0:00 / 0:00").color(Color::WHITE);
+        let time = Text::new("0:00 / 0:00");
+        time.set_color(Color::WHITE);
         time.set_selectable(false);
 
-        let volume = Slider::new(16.0).width(Unit::Px(64.0));
+        let volume = Slider::new(16.0);
+        volume.set_width(Unit::Px(64.0));
         volume.set_thumb_color(Brush::Color(Color::WHITE));
         volume.set_min(0.0);
         volume.set_max(1.0);
@@ -307,7 +310,8 @@ impl Controls {
             }
         });
 
-        let fullscreen = Button::new().push(control_icon(FULLSCREEN));
+        let fullscreen = Button::new();
+        fullscreen.push_child(control_icon(FULLSCREEN));
         fullscreen.set_accessibility_name("Toggle fullscreen");
         let video = owner.clone();
         fullscreen.add_click_listener(move |_| {
@@ -335,10 +339,11 @@ impl Controls {
 }
 
 fn control_icon(id: ResourceId) -> TinyVg {
-    TinyVg::new(id)
-        .color(Color::WHITE)
-        .width(Unit::Px(16.0))
-        .height(Unit::Px(16.0))
+    let icon = TinyVg::new(id);
+    icon.set_color(Color::WHITE);
+    icon.set_width(Unit::Px(16.0));
+    icon.set_height(Unit::Px(16.0));
+    icon
 }
 
 impl VideoInner {

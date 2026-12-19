@@ -130,8 +130,7 @@ mod tests {
     use retgui_primitives::geometry::{Affine, Size};
 
     use crate::app::{dequeue_event, queue_event};
-    use crate::elements::ElementBuilder;
-    use crate::elements::{Button, Container, DynElement, ElementData as _, ElementInternals, Text, Window};
+    use crate::elements::{Button, Container, DynElement, Element, ElementData as _, ElementInternals, Text, Window};
     use crate::events::{ClickEvent, ClickTrigger, EventKind};
     use crate::text::text_context::TextContext;
 
@@ -187,7 +186,8 @@ mod tests {
 
     #[test]
     fn accessibility_label_updates_the_retained_name() {
-        let button = Button::new().accessibility_name("Save changes");
+        let button = Button::new();
+        button.set_accessibility_name("Save changes");
         let (tree, key) = {
             let button = button.inner.borrow();
             let data = button.element_data();
@@ -196,7 +196,7 @@ mod tests {
 
         assert_eq!(tree.get_node(key).unwrap().name(), "Save changes");
 
-        let _button = button.accessibility_name("Submit");
+        button.set_accessibility_name("Submit");
 
         assert_eq!(tree.get_node(key).unwrap().name(), "Submit");
     }

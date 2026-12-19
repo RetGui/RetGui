@@ -7,7 +7,6 @@ use retgui_primitives::brush::Brush;
 
 use retgui_resource_manager::ResourceId;
 
-use crate::elements::traits::builder::ElementBuilder;
 use crate::elements::{CodeEditor, Container, DynElement, Element, Image, Text, TextArea};
 use crate::style::{Display, FlexDirection, FontStyle, FontWeight, TextStyleProperty, Unit};
 use crate::text::RangedStyles;
@@ -40,8 +39,10 @@ struct MarkdownRenderer<'a> {
 
 impl<'a> MarkdownRenderer<'a> {
     pub fn new() -> Self {
+        let root = Container::new();
+        root.set_display(Display::Block);
         MarkdownRenderer {
-            element_stack: vec![Container::new().display(Display::Block).as_dyn_element()],
+            element_stack: vec![root.as_dyn_element()],
             list_ids: Vec::new(),
             styled_text: StyledText {
                 text: String::new(),
@@ -56,7 +57,7 @@ impl<'a> MarkdownRenderer<'a> {
     }
 
     pub fn push(&mut self, component_specification: DynElement) {
-        self.current_element().push(component_specification);
+        self.current_element().push_child(component_specification);
     }
 
     pub fn push_list_id(&mut self, id: Option<u64>) {
@@ -80,11 +81,8 @@ impl<'a> MarkdownRenderer<'a> {
         self.push(container);
     }
 
-    pub fn current_element(&mut self) -> DynElement {
-        self.element_stack
-            .last()
-            .expect("Element stack should not be empty")
-            .clone()
+    pub fn current_element(&self) -> &DynElement {
+        self.element_stack.last().expect("Element stack should not be empty")
     }
 
     pub fn push_text(&mut self, text: &str) {
@@ -96,16 +94,18 @@ impl<'a> MarkdownRenderer<'a> {
             return;
         }
 
-        let mut text = if let Some(text_area) = text_area {
-            text_area.text(self.styled_text.text.as_str())
+        let text = if let Some(text_area) = text_area {
+            text_area.set_text(&self.styled_text.text);
+            text_area
         } else {
-            TextArea::new(&self.styled_text.text)
-                .display(Display::Block)
-                .border_width_all(px(0))
-                .disabled(true)
+            let text_area = TextArea::new(&self.styled_text.text);
+            text_area.set_display(Display::Block);
+            text_area.set_border_width_all(px(0));
+            text_area.set_disabled(true);
+            text_area
         };
 
-        text = text.ranged_styles(self.styled_text.style.clone());
+        text.set_ranged_styles(self.styled_text.style.clone());
         self.push(text.as_dyn_element());
         self.styled_text = StyledText::new();
     }
@@ -182,13 +182,11 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                     let children_count = renderer.list_ids.len();
                     renderer.push_list_id(item);
                     let padding = if children_count == 0 { 0 } else { 20 };
-                    renderer.push_container(
-                        Container::new()
-                            .display(Display::Flex)
-                            .flex_direction(FlexDirection::Column)
-                            .margin(px(0), px(0), px(0), px(padding))
-                            .as_dyn_element(),
-                    )
+                    let list = Container::new();
+                    list.set_display(Display::Flex);
+                    list.set_flex_direction(FlexDirection::Column);
+                    list.set_margin(px(0), px(0), px(0), px(padding));
+                    renderer.push_container(list.as_dyn_element());
                 }
                 Tag::Item => {
                     if let Some(id) = renderer.list_id() {
@@ -197,7 +195,9 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                     } else {
                         renderer.push_text("• ");
                     }
-                    let item_container = Container::new().display(Display::Block).border_width_all(px(0));
+                    let item_container = Container::new();
+                    item_container.set_display(Display::Block);
+                    item_container.set_border_width_all(px(0));
                     renderer.push_container(item_container.as_dyn_element());
                 }
                 Tag::Emphasis => {
@@ -218,11 +218,12 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                     } else {
                         ResourceId::File(PathBuf::from_str(&dest_url).expect("Invalid file path for image"))
                     };
-                    renderer.push(
-                        Container::new()
-                            .push(Image::new(resource).width(Unit::Auto).height(Unit::Auto))
-                            .as_dyn_element(),
-                    )
+                    let container = Container::new();
+                    let image = Image::new(resource);
+                    image.set_width(Unit::Auto);
+                    image.set_height(Unit::Auto);
+                    container.push_child(image);
+                    renderer.push(container.as_dyn_element());
                 }
                 _ => {}
             },
@@ -256,10 +257,10 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                             HeadingLevel::H5 => 15,
                             HeadingLevel::H6 => 10,
                         };
-                        let text_area = TextArea::new("")
-                            .margin(px(margin), px(0), px(margin), px(0))
-                            .border_width_all(px(0))
-                            .disabled(true);
+                        let text_area = TextArea::new("");
+                        text_area.set_margin(px(margin), px(0), px(margin), px(0));
+                        text_area.set_border_width_all(px(0));
+                        text_area.set_disabled(true);
                         renderer.push_rich_text(Some(text_area));
                         renderer.font_size = None;
                     }
@@ -349,14 +350,13 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                 renderer.push_text("\n");
             }
             Event::Rule => {
-                let rule = Container::new()
-                    .display(Display::Block)
-                    .width(pct(100))
-                    .height(px(1))
-                    .background_color(rgb(0xD3, 0xD3, 0xD3))
-                    .margin(px(20), px(0), px(20), px(0))
-                    .as_dyn_element();
-                renderer.push(rule);
+                let rule = Container::new();
+                rule.set_display(Display::Block);
+                rule.set_width(pct(100));
+                rule.set_height(px(1));
+                rule.set_background_color(rgb(0xD3, 0xD3, 0xD3));
+                rule.set_margin(px(20), px(0), px(20), px(0));
+                renderer.push(rule.as_dyn_element());
             }
             _ => {}
         }

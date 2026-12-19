@@ -15,5 +15,3 @@ pub(crate) use deep_clone::clone_element;
 pub use element_internals::ElementInternals;
 
 pub(crate) use element_internals::set_focus_outline_visible;
-
-pub(crate) mod builder;

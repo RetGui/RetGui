@@ -6,7 +6,7 @@ use retgui::{RendererType, pct, px};
 
 use retgui_builder::ElementBuilder;
 
-use winit::event::{ElementState, Ime, KeyEvent};
+use winit::event::{ElementState, KeyEvent};
 use winit::keyboard::{Key, KeyCode, KeyLocation, ModifiersState, NamedKey, PhysicalKey};
 
 #[cfg(test)]

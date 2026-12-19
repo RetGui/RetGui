@@ -13,7 +13,6 @@ use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{
     apply_generic_container_layout, draw_generic_container, push_child_to_element,
 };
-use crate::elements::traits::builder::ElementBuilder;
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, DynElement, Element, ElementInternals, Slider, Text, TinyVg, scrollable};
 use crate::events::EventKind;
@@ -196,12 +195,14 @@ impl AudioInner {
     }
 
     fn with_element_data(element_data: ElementData, path: &Path) -> Self {
-        let play_button = Button::new().accessibility_name("play");
-        let play_button_icon = TinyVg::new(PLAY.clone())
-            .color(Color::WHITE)
-            .width(Unit::Px(16.0))
-            .height(Unit::Px(16.0));
-        let track = Slider::new(16.0).width(Unit::Px(200.0));
+        let play_button = Button::new();
+        play_button.set_accessibility_name("play");
+        let play_button_icon = TinyVg::new(PLAY.clone());
+        play_button_icon.set_color(Color::WHITE);
+        play_button_icon.set_width(Unit::Px(16.0));
+        play_button_icon.set_height(Unit::Px(16.0));
+        let track = Slider::new(16.0);
+        track.set_width(Unit::Px(200.0));
         track.set_thumb_color(Brush::Color(Color::WHITE));
         track.set_step(0.1);
         track.set_accessibility_name("Seek");
@@ -209,7 +210,9 @@ impl AudioInner {
         volume_track.set_thumb_color(Brush::Color(Color::WHITE));
         volume_track.set_accessibility_name("Volume");
         volume_track.set_value(100.0);
-        let duration = Text::new("").line_height(0.5).color(Color::WHITE);
+        let duration = Text::new("");
+        duration.set_line_height(0.5);
+        duration.set_color(Color::WHITE);
         duration.set_selectable(false);
         Self {
             element_data,
@@ -225,38 +228,33 @@ impl AudioInner {
 
     fn attach(&mut self, owner: &Weak<RefCell<AudioInner>>) {
         let audio = owner.clone();
-        let button = self
-            .play_button
-            .clone()
-            .push(self.play_button_icon.clone())
-            .on_click(move |_| {
-                if let Some(audio) = audio.upgrade() {
-                    audio.borrow_mut().toggle();
-                }
-            });
+        self.play_button.push_child(&self.play_button_icon);
+        self.play_button.add_click_listener(move |_| {
+            if let Some(audio) = audio.upgrade() {
+                audio.borrow_mut().toggle();
+            }
+        });
         let audio = owner.clone();
-        let track = self.track.clone().on_slider_value_changed(move |event| {
+        self.track.add_slider_value_changed_listener(move |event| {
             if let Some(audio) = audio.upgrade() {
                 audio.borrow_mut().seek(event.value);
             }
         });
         let audio = owner.clone();
-        let volume = self.volume_track.clone().on_slider_value_changed(move |event| {
+        self.volume_track.add_slider_value_changed_listener(move |event| {
             if let Some(audio) = audio.upgrade() {
                 audio.borrow_mut().set_volume(event.value);
             }
         });
-        self.push(button.as_dyn_element());
-        self.push(track.as_dyn_element());
+        self.push(self.play_button.as_dyn_element());
+        self.push(self.track.as_dyn_element());
         self.push(self.duration.as_dyn_element());
-        self.push(
-            TinyVg::new(VOLUME)
-                .color(Color::WHITE)
-                .width(Unit::Px(16.0))
-                .height(Unit::Px(16.0))
-                .as_dyn_element(),
-        );
-        self.push(volume.as_dyn_element());
+        let volume_icon = TinyVg::new(VOLUME);
+        volume_icon.set_color(Color::WHITE);
+        volume_icon.set_width(Unit::Px(16.0));
+        volume_icon.set_height(Unit::Px(16.0));
+        self.push(volume_icon.as_dyn_element());
+        self.push(self.volume_track.as_dyn_element());
         self.player = Player::open(&self.path, owner.clone());
         self.set_volume(self.volume_track.get_value());
         self.update();

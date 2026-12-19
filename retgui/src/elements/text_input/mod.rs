@@ -71,12 +71,6 @@ impl TextInput {
         self.inner.borrow_mut().disabled(disabled);
     }
 
-    #[cfg(feature = "markdown")]
-    pub(crate) fn disabled(self, disabled: bool) -> Self {
-        self.set_disabled(disabled);
-        self
-    }
-
     /// Returns whether the element is disabled.
     pub fn get_disabled(&self) -> bool {
         self.inner.borrow().disabled
@@ -97,21 +91,9 @@ impl TextInput {
         self.inner.borrow_mut().set_text(text);
     }
 
-    #[cfg(feature = "markdown")]
-    pub(crate) fn text(self, text: &str) -> Self {
-        self.set_text(text);
-        self
-    }
-
     /// Styles the text along ranges.
     pub fn set_ranged_styles(&self, ranged_styles: RangedStyles) {
         self.inner.borrow_mut().set_ranged_styles(ranged_styles);
-    }
-
-    #[cfg(feature = "markdown")]
-    pub(crate) fn ranged_styles(self, ranged_styles: RangedStyles) -> Self {
-        self.set_ranged_styles(ranged_styles);
-        self
     }
 
     /// Returns the ranged styles.

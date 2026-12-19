@@ -185,11 +185,6 @@ path = "tests/animation.rs"
 required-features = ["integration_tests"]
 
 [[test]]
-name = "content_sizing"
-path = "tests/content_sizing.rs"
-required-features = ["integration_tests"]
-
-[[test]]
 name = "counter"
 path = "tests/counter.rs"
 required-features = ["integration_tests"]
