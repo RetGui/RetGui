@@ -46,6 +46,7 @@ pub struct ElementData {
 
     pub(crate) access_tree: RetGuiAccessTree,
     pub(crate) access_key: Option<issho::AccessKey>,
+    pub(crate) accessibility_hidden: bool,
     pub(crate) access_root: Option<issho::AccessKey>,
     pub(crate) access_scale_factor: f64,
     pub(crate) applied_scale_factor: f64,
@@ -95,6 +96,7 @@ impl ElementData {
             internal_id: create_unique_element_id(),
             access_tree,
             access_key,
+            accessibility_hidden: false,
             access_root,
             access_scale_factor: 1.0,
             applied_scale_factor: 1.0,
@@ -147,9 +149,15 @@ impl ElementData {
         }
     }
 
-    pub(crate) fn set_accessibility_name(&mut self, name: impl Into<SmolStr>) {
+    pub(crate) fn set_accessibility_label(&mut self, label: impl Into<SmolStr>) {
         if let Some(key) = self.access_key {
-            self.access_tree.set_name(key, name);
+            self.access_tree.set_label(key, label);
+        }
+    }
+
+    pub(crate) fn set_accessibility_text_content(&self, text: impl Into<SmolStr>) {
+        if let Some(key) = self.access_key {
+            self.access_tree.set_text_content(key, text);
         }
     }
 

@@ -1,13 +1,14 @@
 use std::path::PathBuf;
-use std::str::FromStr;
 
+use issho::Role;
 use pulldown_cmark::{Event, HeadingLevel, Tag, TagEnd};
 
 use retgui_primitives::brush::Brush;
 
 use retgui_resource_manager::ResourceId;
 
-use crate::elements::{CodeEditor, Container, DynElement, Element, Image, Text, TextArea};
+use crate::elements::text::heading_font;
+use crate::elements::{AsElement, CodeEditor, Container, DynElement, Element, Image, TextArea};
 use crate::style::{Display, FlexDirection, FontStyle, FontWeight, TextStyleProperty, Unit};
 use crate::text::RangedStyles;
 use crate::{Color, pct, px, rgb};
@@ -31,9 +32,9 @@ struct MarkdownRenderer<'a> {
     list_ids: Vec<Option<u64>>,
     styled_text: StyledText,
     bold: Option<usize>,
-    font_size: Option<usize>,
+    heading: Option<HeadingLevel>,
+    heading_has_image: bool,
     italic: Option<usize>,
-    link: Option<(usize, String)>,
     code_block_kind: Option<pulldown_cmark::CodeBlockKind<'a>>,
 }
 
@@ -49,9 +50,9 @@ impl<'a> MarkdownRenderer<'a> {
                 style: RangedStyles::default(),
             },
             bold: None,
-            font_size: None,
+            heading: None,
+            heading_has_image: false,
             italic: None,
-            link: None,
             code_block_kind: None,
         }
     }
@@ -89,44 +90,79 @@ impl<'a> MarkdownRenderer<'a> {
         self.styled_text.text.push_str(text);
     }
 
-    pub fn push_rich_text(&mut self, text_area: Option<TextArea>) {
+    pub fn push_rich_text(&mut self) {
         if self.styled_text.text.is_empty() {
             return;
         }
 
-        let text = if let Some(text_area) = text_area {
-            text_area.set_text(&self.styled_text.text);
-            text_area
-        } else {
-            let text_area = TextArea::new(&self.styled_text.text);
-            text_area.set_display(Display::Block);
-            text_area.set_border_width_all(px(0));
-            text_area.set_disabled(true);
-            text_area
-        };
-
-        text.set_ranged_styles(self.styled_text.style.clone());
-        self.push(text.as_dyn_element());
-        self.styled_text = StyledText::new();
-    }
-
-    pub fn push_link(&mut self, url: String) {
-        self.link = Some((self.styled_text.text.len(), url));
-    }
-
-    pub fn pop_link(&mut self) {
-        if let Some((link_start, link)) = &self.link {
-            let end = self.styled_text.text.len();
-            self.styled_text
-                .style
+        let StyledText { text, mut style } = std::mem::replace(&mut self.styled_text, StyledText::new());
+        let area = TextArea::new(&text);
+        area.set_display(Display::Block);
+        area.set_border_width_all(px(0));
+        area.set_disabled(true);
+        if let Some(level) = self.heading {
+            let (size, weight) = heading_font(level as u8);
+            style.styles.push((0..text.len(), TextStyleProperty::FontSize(size)));
+            style
                 .styles
-                .push((*link_start..end, TextStyleProperty::Link(link.clone())));
-            self.styled_text
-                .style
-                .styles
-                .push((*link_start..end, TextStyleProperty::Color(Brush::Color(rgb(0, 0, 238)))));
-            self.link = None;
+                .push((0..text.len(), TextStyleProperty::FontWeight(weight)));
         }
+        // TextArea provides the layout and selection for this static text.
+        area.with_mut(|element| {
+            let data = element.element_data_mut();
+            data.set_accessibility_role(Role::Label);
+            data.set_accessibility_enabled(true);
+            data.set_accessibility_value("");
+            data.set_accessibility_text_content(text.as_str());
+        });
+        if let Some(level) = self.heading
+            && !self.heading_has_image
+        {
+            set_heading(&area, level);
+        }
+        area.set_ranged_styles(style);
+        self.push(area.as_dyn_element());
+    }
+
+    fn push_image(&mut self, destination: &str, alt: &str) {
+        // Retain one heading across all of its text and image blocks.
+        if let Some(level) = self.heading
+            && !self.heading_has_image
+        {
+            let heading = Container::new();
+            heading.set_display(Display::Block);
+            set_heading(&heading, level);
+            self.push_container(heading.as_dyn_element());
+            self.heading_has_image = true;
+        }
+        // Images are rendered as separate blocks. Flush the surrounding
+        // inline text in order and restart any styles crossing the image.
+        let bold = self.bold.is_some();
+        let italic = self.italic.is_some();
+        self.pop_bold();
+        self.pop_italic();
+        self.push_rich_text();
+        if bold {
+            self.push_bold();
+        }
+        if italic {
+            self.push_italic();
+        }
+        let resource = if destination.starts_with("http") {
+            ResourceId::Url(destination.to_owned())
+        } else {
+            ResourceId::File(PathBuf::from(destination))
+        };
+        let image = Image::new(resource);
+        image.set_width(Unit::Auto);
+        image.set_height(Unit::Auto);
+        image.set_accessibility_label(alt);
+        if alt.trim().is_empty() {
+            image.set_decorative(true);
+        }
+        let container = Container::new();
+        container.push_child(image);
+        self.push(container.as_dyn_element());
     }
 
     pub fn push_bold(&mut self) {
@@ -160,17 +196,51 @@ impl<'a> MarkdownRenderer<'a> {
     }
 }
 
+fn set_heading(element: &impl Element, level: HeadingLevel) {
+    let margin = [40, 30, 25, 20, 15, 10][level as usize - 1];
+    element.set_margin(px(margin), px(0), px(margin), px(0));
+    element.with_mut(|element| {
+        let data = element.element_data_mut();
+        data.set_accessibility_role(Role::Heading);
+        if let Some(key) = data.access_key
+            && let Some(mut node) = data.access_tree.get_node_mut(key)
+        {
+            node.set_heading_level(level as u8);
+        }
+    });
+}
+
+// The events between image tags describe its alternative text, not a caption.
+fn image_alt<'a>(events: &mut impl Iterator<Item = Event<'a>>) -> String {
+    let mut alt = String::new();
+    let mut depth = 1;
+    for event in events {
+        match event {
+            Event::Text(text) | Event::Code(text) => alt.push_str(&text),
+            Event::SoftBreak | Event::HardBreak => alt.push(' '),
+            Event::Start(Tag::Image { .. }) => depth += 1,
+            Event::End(TagEnd::Image) => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    alt
+}
+
 pub fn render_markdown(markdown: &str) -> DynElement {
-    let parser = pulldown_cmark::Parser::new(markdown);
+    let mut parser = pulldown_cmark::Parser::new(markdown);
     let mut renderer = MarkdownRenderer::new();
 
-    for event in parser {
+    while let Some(event) = parser.next() {
         match event {
             Event::Start(tag) => match tag {
                 Tag::Paragraph => {}
-                Tag::Heading { .. } => {
-                    renderer.push_bold();
-                    renderer.font_size = Some(renderer.styled_text.text.len());
+                Tag::Heading { level, .. } => {
+                    renderer.heading = Some(level);
                 }
                 Tag::BlockQuote(_) => {}
                 Tag::CodeBlock(code_block_kind) => {
@@ -178,11 +248,12 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                 }
                 Tag::HtmlBlock => {}
                 Tag::List(item) => {
-                    renderer.push_rich_text(None);
+                    renderer.push_rich_text();
                     let children_count = renderer.list_ids.len();
                     renderer.push_list_id(item);
                     let padding = if children_count == 0 { 0 } else { 20 };
                     let list = Container::new();
+                    list.set_accessibility_role(Role::List);
                     list.set_display(Display::Flex);
                     list.set_flex_direction(FlexDirection::Column);
                     list.set_margin(px(0), px(0), px(0), px(padding));
@@ -196,6 +267,7 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                         renderer.push_text("• ");
                     }
                     let item_container = Container::new();
+                    item_container.set_accessibility_role(Role::ListItem);
                     item_container.set_display(Display::Block);
                     item_container.set_border_width_all(px(0));
                     renderer.push_container(item_container.as_dyn_element());
@@ -209,107 +281,58 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                 Tag::Strikethrough => {}
                 Tag::Superscript => {}
                 Tag::Subscript => {}
-                Tag::Link { dest_url, .. } => {
-                    renderer.push_link(dest_url.to_string());
-                }
                 Tag::Image { dest_url, .. } => {
-                    let resource = if dest_url.starts_with("http") {
-                        ResourceId::Url(dest_url.to_string())
-                    } else {
-                        ResourceId::File(PathBuf::from_str(&dest_url).expect("Invalid file path for image"))
-                    };
-                    let container = Container::new();
-                    let image = Image::new(resource);
-                    image.set_width(Unit::Auto);
-                    image.set_height(Unit::Auto);
-                    container.push_child(image);
-                    renderer.push(container.as_dyn_element());
+                    renderer.push_image(&dest_url, &image_alt(&mut parser));
                 }
                 _ => {}
             },
-            Event::End(tag) => {
-                match tag {
-                    TagEnd::Paragraph => {
-                        renderer.push_rich_text(None);
+            Event::End(tag) => match tag {
+                TagEnd::Paragraph => {
+                    renderer.push_rich_text();
+                }
+                TagEnd::Heading(_) => {
+                    renderer.push_rich_text();
+                    if renderer.heading_has_image {
+                        renderer.pop_container();
+                        renderer.heading_has_image = false;
                     }
-                    TagEnd::Heading(level) => {
-                        if let Some(font_size) = renderer.font_size {
-                            let size = match level {
-                                HeadingLevel::H1 => 32.0,
-                                HeadingLevel::H2 => 24.0,
-                                HeadingLevel::H3 => 20.0,
-                                HeadingLevel::H4 => 18.0,
-                                HeadingLevel::H5 => 16.0,
-                                HeadingLevel::H6 => 14.0,
-                            };
-                            renderer.styled_text.style.styles.push((
-                                font_size..renderer.styled_text.text.len(),
-                                TextStyleProperty::FontSize(size),
-                            ));
-                        }
-                        renderer.pop_bold();
-                        // Chosen margin for headings
-                        let margin = match level {
-                            HeadingLevel::H1 => 40,
-                            HeadingLevel::H2 => 30,
-                            HeadingLevel::H3 => 25,
-                            HeadingLevel::H4 => 20,
-                            HeadingLevel::H5 => 15,
-                            HeadingLevel::H6 => 10,
+                    renderer.heading = None;
+                }
+                TagEnd::BlockQuote(_) => {}
+                TagEnd::CodeBlock =>
+                {
+                    #[cfg(feature = "code_highlighting")]
+                    if let Some(code_block_kind) = renderer.code_block_kind.take() {
+                        let language = match code_block_kind {
+                            pulldown_cmark::CodeBlockKind::Fenced(lang) => lang.to_string(),
+                            pulldown_cmark::CodeBlockKind::Indented => "plaintext".to_string(),
                         };
-                        let text_area = TextArea::new("");
-                        text_area.set_margin(px(margin), px(0), px(margin), px(0));
-                        text_area.set_border_width_all(px(0));
-                        text_area.set_disabled(true);
-                        renderer.push_rich_text(Some(text_area));
-                        renderer.font_size = None;
-                    }
-                    TagEnd::BlockQuote(_) => {}
-                    TagEnd::CodeBlock =>
-                    {
-                        #[cfg(feature = "code_highlighting")]
-                        if let Some(code_block_kind) = renderer.code_block_kind.take() {
-                            let language = match code_block_kind {
-                                pulldown_cmark::CodeBlockKind::Fenced(lang) => lang.to_string(),
-                                pulldown_cmark::CodeBlockKind::Indented => "plaintext".to_string(),
-                            };
-                            let code_editor =
-                                CodeEditor::new(&renderer.styled_text.text, &language, "base16-ocean.dark");
-                            renderer.push(code_editor.as_dyn_element());
-                            renderer.styled_text = StyledText::new();
-                        }
-                    }
-                    TagEnd::HtmlBlock => {}
-                    TagEnd::List(_ordered) => {
-                        renderer.pop_list_id();
-                        renderer.pop_container();
-                    }
-                    TagEnd::Item => {
-                        renderer.push_rich_text(None);
-                        renderer.pop_container();
-                    }
-                    TagEnd::Emphasis => {
-                        renderer.pop_italic();
-                    }
-                    TagEnd::Strong => {
-                        renderer.pop_bold();
-                    }
-                    TagEnd::Strikethrough => {}
-                    TagEnd::Superscript => {}
-                    TagEnd::Subscript => {}
-                    TagEnd::Link => {
-                        renderer.pop_link();
-                    }
-                    TagEnd::Image => {
-                        let text = &renderer.styled_text.text;
-                        let text = Text::new(text);
-                        renderer.push(text.as_dyn_element());
+                        let code_editor = CodeEditor::new(&renderer.styled_text.text, &language, "base16-ocean.dark");
+                        renderer.push(code_editor.as_dyn_element());
                         renderer.styled_text = StyledText::new();
                     }
-                    TagEnd::MetadataBlock(_) => {}
-                    _ => {}
                 }
-            }
+                TagEnd::HtmlBlock => {}
+                TagEnd::List(_ordered) => {
+                    renderer.pop_list_id();
+                    renderer.pop_container();
+                }
+                TagEnd::Item => {
+                    renderer.push_rich_text();
+                    renderer.pop_container();
+                }
+                TagEnd::Emphasis => {
+                    renderer.pop_italic();
+                }
+                TagEnd::Strong => {
+                    renderer.pop_bold();
+                }
+                TagEnd::Strikethrough => {}
+                TagEnd::Superscript => {}
+                TagEnd::Subscript => {}
+                TagEnd::MetadataBlock(_) => {}
+                _ => {}
+            },
             Event::Text(text) => {
                 renderer.styled_text.text.push_str(&text);
             }
@@ -351,6 +374,7 @@ pub fn render_markdown(markdown: &str) -> DynElement {
             }
             Event::Rule => {
                 let rule = Container::new();
+                rule.set_accessibility_role(Role::Separator);
                 rule.set_display(Display::Block);
                 rule.set_width(pct(100));
                 rule.set_height(px(1));

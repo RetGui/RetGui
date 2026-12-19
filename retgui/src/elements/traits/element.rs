@@ -8,7 +8,7 @@ use retgui_primitives::gradient::Gradient;
 
 use smol_str::SmolStr;
 
-use crate::RetGuiError;
+use crate::{LiveSetting, RetGuiError, Role, accessibility};
 use crate::app::queue_event;
 use crate::elements::scrollable::{ScrollOptions, ScrollState};
 use crate::elements::{AsElement, DynElement};
@@ -112,9 +112,173 @@ pub trait Element: Clone + AsElement {
         self.with_mut(|element| element.set_id(id));
     }
 
+    fn set_accessibility_role(&self, role: Role) {
+        self.with_mut(|element| element.element_data_mut().set_accessibility_role(role));
+    }
+
+    fn get_accessibility_role(&self) -> Role {
+        self.with(|element| {
+            let data = element.element_data();
+            data.access_key
+                .and_then(|key| data.access_tree.get_node(key))
+                .map(|node| node.role())
+                .unwrap_or_default()
+        })
+    }
+
     /// Sets the accessibility name.
-    fn set_accessibility_name(&self, name: &str) {
-        self.with_mut(|element| element.element_data_mut().set_accessibility_name(name));
+    fn set_accessibility_label(&self, label: &str) {
+        self.with(|element| {
+            let Some(key) = element.accessibility_label_target() else {
+                return;
+            };
+            let tree = &element.element_data().access_tree;
+            if !label.trim().is_empty() {
+                accessibility::prepare_label_target(tree, key);
+            }
+            tree.set_label(key, label);
+        });
+    }
+
+    fn get_accessibility_label(&self) -> String {
+        self.with(|element| {
+            let key = element.accessibility_label_target()?;
+            Some(element.element_data().access_tree.get_node(key)?.label().to_owned())
+        })
+        .unwrap_or_default()
+    }
+
+    fn get_accessible_name(&self) -> String {
+        self.with(|element| {
+            let key = element.accessibility_label_target()?;
+            element.element_data().access_tree.accessible_name(key)
+        })
+        .unwrap_or_default()
+    }
+
+    fn set_accessibility_labelled_by(&self, label: &impl AsElement) {
+        self.set_accessibility_labelled_by_many(std::slice::from_ref(label));
+    }
+
+    fn set_accessibility_labelled_by_many(&self, labels: &[impl AsElement]) {
+        self.with(|element| {
+            let Some(key) = element.accessibility_label_target() else {
+                return;
+            };
+            let tree = &element.element_data().access_tree;
+            let labels: Vec<_> = labels
+                .iter()
+                .filter_map(|label| {
+                    label.with(|label| {
+                        let key = label.accessibility_label_target()?;
+                        assert!(
+                            label.element_data().access_tree.ptr_eq(tree),
+                            "label must belong to the same accessibility tree"
+                        );
+                        Some(key)
+                    })
+                })
+                .collect();
+            if !labels.is_empty() {
+                accessibility::prepare_label_target(tree, key);
+            }
+            tree.set_labelled_by(key, &labels);
+        });
+    }
+
+    fn get_accessibility_labelled_by(&self) -> Vec<DynElement> {
+        self.with(|element| {
+            let Some(key) = element.accessibility_label_target() else {
+                return Vec::new();
+            };
+            let tree = &element.element_data().access_tree;
+            tree.labelled_by(key)
+                .into_iter()
+                .filter_map(|label| tree.get_node(label)?.context()?.upgrade().map(DynElement::new))
+                .collect()
+        })
+    }
+
+    fn clear_accessibility_labelled_by(&self) {
+        self.set_accessibility_labelled_by_many(&[] as &[DynElement]);
+    }
+
+    fn set_accessibility_description(&self, description: &str) {
+        self.with(|element| {
+            if let Some(key) = element.accessibility_label_target()
+                && let Some(mut node) = element.element_data().access_tree.get_node_mut(key)
+            {
+                node.set_description(description);
+            }
+        });
+    }
+
+    fn get_accessibility_description(&self) -> String {
+        self.with(|element| {
+            let key = element.accessibility_label_target()?;
+            Some(element.element_data().access_tree.get_node(key)?.description().to_owned())
+        })
+        .unwrap_or_default()
+    }
+
+    fn set_accessibility_tooltip(&self, tooltip: &str) {
+        self.with(|element| {
+            let Some(key) = element.accessibility_label_target() else {
+                return;
+            };
+            let tree = &element.element_data().access_tree;
+            if !tooltip.trim().is_empty() {
+                accessibility::prepare_label_target(tree, key);
+            }
+            tree.set_tooltip(key, tooltip);
+        });
+    }
+
+    fn get_accessibility_tooltip(&self) -> String {
+        self.with(|element| {
+            let key = element.accessibility_label_target()?;
+            Some(element.element_data().access_tree.get_node(key)?.tooltip().to_owned())
+        })
+        .unwrap_or_default()
+    }
+
+    fn set_accessibility_live(&self, setting: LiveSetting) {
+        self.with(|element| {
+            if let Some(key) = element.accessibility_label_target()
+                && let Some(mut node) = element.element_data().access_tree.get_node_mut(key)
+            {
+                node.set_live_setting(setting);
+            }
+        });
+    }
+
+    fn get_accessibility_live(&self) -> LiveSetting {
+        self.with(|element| {
+            let key = element.accessibility_label_target()?;
+            Some(element.element_data().access_tree.get_node(key)?.live_setting())
+        })
+        .unwrap_or_default()
+    }
+
+    fn clear_accessibility_live(&self) {
+        self.with(|element| {
+            if let Some(key) = element.accessibility_label_target()
+                && let Some(mut node) = element.element_data().access_tree.get_node_mut(key)
+            {
+                node.clear_live_setting();
+            }
+        });
+    }
+
+    fn set_accessibility_hidden(&self, hidden: bool) {
+        self.with_mut(|element| {
+            element.element_data_mut().accessibility_hidden = hidden;
+            element.update_accessibility_visibility();
+        });
+    }
+
+    fn is_accessibility_hidden(&self) -> bool {
+        self.with(|element| element.element_data().accessibility_hidden)
     }
 
     /// Returns the element's user based id. This id is not used by RetGUI.

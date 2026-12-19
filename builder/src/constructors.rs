@@ -63,6 +63,30 @@ pub fn text(text: &str) -> Builder<Text> {
     Builder::new(Text::new(text))
 }
 
+pub fn h1(text: &str) -> Builder<Text> {
+    Builder::new(Text::h1(text))
+}
+
+pub fn h2(text: &str) -> Builder<Text> {
+    Builder::new(Text::h2(text))
+}
+
+pub fn h3(text: &str) -> Builder<Text> {
+    Builder::new(Text::h3(text))
+}
+
+pub fn h4(text: &str) -> Builder<Text> {
+    Builder::new(Text::h4(text))
+}
+
+pub fn h5(text: &str) -> Builder<Text> {
+    Builder::new(Text::h5(text))
+}
+
+pub fn h6(text: &str) -> Builder<Text> {
+    Builder::new(Text::h6(text))
+}
+
 pub fn text_area(text: &str) -> Builder<TextArea> {
     Builder::new(TextArea::new(text))
 }

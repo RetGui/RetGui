@@ -108,7 +108,7 @@ impl CheckboxGroup {
         inner_mut.element_data.create_layout_node(None);
         {
             inner_mut.element_data.set_accessibility_role(issho::Role::Group);
-            inner_mut.element_data.set_accessibility_name(label.to_string());
+            inner_mut.element_data.set_accessibility_label(label.to_string());
         }
         drop(inner_mut);
         Self { inner }

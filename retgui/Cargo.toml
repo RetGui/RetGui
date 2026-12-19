@@ -41,7 +41,7 @@ system_fonts = ["parley/system"]
 png = ["image/png"]
 jpeg = ["image/jpeg"]
 
-markdown = ["dep:pulldown-cmark", "code_highlighting", "http_client", "link"]
+markdown = ["dep:pulldown-cmark", "code_highlighting", "http_client"]
 code_highlighting = ["dep:syntect"]
 link = ["dep:open"]
 
@@ -70,7 +70,7 @@ features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"]
 
 [dependencies.issho]
 git = "https://github.com/RetGui/issho.git"
-rev = "d7bd5b98827bebc621d547addcd1ceb2b314a7ef"
+rev = "da9ecf5f2c6372244aa4a16a466bb47fbb113a91"
 
 [dependencies.smallvec]
 version = "1.16.6"

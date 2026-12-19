@@ -189,6 +189,8 @@ impl AudioInner {
             audio.set_padding_all(Unit::Px(6.0));
             audio.set_column_gap(Unit::Px(12.0));
             audio.element_data.create_layout_node(None);
+            audio.element_data.set_accessibility_role(issho::Role::Group);
+            audio.element_data.set_accessibility_label("Audio player");
             audio.attach(&Rc::downgrade(&inner));
         }
         inner
@@ -196,8 +198,9 @@ impl AudioInner {
 
     fn with_element_data(element_data: ElementData, path: &Path) -> Self {
         let play_button = Button::new();
-        play_button.set_accessibility_name("play");
+        play_button.set_accessibility_label("Play");
         let play_button_icon = TinyVg::new(PLAY.clone());
+        play_button_icon.set_decorative(true);
         play_button_icon.set_color(Color::WHITE);
         play_button_icon.set_width(Unit::Px(16.0));
         play_button_icon.set_height(Unit::Px(16.0));
@@ -205,10 +208,12 @@ impl AudioInner {
         track.set_width(Unit::Px(200.0));
         track.set_thumb_color(Brush::Color(Color::WHITE));
         track.set_step(0.1);
-        track.set_accessibility_name("Seek");
+        track.set_accessibility_label("Audio time scrubber");
+        track.set_accessibility_value_text_formatter(super::slider::seek_value_text);
+        track.set_media_duration(0.0);
         let volume_track = Slider::new(16.0);
         volume_track.set_thumb_color(Brush::Color(Color::WHITE));
-        volume_track.set_accessibility_name("Volume");
+        volume_track.set_accessibility_label("Volume");
         volume_track.set_value(100.0);
         let duration = Text::new("");
         duration.set_line_height(0.5);
@@ -250,6 +255,7 @@ impl AudioInner {
         self.push(self.track.as_dyn_element());
         self.push(self.duration.as_dyn_element());
         let volume_icon = TinyVg::new(VOLUME);
+        volume_icon.set_decorative(true);
         volume_icon.set_color(Color::WHITE);
         volume_icon.set_width(Unit::Px(16.0));
         volume_icon.set_height(Unit::Px(16.0));
@@ -311,7 +317,7 @@ impl AudioInner {
         let icon = if playing { &PAUSE } else { &PLAY };
         if &self.play_button_icon.get_resource_id() != icon {
             self.play_button
-                .set_accessibility_name(if playing { "pause" } else { "play" });
+                .set_accessibility_label(if playing { "Pause" } else { "Play" });
             self.play_button_icon.set_resource_id(icon.clone());
         }
         let times = self.player.as_ref().and_then(Player::times);
@@ -320,17 +326,16 @@ impl AudioInner {
         let duration = finite_time(duration);
         let position = finite_time(position);
         if self.track.get_max() != duration {
-            self.track.set_max(duration);
+            self.track.set_media_duration(duration);
         }
-        if self.track.get_value() != position.min(duration) {
-            self.track.set_value(position.min(duration));
-        }
+        self.track.set_playback_position(position);
         let label = if times.is_some() {
             format_time(position as u32, duration as u32)
         } else {
             "Audio unavailable".to_owned()
         };
         if self.duration.text() != label {
+            self.duration.set_accessibility_hidden(times.is_some());
             self.duration.set_text(&label);
         }
         self.request_window_redraw();

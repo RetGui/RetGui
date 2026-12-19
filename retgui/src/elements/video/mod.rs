@@ -18,6 +18,7 @@ use web_time::Instant;
 use crate::app::PENDING_RESOURCES;
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, push_child_to_element};
+use crate::elements::slider::time_label;
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, Container, DynElement, Element, ElementInternals, Slider, Text, TinyVg};
 use crate::events::{ClickTrigger, Event, EventKind, Key, KeyboardEvent, NamedKey};
@@ -165,7 +166,8 @@ impl Video {
             element.set_justify_content(JustifyContent::End);
             element.set_background_brush(retgui_primitives::brush::Brush::Color(Color::BLACK));
             element.data.create_layout_node(None);
-            element.data.set_accessibility_name("Video player");
+            element.data.set_accessibility_role(issho::Role::Group);
+            element.data.set_accessibility_label("Video player");
             element.attach_controls();
             element.start_loading();
         }
@@ -243,7 +245,7 @@ impl Controls {
         let icon = control_icon(PLAY);
         let button = Button::new();
         button.push_child(&icon);
-        button.set_accessibility_name("Play");
+        button.set_accessibility_label("Play");
         let video = owner.clone();
         button.add_click_listener(move |_| {
             if let Some(video) = video.upgrade() {
@@ -255,35 +257,19 @@ impl Controls {
         track.set_thumb_color(Brush::Color(Color::WHITE));
         track.set_width(Unit::Px(100.0));
         track.set_flex_grow(1.0);
-        track.set_min(0.0);
-        track.set_max(1.0);
         track.set_step(0.1);
-        track.set_accessibility_name("Seek");
+        track.set_accessibility_label("Video time scrubber");
+        track.set_accessibility_value_text_formatter(super::slider::seek_value_text);
+        track.set_media_duration(0.0);
         let video = owner.clone();
         track.add_slider_value_changed_listener(move |event| {
             if let Some(video) = video.upgrade() {
                 video.borrow_mut().seek(event.value);
             }
         });
-        let video = owner.clone();
-        track.add_keyboard_input_listener(move |key| {
-            if matches!(
-                key.key,
-                Key::Named(
-                    NamedKey::ArrowLeft
-                        | NamedKey::ArrowRight
-                        | NamedKey::ArrowUp
-                        | NamedKey::ArrowDown
-                        | NamedKey::Home
-                        | NamedKey::End
-                )
-            ) && let Some(video) = video.upgrade()
-            {
-                video.borrow_mut().handle_shortcut(key);
-            }
-        });
 
         let time = Text::new("0:00 / 0:00");
+        time.set_accessibility_hidden(true);
         time.set_color(Color::WHITE);
         time.set_selectable(false);
 
@@ -294,7 +280,7 @@ impl Controls {
         volume.set_max(1.0);
         volume.set_step(0.01);
         volume.set_value(1.0);
-        volume.set_accessibility_name("Volume");
+        volume.set_accessibility_label("Volume");
         let video = owner.clone();
         volume.add_slider_value_changed_listener(move |event| {
             if let Some(video) = video.upgrade() {
@@ -312,7 +298,7 @@ impl Controls {
 
         let fullscreen = Button::new();
         fullscreen.push_child(control_icon(FULLSCREEN));
-        fullscreen.set_accessibility_name("Toggle fullscreen");
+        fullscreen.set_accessibility_label("Toggle fullscreen");
         let video = owner.clone();
         fullscreen.add_click_listener(move |_| {
             if let Some(video) = video.upgrade() {
@@ -340,6 +326,7 @@ impl Controls {
 
 fn control_icon(id: ResourceId) -> TinyVg {
     let icon = TinyVg::new(id);
+    icon.set_decorative(true);
     icon.set_color(Color::WHITE);
     icon.set_width(Unit::Px(16.0));
     icon.set_height(Unit::Px(16.0));
@@ -352,6 +339,7 @@ impl VideoInner {
         if let VideoSource::Url(url) = &self.source {
             let url = ResourceId::Url(url.clone());
             let owner = self.me.clone();
+            self.controls.time.set_accessibility_hidden(false);
             self.controls.time.set_text("Loading…");
             RetGuiRuntime::spawn_local(async move {
                 let result = download_video(url).await;
@@ -366,6 +354,7 @@ impl VideoInner {
                         player.volume(video.controls.volume.get_value());
                         video.source = source;
                         video.player = Some(player);
+                        video.controls.time.set_accessibility_hidden(true);
                         video.controls.time.set_text("0:00 / 0:00");
                         if video.playing {
                             video.set_playing(true);
@@ -460,6 +449,10 @@ impl VideoInner {
         }
         let seconds = seconds.clamp(0.0, self.duration);
         player.seek(seconds);
+        // Keyboard shortcuts can also seek without going through the slider.
+        if self.controls.track.get_value() != seconds {
+            self.controls.track.set_value(seconds);
+        }
         self.seek_target = Some(seconds);
         self.show_thumbnail = false;
         self.request_window_redraw();
@@ -514,6 +507,7 @@ impl VideoInner {
     fn attach_controls(&mut self) {
         self.sync_controls_visibility();
         if self.error.is_some() {
+            self.controls.time.set_accessibility_hidden(false);
             self.controls.time.set_text("Video unavailable");
         }
         let bar = self.controls.bar.as_dyn_element();
@@ -604,6 +598,7 @@ impl VideoInner {
             self.request_window_redraw();
         }
         if playing && self.error.take().is_some() {
+            self.controls.time.set_accessibility_hidden(true);
             self.controls.time.set_text(&format!(
                 "{} / {}",
                 time_label(self.position),
@@ -638,7 +633,7 @@ impl VideoInner {
             self.playing = playing;
             self.controls
                 .button
-                .set_accessibility_name(if playing { "Pause" } else { "Play" });
+                .set_accessibility_label(if playing { "Pause" } else { "Play" });
             self.controls.icon.set_resource_id(if playing { PAUSE } else { PLAY });
         }
     }
@@ -660,10 +655,10 @@ impl VideoInner {
             self.seek_target = None;
         }
         let duration = finite_time(state.duration);
-        let position = finite_time(state.position);
+        let position = self.seek_target.unwrap_or_else(|| finite_time(state.position));
         let duration_changed = duration != self.duration;
         if duration_changed {
-            self.controls.track.set_max(duration.max(0.001));
+            self.controls.track.set_media_duration(duration);
         }
         if duration_changed || position as u64 != self.position as u64 {
             self.controls
@@ -671,10 +666,7 @@ impl VideoInner {
                 .set_text(&format!("{} / {}", time_label(position), time_label(duration)));
         }
         if (position - self.position).abs() >= 0.05 || !state.playing {
-            let value = position.min(duration);
-            if self.controls.track.get_value() != value {
-                self.controls.track.set_value(value);
-            }
+            self.controls.track.set_playback_position(position);
             self.position = position;
         }
         self.duration = duration;
@@ -687,6 +679,7 @@ impl VideoInner {
 
     fn show_error(&mut self, error: String) {
         self.error = Some(error);
+        self.controls.time.set_accessibility_hidden(false);
         self.controls.time.set_text("Video unavailable");
         self.show_playing(false);
         self.request_window_redraw();
@@ -890,13 +883,4 @@ async fn download_video(url: ResourceId) -> Result<tempfile::TempPath, String> {
 
 fn finite_time(time: f64) -> f64 {
     if time.is_finite() { time.max(0.0) } else { 0.0 }
-}
-
-fn time_label(time: f64) -> String {
-    let seconds = time as u64;
-    if seconds >= 3600 {
-        format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
-    } else {
-        format!("{}:{:02}", seconds / 60, seconds % 60)
-    }
 }

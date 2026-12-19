@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use issho::{AccessEvent, IsshoError, Role};
+use issho::{AccessEvent, IsshoError, Role, SelectionData};
 
 use retgui_renderer::RenderList;
 
@@ -130,12 +130,22 @@ impl ElementInternals for ButtonInner {
     }
 
     fn on_access_event(&mut self, event: AccessEvent) -> Result<(), IsshoError> {
-        if let AccessEvent::Invoke = event {
-            let target = self
-                .element_data
-                .me
-                .upgrade()
-                .expect("button was detached while handling its invoke action");
+        let data = &self.element_data;
+        let key = data.access_key.expect("button has no accessibility node");
+        let node = data
+            .access_tree
+            .get_node(key)
+            .ok_or(IsshoError::MissingAccessNode(key))?;
+        let activate = match event {
+            AccessEvent::Invoke => true,
+            AccessEvent::Select | AccessEvent::AddToSelection => matches!(
+                node.selection_data(),
+                Some(SelectionData::SelectionGroupItem(item)) if !item.is_selected
+            ),
+            _ => false,
+        };
+        if node.enabled() && activate {
+            let target = data.me.upgrade().ok_or(IsshoError::MissingAccessNode(key))?;
             queue_event(EventKind::Click(ClickEvent::new(
                 DynElement::new(target),
                 ClickTrigger::Accessibility,

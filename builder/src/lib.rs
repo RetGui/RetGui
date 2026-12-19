@@ -3,11 +3,17 @@ pub use component::{Component, IntoElement};
 pub use constructors::audio;
 #[cfg(feature = "code_highlighting")]
 pub use constructors::code_editor;
-pub use constructors::{button, calendar, checkbox, checkbox_group, collapsible, collapsible_title, container, dropdown, image, radio, radio_group, slider, text, text_area, text_input, tiny_vg, window};
+pub use constructors::{
+    button, calendar, checkbox, checkbox_group, collapsible, collapsible_title, container, dropdown, h1, h2, h3, h4,
+    h5, h6, image, radio, radio_group, slider, text, text_area, text_input, tiny_vg, window,
+};
 pub use element::ElementBuilder;
 #[cfg(feature = "audio")]
 pub use elements::AudioBuilder;
-pub use elements::{CalendarBuilder, CollapsibleBuilder, DropdownBuilder, ImageBuilder, RadioBuilder, SliderBuilder, TextAreaBuilder, TextBuilder, TextInputBuilder, TinyVgBuilder};
+pub use elements::{
+    CalendarBuilder, CollapsibleBuilder, DropdownBuilder, ImageBuilder, RadioBuilder, SliderBuilder, TextAreaBuilder,
+    TextBuilder, TextInputBuilder, TinyVgBuilder,
+};
 
 use retgui::elements::Element;
 

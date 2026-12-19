@@ -17,12 +17,12 @@ use retgui::style::{
     Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction,
 };
 use retgui::{
-    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, auto, fit_content, max_content, pct,
+    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, Role, auto, fit_content, max_content, pct,
     px, retgui_main, rgb, rgba,
 };
 
 use retgui_builder::{
-    CalendarBuilder, CollapsibleBuilder, DropdownBuilder, ElementBuilder, RadioBuilder, SliderBuilder, TextBuilder,
+    CalendarBuilder, CollapsibleBuilder, DropdownBuilder, ElementBuilder, ImageBuilder, RadioBuilder, SliderBuilder, TextBuilder,
 };
 
 use serde::Deserialize;
@@ -52,14 +52,12 @@ pub fn video() -> retgui::elements::Video {
         "big-buck-bunny-thumbnail.jpg"
     ))));
     video.set_frame_rate(Some(24.0));
+    video.set_accessibility_label("Big Buck Bunny video player");
     video
 }
 
 pub fn title(str: &str) -> Text {
-    Text::new(str)
-        .font_weight(FontWeight::BOLD)
-        .font_size(20.0)
-        .margin(px(0.0), px(0.0), px(5.0), px(0.0))
+    Text::h1(str).margin(px(0.0), px(0.0), px(5.0), px(0.0))
 }
 
 pub fn animations() -> Text {
@@ -80,24 +78,26 @@ pub fn animations() -> Text {
         .push(KeyFrame::new(50.0).push(StyleVariant::TextBrush(Brush::Gradient(end))))
         .push(KeyFrame::new(100.0).push(StyleVariant::TextBrush(Brush::Gradient(start))));
 
-    Text::new("Animations")
-        .font_size(64.0)
-        .font_weight(FontWeight::BOLD)
-        .animations(vec![animation])
+    Text::h1("Animations").font_size(64.0).animations(vec![animation])
 }
 
 pub fn text_input() -> Container {
     let container = Container::new();
+    let editable = Text::new("Editable text").margin_vertical(px(6.0));
+    let single_line = Text::new("TextInput (single line)").margin_vertical(px(6.0));
+    let multiline = Text::new("TextArea (multiline)").margin_vertical(px(6.0));
 
     let text_area = TextArea::new("An element for text input")
+        .accessibility_labelled_by(&editable)
         .width(px(200.0))
         .height(px(200.0));
     let sample = "First line\nSecond line\nThird line";
-    let submitted_text = Text::new("Press Enter to show the text here.");
+    let submitted_text = Text::new("Press Enter to show the text here.").accessibility_role(Role::Status);
 
     container
         .display(Display::Block)
         .push(title("Text Input"))
+        .push(editable)
         .push(text_area.clone())
         .push(
             Button::new()
@@ -109,15 +109,21 @@ pub fn text_input() -> Container {
                     text_area.set_text("foo");
                 }),
         )
-        .push(Text::new("TextInput (single line)").margin_vertical(px(6.0)))
-        .push(TextInput::new(sample).width(px(200.0)).on_text_input_submitted({
-            let submitted_text = submitted_text.clone();
-            move |event| submitted_text.set_text(&event.value)
-        }))
+        .push(&single_line)
+        .push(
+            TextInput::new(sample)
+                .accessibility_labelled_by(&single_line)
+                .width(px(200.0))
+                .on_text_input_submitted({
+                    let submitted_text = submitted_text.clone();
+                    move |event| submitted_text.set_text(&event.value)
+                }),
+        )
         .push(submitted_text)
-        .push(Text::new("TextArea (multiline)").margin_vertical(px(6.0)))
+        .push(&multiline)
         .push(
             TextArea::new(sample)
+                .accessibility_labelled_by(&multiline)
                 .width(px(200.0))
                 .height(px(96.0))
                 .overflow_y(Overflow::Scroll),
@@ -180,6 +186,7 @@ pub fn variable_fonts() -> Container {
     let preview_for_slider = preview.clone();
     let label_for_slider = weight_label.clone();
     let weight = Slider::new(20.0)
+        .accessibility_label("Weight")
         .min(100.0)
         .max(900.0)
         .step(1.0)
@@ -210,6 +217,7 @@ pub fn tinyvg() -> Container {
     let container = Container::new();
 
     let tinyvg = TinyVg::new(ResourceId::StaticBytes(include_bytes!("tiger.tvg")))
+        .accessibility_label("An orange and black tiger with bright green eyes bares its long fangs.")
         .width(px(250.0))
         .height(px(250.0));
 
@@ -219,7 +227,8 @@ pub fn tinyvg() -> Container {
 pub fn images() -> Container {
     let container = Container::new();
 
-    let image = Image::new(ResourceId::Url("https://picsum.photos/300/200".to_string()))
+    let image = Image::new(ResourceId::StaticBytes(include_bytes!("assets/fjord.jpg")))
+        .accessibility_label("A deep blue fjord winds between steep cliffs. Hikers gather on a rocky ledge in the foreground.")
         .width(px(300.0))
         .height(px(200.0));
 
@@ -275,6 +284,7 @@ fn weather_description(code: u8) -> &'static str {
 
 pub fn async_weather() -> Container {
     let status = Text::new("Click the button for the current conditions.")
+        .accessibility_role(Role::Status)
         .width(fit_content())
         .max_width(px(280.0))
         .font_size(14.0);
@@ -344,18 +354,24 @@ pub fn gradient() -> Container {
     ]);
 
     let linear_box = Container::new()
+        .accessibility_role(Role::Image)
+        .accessibility_label("Linear gradient from purple through blue to red")
         .width(px(140.0))
         .height(px(90.0))
         .border_radius_all((8.0, 8.0))
         .background_gradient(linear.clone());
 
     let radial_box = Container::new()
+        .accessibility_role(Role::Image)
+        .accessibility_label("Radial gradient from yellow through orange to purple")
         .width(px(140.0))
         .height(px(90.0))
         .border_radius_all((8.0, 8.0))
         .background_gradient(radial);
 
     let sweep_box = Container::new()
+        .accessibility_role(Role::Image)
+        .accessibility_label("Sweep gradient with red, green and blue around a central point")
         .width(px(140.0))
         .height(px(90.0))
         .border_radius_all((8.0, 8.0))
@@ -388,6 +404,8 @@ pub fn box_shadows() -> Container {
     let container = Container::new();
 
     let dropshadow_box = Container::new()
+        .accessibility_role(Role::Image)
+        .accessibility_label("Red rounded rectangle with two soft drop shadows and a light inset shadow")
         .box_shadows(vec![
             BoxShadow::new(false, 0.0, 2.0, 4.0, 0.0, rgba(0, 0, 0, 64)),
             BoxShadow::new(false, 0.0, 8.0, 16.0, 0.0, rgba(0, 0, 0, 76)),
@@ -405,10 +423,10 @@ pub fn box_shadows() -> Container {
 }
 
 pub fn overlay() -> Container {
-    let status = Text::new("Click where the cards overlap");
+    let status = Text::new("Click where the cards overlap").accessibility_role(Role::Status);
 
     let overlay_status = status.clone();
-    let floating_card = Container::new()
+    let floating_card = Button::new()
         .overlay(true)
         .position(Position::Absolute)
         .inset(px(20.0), auto(), auto(), px(20.0))
@@ -423,7 +441,7 @@ pub fn overlay() -> Container {
         });
 
     let normal_status = status.clone();
-    let normal_card = Container::new()
+    let normal_card = Button::new()
         .position(Position::Absolute)
         .inset(px(65.0), auto(), auto(), px(90.0))
         .width(px(120.0))
@@ -481,10 +499,18 @@ pub fn multiple_windows() -> Container {
 pub fn sliders() -> Container {
     let container = Container::new();
 
-    let slider_1 = Slider::new(20.0).value(70.0).width(px(100.0)).height(px(10.0));
+    let horizontal = Text::new("Horizontal");
+    let olive = Text::new("Olive track");
+    let vertical = Text::new("Vertical");
+    let slider_1 = Slider::new(20.0)
+        .accessibility_labelled_by(&horizontal)
+        .value(70.0)
+        .width(px(100.0))
+        .height(px(10.0));
 
     let br = (0.0, 0.0);
     let slider_2 = Slider::new(14.0)
+        .accessibility_labelled_by(&olive)
         .value(20.0)
         .width(px(100.0))
         .height(px(10.0))
@@ -493,6 +519,7 @@ pub fn sliders() -> Container {
         .thumb_border_radius(br, br, br, br);
 
     let slider_3 = Slider::new(20.0)
+        .accessibility_labelled_by(&vertical)
         .value(70.0)
         .width(px(10.0))
         .height(px(100.0))
@@ -503,8 +530,11 @@ pub fn sliders() -> Container {
         .flex_direction(FlexDirection::Column)
         .row_gap(px(15.0))
         .push(title("Sliders"))
+        .push(horizontal)
         .push(slider_1)
+        .push(olive)
         .push(slider_2)
+        .push(vertical)
         .push(slider_3)
 }
 
@@ -529,7 +559,7 @@ fn packing_list() -> Collapsible {
         .color(rgb(18, 85, 155))
         .selectable(false);
     let title = CollapsibleTitle::new()
-        .accessibility_name("Show packing list")
+        .accessibility_label("Show packing list")
         .display(Display::Flex)
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::SpaceBetween)
@@ -562,7 +592,7 @@ fn packing_list() -> Collapsible {
             if event.target() == event.current_target() {
                 let opening = !event.collapsed();
                 action.set_text(if opening { "Hide" } else { "Show" });
-                title.set_accessibility_name(if opening {
+                title.set_accessibility_label(if opening {
                     "Hide packing list"
                 } else {
                     "Show packing list"
@@ -616,7 +646,7 @@ fn folder(name: &'static str, expanded: bool, children: Container) -> Collapsibl
         .flex_direction(FlexDirection::Column)
         .push(
             CollapsibleTitle::new()
-                .accessibility_name(&action(expanded))
+                .accessibility_label(&action(expanded))
                 .display(Display::Flex)
                 .align_items(AlignItems::Center)
                 .column_gap(px(6))
@@ -648,7 +678,7 @@ fn folder(name: &'static str, expanded: bool, children: Container) -> Collapsibl
                 let opening = !event.collapsed();
                 expand_icon.set_text(indicator(opening));
                 if let Ok(title) = expand_icon.get_parent() {
-                    title.set_accessibility_name(&action(opening));
+                    title.set_accessibility_label(&action(opening));
                 }
             }
         })
@@ -658,6 +688,8 @@ pub fn scrollable() -> Container {
     let container = Container::new();
 
     let scrollable_container = Container::new()
+        .accessibility_role(Role::Region)
+        .accessibility_label("Scrollable text")
         .display(Display::Block)
         .overflow_y(Overflow::Scroll) // Enable vertical scrolling.
         .width(px(200.0))
@@ -695,6 +727,7 @@ pub fn radio_buttons() -> Container {
     let green = Image::new(ResourceId::Url(
         "https://www.iconsdb.com/icons/preview/green/square-xxl.png".to_string(),
     ))
+    .decorative(true)
     .border_width_all(px(1))
     .border_color_all(rgba(0, 0, 0, 0));
     Container::new()
@@ -751,7 +784,7 @@ pub fn audio() -> Audio {
     let path = "examples/gallery/assets/1-11. Mice on Venus.mp3";
     #[cfg(not(target_arch = "wasm32"))]
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/1-11. Mice on Venus.mp3");
-    Audio::new(Path::new(path))
+    Audio::new(Path::new(path)).accessibility_label("Mice on Venus audio player")
 }
 
 struct GalleryExample {
@@ -878,6 +911,8 @@ fn navigation_button(label: &str, selected: bool) -> Button {
 
 fn sidebar() -> Container {
     Container::new()
+        .accessibility_role(Role::Navigation)
+        .accessibility_label("Examples")
         .display(Display::Flex)
         .flex_direction(FlexDirection::Column)
         .flex_shrink(0.0)
@@ -894,6 +929,7 @@ fn sidebar() -> Container {
 
 fn content_pane() -> Container {
     Container::new()
+        .accessibility_role(Role::Main)
         .display(Display::Flex)
         .flex_direction(FlexDirection::Column)
         .flex_grow(1.0)

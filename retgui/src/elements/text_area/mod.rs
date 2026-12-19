@@ -578,7 +578,7 @@ impl TextAreaInner {
         inner_mut.element_data.style = Self::get_default_style();
 
         {
-            inner_mut.element_data.set_accessibility_role(issho::Role::TextInput);
+            inner_mut.element_data.set_accessibility_role(issho::Role::TextArea);
             inner_mut.element_data.set_accessibility_enabled(true);
         }
         inner_mut.set_text(text);

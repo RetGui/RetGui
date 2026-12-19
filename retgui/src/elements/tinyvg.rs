@@ -135,6 +135,7 @@ impl TinyVg {
         });
         let layout_context = Some(LayoutContext::TinyVg(TinyVgContext::new(resource_id.clone())));
         inner.borrow_mut().element_data.create_layout_node(layout_context);
+        inner.borrow_mut().element_data.set_accessibility_role(issho::Role::Image);
 
         PENDING_RESOURCES.with_borrow_mut(|pending_resources| {
             pending_resources.push_back((resource_id, ResourceType::TinyVg));
@@ -154,8 +155,17 @@ impl TinyVg {
         });
         let layout_context = Some(LayoutContext::TinyVg(TinyVgContext::new(ResourceId::DUMMY)));
         inner.borrow_mut().element_data.create_layout_node(layout_context);
+        inner.borrow_mut().element_data.set_accessibility_role(issho::Role::Image);
 
         Self { inner }
+    }
+
+    pub fn set_decorative(&self, decorative: bool) {
+        self.set_accessibility_hidden(decorative);
+    }
+
+    pub fn is_decorative(&self) -> bool {
+        self.is_accessibility_hidden()
     }
 
     pub fn set_resource_id(&self, resource_id: ResourceId) {

@@ -587,7 +587,7 @@ impl WindowInternal {
             inner_mut.element_data.window = Some(Rc::downgrade(&inner));
             inner_mut.element_data.set_accessibility_role(issho::Role::Window);
             if let Some(title) = inner_mut.title.clone() {
-                inner_mut.element_data.set_accessibility_name(title);
+                inner_mut.element_data.set_accessibility_label(title);
             }
         }
 
@@ -1402,7 +1402,7 @@ fn collect_tab_navigation_elements(
         let (is_visible, is_keyboard_focusable, grandchildren) = {
             let child = child.borrow();
             (
-                child.is_visible(),
+                child.is_visible() && !child.element_data().accessibility_hidden,
                 child.is_keyboard_focusable(),
                 child.element_data().children.clone(),
             )

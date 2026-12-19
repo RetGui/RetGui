@@ -2,6 +2,8 @@ use std::rc::Rc;
 
 use retgui::Color;
 use retgui::Gradient;
+use retgui::LiveSetting;
+use retgui::Role;
 use retgui::elements::Element;
 use retgui::elements::{AsElement, ScrollOptions};
 use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
@@ -68,8 +70,43 @@ pub trait ElementBuilder: Sized {
         self
     }
 
-    fn accessibility_name(self, name: &str) -> Self {
-        self.element().set_accessibility_name(name);
+    fn accessibility_role(self, role: Role) -> Self {
+        self.element().set_accessibility_role(role);
+        self
+    }
+
+    fn accessibility_label(self, label: &str) -> Self {
+        self.element().set_accessibility_label(label);
+        self
+    }
+
+    fn accessibility_labelled_by(self, label: &impl AsElement) -> Self {
+        self.element().set_accessibility_labelled_by(label);
+        self
+    }
+
+    fn accessibility_labelled_by_many(self, labels: &[impl AsElement]) -> Self {
+        self.element().set_accessibility_labelled_by_many(labels);
+        self
+    }
+
+    fn accessibility_description(self, description: &str) -> Self {
+        self.element().set_accessibility_description(description);
+        self
+    }
+
+    fn accessibility_tooltip(self, tooltip: &str) -> Self {
+        self.element().set_accessibility_tooltip(tooltip);
+        self
+    }
+
+    fn accessibility_live(self, setting: LiveSetting) -> Self {
+        self.element().set_accessibility_live(setting);
+        self
+    }
+
+    fn accessibility_hidden(self, hidden: bool) -> Self {
+        self.element().set_accessibility_hidden(hidden);
         self
     }
 

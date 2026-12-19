@@ -3,7 +3,7 @@ use std::ops::Deref;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use issho::IsshoError;
+use issho::{IsshoError, SelectionData};
 
 use winit::window::Window;
 
@@ -40,14 +40,33 @@ thread_local! {
         tree.set_native_platform();
         let text_context = tree.text_context.clone();
         tree.set_on_access_event(move |tree, node_id, event| -> Result<(), IsshoError> {
-            let node = tree.get_node(node_id).ok_or(IsshoError::MissingAccessNode(node_id))?;
+            let mut node = tree.get_node(node_id).ok_or(IsshoError::MissingAccessNode(node_id))?;
+            if matches!(event, issho::AccessEvent::UnSelect) {
+                if !matches!(node.selection_data(), Some(SelectionData::SelectionGroupItem(item)) if item.is_selected) {
+                    return Ok(());
+                }
+                if let Some(owner) = std::iter::successors(tree.get_parent(node_id), |&key| tree.get_parent(key))
+                    .filter_map(|key| tree.get_node(key))
+                    .find(|node| matches!(node.selection_data(), Some(SelectionData::SelectionGroup(_))))
+                {
+                    node = owner;
+                }
+            }
             let target = node.context().ok_or(IsshoError::MissingAccessNode(node_id))?.clone();
             drop(node);
             let target = target.upgrade().ok_or(IsshoError::MissingAccessNode(node_id))?;
             {
                 let mut target = target.borrow_mut();
-                crate::elements::scrollable::handle_accessibility_scroll_event(&mut *target, &event);
-                target.on_access_event(event)?;
+                if matches!(event, issho::AccessEvent::Focus) {
+                    if !target.is_keyboard_focusable() || !target.is_visible() || tree.is_hidden(node_id) {
+                        return Ok(());
+                    }
+                    crate::elements::set_focus_outline_visible(true);
+                    target.focus();
+                } else {
+                    crate::elements::scrollable::handle_accessibility_scroll_event(&mut *target, &event);
+                    target.on_access_event(event)?;
+                }
             }
             let window = target
             .borrow()
@@ -68,6 +87,16 @@ thread_local! {
 
 pub(crate) fn access_tree() -> RetGuiAccessTree {
     ACCESS_TREE.with(Clone::clone)
+}
+
+// A named container is a group. ARIA prohibits naming a purely generic container.
+// https://www.w3.org/TR/wai-aria-1.2/#namefromprohibited
+pub(crate) fn prepare_label_target(tree: &RetGuiAccessTree, key: issho::AccessKey) {
+    if let Some(mut node) = tree.get_node_mut(key)
+        && node.role() == issho::Role::GenericContainer
+    {
+        node.set_role(issho::Role::Group);
+    }
 }
 
 pub(crate) fn set_subtree_context(
@@ -187,18 +216,18 @@ mod tests {
     #[test]
     fn accessibility_label_updates_the_retained_name() {
         let button = Button::new();
-        button.set_accessibility_name("Save changes");
+        button.set_accessibility_label("Save changes");
         let (tree, key) = {
             let button = button.inner.borrow();
             let data = button.element_data();
             (data.access_tree.clone(), data.access_key.unwrap())
         };
 
-        assert_eq!(tree.get_node(key).unwrap().name(), "Save changes");
+        assert_eq!(tree.get_node(key).unwrap().label(), "Save changes");
 
-        button.set_accessibility_name("Submit");
+        button.set_accessibility_label("Submit");
 
-        assert_eq!(tree.get_node(key).unwrap().name(), "Submit");
+        assert_eq!(tree.get_node(key).unwrap().label(), "Submit");
     }
 
     #[test]
@@ -207,7 +236,7 @@ mod tests {
         let detached_key = text.inner.borrow().element_data().access_key.unwrap();
         let detached_tree = text.inner.borrow().element_data().access_tree.clone();
         assert!(detached_tree.contains_node(detached_key));
-        assert_eq!(detached_tree.get_node(detached_key).unwrap().name(), "before");
+        assert_eq!(detached_tree.get_node(detached_key).unwrap().text_content(), "before");
 
         let window = Window::new("Accessibility test");
         window.inner.borrow_mut().push(DynElement::new(text.inner.clone()));
@@ -215,11 +244,11 @@ mod tests {
         let node = text.inner.borrow().element_data().access_key.unwrap();
         assert_eq!(node, detached_key);
         let tree = window.inner.borrow().access_tree.clone();
-        assert_eq!(tree.get_node(node).unwrap().name(), "before");
+        assert_eq!(tree.get_node(node).unwrap().text_content(), "before");
 
         text.inner.borrow_mut().set_text("after");
 
-        assert_eq!(tree.get_node(node).unwrap().name(), "after");
+        assert_eq!(tree.get_node(node).unwrap().text_content(), "after");
     }
 
     #[test]
@@ -266,7 +295,7 @@ mod tests {
         let tree = text.inner.borrow().element_data().access_tree.clone();
 
         assert_ne!(clone_key, original_key);
-        assert_eq!(tree.get_node(clone_key).unwrap().name(), "clone me");
+        assert_eq!(tree.get_node(clone_key).unwrap().text_content(), "clone me");
     }
 
     #[test]
@@ -291,7 +320,7 @@ mod tests {
             .inner
             .borrow_mut()
             .element_data_mut()
-            .set_accessibility_name("container");
+            .set_accessibility_label("container");
 
         assert_eq!(tree.get_node(key).unwrap().bounding_rect(), bounds);
     }

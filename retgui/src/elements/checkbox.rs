@@ -238,7 +238,7 @@ impl Checkbox {
         });
         {
             inner_mut.element_data.set_accessibility_role(issho::Role::CheckBox);
-            inner_mut.element_data.set_accessibility_name(label.to_string());
+            inner_mut.element_data.set_accessibility_label(label.to_string());
             inner_mut.element_data.set_accessibility_checked(checked);
         }
 

@@ -73,6 +73,10 @@ impl crate::elements::ElementData for CodeEditorInner {
 }
 
 impl ElementInternals for CodeEditorInner {
+    fn accessibility_label_target(&self) -> Option<issho::AccessKey> {
+        self.element_data.children.first()?.borrow().accessibility_label_target()
+    }
+
     fn deep_clone(&self) -> DynElement {
         DynElement::new(clone_element::<Self, _>(self, |_, _| None))
     }

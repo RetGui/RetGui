@@ -63,7 +63,11 @@ pub trait ElementInternals: ElementData + Any + Drop {
         let data = self.element_data();
         data.access_key
             .and_then(|key| data.access_tree.get_node(key))
-            .is_some_and(|node| node.enabled() && node.role().is_keyboard_focusable())
+            .is_some_and(|node| node.enabled() && node.is_keyboard_focusable())
+    }
+
+    fn accessibility_label_target(&self) -> Option<issho::AccessKey> {
+        self.element_data().access_key
     }
 
     /// A helper to draw all children.
@@ -828,7 +832,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
     fn update_accessibility_visibility(&self) {
         let data = self.element_data();
         if let Some(key) = data.access_key {
-            data.access_tree.set_hidden(key, !self.is_visible());
+            data.access_tree.set_hidden(key, data.accessibility_hidden || !self.is_visible());
         }
     }
 

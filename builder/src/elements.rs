@@ -9,6 +9,11 @@ use crate::{ElementBuilder, IntoElement};
 use crate::component::event_handler;
 
 pub trait TextBuilder: ElementBuilder<Element = Text> {
+    fn heading_level(self, level: u8) -> Self {
+        self.element().set_heading_level(level);
+        self
+    }
+
     /// Set whether the text is selectable.
     fn selectable(self, selectable: bool) -> Self {
         self.element().set_selectable(selectable);
@@ -55,6 +60,11 @@ pub trait TextInputBuilder: ElementBuilder<Element = TextInput> {
 impl<B: ElementBuilder<Element = TextInput>> TextInputBuilder for B {}
 
 pub trait SliderBuilder: ElementBuilder<Element = Slider> {
+    fn accessibility_value_text_formatter(self, formatter: fn(f64, f64) -> String) -> Self {
+        self.element().set_accessibility_value_text_formatter(formatter);
+        self
+    }
+
     fn value(self, value: f64) -> Self {
         self.element().set_value(value);
         self
@@ -103,6 +113,11 @@ pub trait SliderBuilder: ElementBuilder<Element = Slider> {
 impl<B: ElementBuilder<Element = Slider>> SliderBuilder for B {}
 
 pub trait ImageBuilder: ElementBuilder<Element = Image> {
+    fn decorative(self, decorative: bool) -> Self {
+        self.element().set_decorative(decorative);
+        self
+    }
+
     fn resource_id(self, resource_id: ResourceId) -> Self {
         self.element().set_resource(resource_id);
         self
@@ -111,6 +126,11 @@ pub trait ImageBuilder: ElementBuilder<Element = Image> {
 impl<B: ElementBuilder<Element = Image>> ImageBuilder for B {}
 
 pub trait TinyVgBuilder: ElementBuilder<Element = TinyVg> {
+    fn decorative(self, decorative: bool) -> Self {
+        self.element().set_decorative(decorative);
+        self
+    }
+
     fn resource_id(self, resource_id: ResourceId) -> Self {
         self.element().set_resource_id(resource_id);
         self

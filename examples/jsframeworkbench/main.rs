@@ -35,7 +35,7 @@ impl Row {
         let label_text = Text::new(&label).font_size(14.0).color(link).selectable(false);
         let select = Button::new()
             .id(&format!("select-{id}"))
-            .accessibility_name(&format!("Select row {id}"))
+            .accessibility_label(&format!("Select row {id}"))
             .display(Display::Block)
             .width(pct(100.0 / 3.0))
             .min_width(px(100))
@@ -43,7 +43,7 @@ impl Row {
             .push(label_text.clone());
         let remove = Button::new()
             .id(&format!("remove-{id}"))
-            .accessibility_name(&format!("Remove row {id}"))
+            .accessibility_label(&format!("Remove row {id}"))
             .width(pct(100.0 / 12.0))
             .min_width(px(32))
             .padding_all(px(8))
@@ -295,7 +295,7 @@ fn build_buttons() -> Container {
     let control = |id: &str, label: &str, message: Message| {
         let button = Button::new()
             .id(id)
-            .accessibility_name(label)
+            .accessibility_label(label)
             .width(pct(100))
             .min_height(px(34))
             .align_items(AlignItems::Center)

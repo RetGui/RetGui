@@ -1,6 +1,7 @@
 //! A retained GUI.
 
 pub use image;
+pub use issho::{LiveSetting, Role};
 
 pub use retgui_primitives::brush::Brush;
 pub use retgui_primitives::{

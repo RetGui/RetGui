@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
+use issho::{Role, SelectionData, SelectionGroup, SelectionGroupItem};
 use jiff::civil::Date;
 
 use retgui_calendar::sys_locale::get_locale_or_default;
@@ -191,6 +192,13 @@ impl ElementInternals for CalendarInner {
     fn push(&mut self, child: DynElement) {
         push_child_to_element(self, child.inner);
     }
+
+    fn on_access_event(&mut self, event: issho::AccessEvent) -> Result<(), issho::IsshoError> {
+        if matches!(event, issho::AccessEvent::UnSelect) {
+            self.select_date(None);
+        }
+        Ok(())
+    }
 }
 
 impl Calendar {
@@ -222,9 +230,15 @@ impl Calendar {
             })
         });
         let mut inner_mut = inner.borrow_mut();
+        inner_mut.element_data.set_accessibility_role(Role::Calendar);
+        inner_mut
+            .element_data
+            .set_accessibility_selection_data(Some(SelectionData::SelectionGroup(SelectionGroup::default())));
         let week_grid = inner_mut.week_grid.clone();
         week_grid.set_display(Display::Flex);
         week_grid.set_flex_direction(FlexDirection::Column);
+        inner_mut.year_dropdown.set_accessibility_label("Year");
+        inner_mut.month_dropdown.set_accessibility_label("Month");
         inner_mut.year_dropdown.set_width(px(100));
         inner_mut.month_dropdown.set_width(px(100));
         inner_mut.setup_years();
@@ -233,11 +247,13 @@ impl Calendar {
         inner_mut.element_data.create_layout_node(None);
 
         let day_header = inner_mut.day_header.clone();
+        day_header.set_accessibility_role(Role::Row);
         let mut current_header_day = inner_mut.first_day;
         for _ in 0..COLUMNS {
             let day = Text::new(day_abbreviation(&inner_mut.locale, current_header_day).as_str());
             day.set_selectable(false);
             let cell = Container::new();
+            cell.set_accessibility_role(Role::ColumnHeader);
             cell.set_display(Display::Flex);
             cell.set_justify_content(JustifyContent::Center);
             cell.set_align_items(AlignItems::Center);
@@ -249,12 +265,14 @@ impl Calendar {
         }
         for _ in 0..ROWS {
             let week = Container::new();
+            week.set_accessibility_role(Role::Row);
             week.set_display(Display::Flex);
             week.set_flex_direction(FlexDirection::Row);
             for _ in 0..COLUMNS {
                 let day_text = Text::new("");
                 day_text.set_selectable(false);
                 let day = Button::new();
+                day.set_accessibility_role(Role::GridCell);
                 day.set_display(Display::Flex);
                 day.set_border_radius_all((4.0, 4.0));
                 day.set_border_width_all(px(2));
@@ -422,8 +440,12 @@ impl CalendarInner {
                 crate::Color::TRANSPARENT
             });
             cell.with_mut(|element| {
-                element.element_data_mut().set_accessibility_name(label);
-                element.element_data_mut().set_accessibility_enabled(
+                let data = element.element_data_mut();
+                data.set_accessibility_selection_data(Some(SelectionData::SelectionGroupItem(SelectionGroupItem {
+                    is_selected: selected,
+                })));
+                data.set_accessibility_label(label);
+                data.set_accessibility_enabled(
                     (self.start_year..=self.end_year).contains(&start_date.year().extended_year()),
                 );
             });
@@ -457,7 +479,11 @@ impl CalendarInner {
             label.push_str(", selected");
         }
         cell.with_mut(|element| {
-            element.element_data_mut().set_accessibility_name(label);
+            let data = element.element_data_mut();
+            data.set_accessibility_selection_data(Some(SelectionData::SelectionGroupItem(SelectionGroupItem {
+                is_selected: selected,
+            })));
+            data.set_accessibility_label(label);
         });
     }
 

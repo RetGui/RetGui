@@ -290,7 +290,7 @@ impl Radio {
         });
         {
             inner_mut.element_data.set_accessibility_role(issho::Role::RadioButton);
-            inner_mut.element_data.set_accessibility_name(label.to_string());
+            inner_mut.element_data.set_accessibility_label(label.to_string());
             if inner_mut.is_selected() {
                 inner_mut.selection.borrow_mut().selected = Some(inner_mut.element_data.me.clone());
             }

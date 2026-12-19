@@ -27,6 +27,7 @@ pub fn text() -> Container {
         .color(rgb(50, 50, 50))
         .push(
             TextArea::new(LOREM_IPSUM)
+                .accessibility_label("Sample text")
                 .overflow_y(Overflow::Scroll)
                 .width(Unit::Px(600.0))
                 .height(Unit::Px(600.0))

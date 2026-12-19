@@ -168,8 +168,8 @@ impl RadioGroup {
         let mut inner_mut = inner.borrow_mut();
         inner_mut.element_data.create_layout_node(None);
         {
-            inner_mut.element_data.set_accessibility_role(issho::Role::Group);
-            inner_mut.element_data.set_accessibility_name(label.to_string());
+            inner_mut.element_data.set_accessibility_role(issho::Role::RadioGroup);
+            inner_mut.element_data.set_accessibility_label(label.to_string());
             inner_mut
                 .element_data
                 .set_accessibility_selection_data(Some(SelectionData::SelectionGroup(SelectionGroup {

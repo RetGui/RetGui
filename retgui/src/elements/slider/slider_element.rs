@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
+use issho::{AccessEvent, IsshoError, RangeValue};
 use peniko::Color;
 
 use retgui_primitives::NonNegativeF32;
@@ -14,7 +15,7 @@ use retgui_renderer::RenderList;
 use retgui_resource_manager::ResourceManager;
 
 use winit::event::ElementState;
-use winit::keyboard::KeyCode;
+use winit::keyboard::{Key, NamedKey};
 
 use crate::app::queue_event;
 use crate::elements::element_data::ElementData;
@@ -25,6 +26,8 @@ use crate::layout::GummyTree;
 use crate::palette;
 use crate::style::Unit;
 use crate::text::text_context::TextContext;
+
+const PAGE_STEPS: i32 = 10;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub enum SliderDirection {
@@ -47,6 +50,7 @@ pub(crate) struct SliderInner {
     max: f64,
     direction: SliderDirection,
     value: f64,
+    value_text: Option<fn(f64, f64) -> String>,
     dragging: bool,
 
     // Thumb
@@ -72,6 +76,52 @@ impl Slider {
 
     pub fn get_value(&self) -> f64 {
         self.inner.borrow().get_value()
+    }
+
+    pub fn set_accessibility_value_text_formatter(&self, formatter: fn(f64, f64) -> String) {
+        let mut slider = self.inner.borrow_mut();
+        slider.value_text = Some(formatter);
+        slider.update_accessibility_range();
+    }
+
+    pub fn get_accessibility_value_text_formatter(&self) -> Option<fn(f64, f64) -> String> {
+        self.inner.borrow().value_text
+    }
+
+    pub fn clear_accessibility_value_text_formatter(&self) {
+        let mut slider = self.inner.borrow_mut();
+        slider.value_text = None;
+        slider.update_accessibility_range();
+    }
+
+    #[cfg(any(feature = "audio", feature = "video"))]
+    pub(crate) fn set_media_duration(&self, duration: f64) {
+        let mut slider = self.inner.borrow_mut();
+        let data = &slider.element_data;
+        if let Some(key) = data.access_key
+            && let Some(mut node) = data.access_tree.get_node_mut(key)
+        {
+            node.set_description(format!("Total time: {}", super::time_label(duration)));
+        }
+        slider.set_max(duration);
+    }
+
+    #[cfg(any(feature = "audio", feature = "video"))]
+    pub(crate) fn set_playback_position(&self, position: f64) {
+        let mut slider = self.inner.borrow_mut();
+        let position = position.clamp(slider.min, slider.max);
+        if !position.is_finite() || position == slider.value {
+            return;
+        }
+        slider.value = position;
+        let data = &slider.element_data;
+        if let Some(key) = data.access_key
+            && let Some(mut node) = data.access_tree.get_node_mut(key)
+        {
+            // Updating the retained node directly keeps playback ticks silent.
+            node.set_range_value_with_text(slider.range(), slider.formatted_value());
+        }
+        slider.request_window_redraw();
     }
 
     pub fn set_step(&self, value: f64) {
@@ -169,6 +219,7 @@ impl SliderInner {
                 max: 100.0,
                 direction: Default::default(),
                 value: 0.0,
+                value_text: None,
                 dragging: false,
                 thumb_size: thumb_size as f64,
                 thumb_background_brush: Brush::Color(Color::BLACK),
@@ -180,6 +231,7 @@ impl SliderInner {
 
         me.borrow_mut().element_data.create_layout_node(None);
         me.borrow_mut().element_data.set_accessibility_role(issho::Role::Slider);
+        me.borrow().update_accessibility_range();
 
         me.borrow_mut()
             .set_background_brush(Brush::Color(palette::css::LIGHT_GRAY));
@@ -213,13 +265,41 @@ impl SliderInner {
     }
 
     pub fn set_value(&mut self, value: f64) {
+        if value.is_nan() {
+            return;
+        }
         self.value = value.clamp(self.min, self.max);
+        // A bound can change without moving the thumb.
+        self.update_accessibility_range();
         self.request_window_redraw();
+    }
+
+    fn range(&self) -> RangeValue {
+        RangeValue {
+            value: self.value,
+            minimum: self.min,
+            maximum: self.max,
+            small_change: self.get_step(),
+            large_change: self.get_step() * f64::from(PAGE_STEPS),
+            read_only: false,
+        }
+    }
+
+    fn formatted_value(&self) -> Option<String> {
+        self.value_text.map(|format| format(self.value, self.max))
+    }
+
+    fn update_accessibility_range(&self) {
+        if let Some(key) = self.element_data.access_key {
+            self.element_data
+                .access_tree
+                .set_range_value_with_text(key, self.range(), self.formatted_value());
+        }
     }
 
     fn update_value_from_event(&mut self, value: f64) {
         let value = value.clamp(self.min, self.max);
-        if (value - self.value).abs() > f64::EPSILON {
+        if value.is_finite() && value != self.value {
             self.set_value(value);
             let target = self.element_data.me.upgrade().unwrap();
             queue_event(EventKind::SliderValueChanged(SliderValueChangedEvent::new(
@@ -235,7 +315,10 @@ impl SliderInner {
 
     /// Set the slider step value. Defaults to 1.
     pub fn set_step(&mut self, value: f64) {
-        self.step = value;
+        if value > 0.0 && (value * f64::from(PAGE_STEPS)).is_finite() {
+            self.step = value;
+            self.update_accessibility_range();
+        }
     }
 
     pub fn get_step(&self) -> f64 {
@@ -244,9 +327,11 @@ impl SliderInner {
 
     /// Set the minimum slider value. Defaults to 0.
     pub fn set_min(&mut self, min: f64) {
+        if !min.is_finite() {
+            return;
+        }
         self.min = min;
-        self.value = self.value.clamp(self.min, self.max);
-        self.request_window_redraw();
+        self.set_value(self.value);
     }
 
     pub fn get_min(&self) -> f64 {
@@ -255,9 +340,11 @@ impl SliderInner {
 
     /// Set the max slider value. Defaults to 100.
     pub fn set_max(&mut self, max: f64) {
+        if !max.is_finite() {
+            return;
+        }
         self.max = max;
-        self.value = self.value.clamp(self.min, self.max);
-        self.request_window_redraw();
+        self.set_value(self.value);
     }
 
     pub fn get_max(&self) -> f64 {
@@ -427,6 +514,15 @@ impl ElementInternals for SliderInner {
         render_list.push_hit_testable(self.element_data.internal_id, bounds.scale(scale_factor));
     }
 
+    fn on_access_event(&mut self, event: AccessEvent) -> Result<(), IsshoError> {
+        if let AccessEvent::SetRangeValue(value) = event
+            && (self.min..=self.max).contains(&value)
+        {
+            self.update_value_from_event(value);
+        }
+        Ok(())
+    }
+
     fn on_event(&mut self, event: &mut EventKind, _text_context: &mut TextContext) {
         match event {
             EventKind::KeyDown(key) | EventKind::KeyUp(key) => {
@@ -434,13 +530,15 @@ impl ElementInternals for SliderInner {
                     return;
                 }
 
-                let new_value = match key.code {
-                    KeyCode::ArrowUp | KeyCode::ArrowRight => Some(self.compute_step(1, self.value)),
-                    KeyCode::ArrowDown | KeyCode::ArrowLeft => Some(self.compute_step(-1, self.value)),
-                    KeyCode::Home => Some(self.min),
-                    KeyCode::End => Some(self.max),
-                    KeyCode::PageUp => Some(self.compute_step(10, self.value)),
-                    KeyCode::PageDown => Some(self.compute_step(-10, self.value)),
+                // Assistive input and the numeric keypad can send navigation
+                // keys without the corresponding physical arrow key code.
+                let new_value = match key.key {
+                    Key::Named(NamedKey::ArrowUp | NamedKey::ArrowRight) => Some(self.compute_step(1, self.value)),
+                    Key::Named(NamedKey::ArrowDown | NamedKey::ArrowLeft) => Some(self.compute_step(-1, self.value)),
+                    Key::Named(NamedKey::Home) => Some(self.min),
+                    Key::Named(NamedKey::End) => Some(self.max),
+                    Key::Named(NamedKey::PageUp) => Some(self.compute_step(PAGE_STEPS, self.value)),
+                    Key::Named(NamedKey::PageDown) => Some(self.compute_step(-PAGE_STEPS, self.value)),
                     _ => None,
                 };
 

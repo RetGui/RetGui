@@ -17,6 +17,7 @@ use rustc_hash::FxHashMap;
 
 use smol_str::{SmolStr, ToSmolStr};
 
+use crate::Role;
 use crate::elements::element_data::ElementData;
 use crate::elements::text_editor_state::parley_box_to_rect;
 use crate::elements::traits::clone_element;
@@ -24,13 +25,18 @@ use crate::elements::{AsElement, DynElement, Element, ElementInternals};
 use crate::events::{Event, EventKind, KeyboardEvent, PointerButton, PointerButtonEvent, PointerMovedEvent};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextContext, LayoutContext, TextHashKey};
-use crate::style::{TextAlign, TextStyle};
+use crate::style::{FontWeight, TextAlign, TextStyle};
 use crate::text::text_context::TextContext;
 use crate::text::text_render_data;
 use crate::text::text_render_data::TextRender;
 use winit::dpi;
 
 const MAX_CACHE_SIZE: usize = 16;
+
+pub(super) fn heading_font(level: u8) -> (f32, FontWeight) {
+    let sizes = [32.0, 24.0, 20.0, 18.0, 16.0, 14.0];
+    (sizes[usize::from(level) - 1], FontWeight::BOLD)
+}
 
 /// Displays plain selectable text.
 #[derive(Clone)]
@@ -295,7 +301,7 @@ impl Text {
         });
         let mut inner_mut = inner.borrow_mut();
 
-        inner_mut.element_data.set_accessibility_role(issho::Role::Label);
+        inner_mut.element_data.set_accessibility_role(Role::Label);
         let selectable = inner_mut.selectable;
         inner_mut.set_selectable(selectable);
 
@@ -307,6 +313,63 @@ impl Text {
 
         drop(inner_mut);
         Text { inner }
+    }
+
+    pub fn h1(text: &str) -> Self {
+        Self::heading(text, 1)
+    }
+
+    pub fn h2(text: &str) -> Self {
+        Self::heading(text, 2)
+    }
+
+    pub fn h3(text: &str) -> Self {
+        Self::heading(text, 3)
+    }
+
+    pub fn h4(text: &str) -> Self {
+        Self::heading(text, 4)
+    }
+
+    pub fn h5(text: &str) -> Self {
+        Self::heading(text, 5)
+    }
+
+    pub fn h6(text: &str) -> Self {
+        Self::heading(text, 6)
+    }
+
+    fn heading(text: &str, level: u8) -> Self {
+        let heading = Self::new(text);
+        heading.set_accessibility_role(Role::Heading);
+        heading.set_heading_level(level);
+        let (size, weight) = heading_font(level);
+        heading.set_font_size(size);
+        heading.set_font_weight(weight);
+        heading
+    }
+
+    pub fn set_accessibility_role(&self, role: Role) {
+        Element::set_accessibility_role(self, role);
+    }
+
+    pub fn set_heading_level(&self, level: u8) {
+        let text = self.inner.borrow();
+        let data = &text.element_data;
+        if let Some(key) = data.access_key
+            && let Some(mut node) = data.access_tree.get_node_mut(key)
+        {
+            node.set_heading_level(level);
+        }
+    }
+
+    pub fn get_heading_level(&self) -> u8 {
+        let text = self.inner.borrow();
+        let data = &text.element_data;
+        data.access_key
+            .and_then(|key| data.access_tree.get_node(key))
+            .map(|node| node.heading_level())
+            .unwrap_or_default()
     }
 
     /// Set whether the text is selectable.
@@ -370,7 +433,7 @@ impl TextInner {
         self.state.text = text;
         self.state.is_layout_dirty = true;
         self.mark_dirty();
-        self.element_data.set_accessibility_name(self.state.text.clone());
+        self.element_data.set_accessibility_text_content(self.state.text.clone());
     }
 
     /// Measure the size of the text given the current styles and layout constraints.
