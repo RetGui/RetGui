@@ -25,7 +25,7 @@ pub use crate::elements::codeeditor::CodeEditor;
 pub use crate::elements::collapsible::Collapsible;
 pub use crate::elements::collapsible::collapsible_title::CollapsibleTitle;
 pub use crate::elements::container::Container;
-pub use crate::elements::dropdown::Dropdown;
+pub use crate::elements::dropdown::{Dropdown, DropdownItem};
 pub use crate::elements::dyn_element::DynElement;
 pub use crate::elements::image::Image;
 #[cfg(feature = "markdown")]

@@ -58,11 +58,15 @@ thread_local! {
             {
                 let mut target = target.borrow_mut();
                 if matches!(event, issho::AccessEvent::Focus) {
-                    if !target.is_keyboard_focusable() || !target.is_visible() || tree.is_hidden(node_id) {
+                    if !target.is_visible() || tree.is_hidden(node_id) {
                         return Ok(());
                     }
                     crate::elements::set_focus_outline_visible(true);
-                    target.focus();
+                    if target.is_keyboard_focusable() {
+                        target.focus();
+                    } else {
+                        target.on_access_event(event)?;
+                    }
                 } else {
                     crate::elements::scrollable::handle_accessibility_scroll_event(&mut *target, &event);
                     target.on_access_event(event)?;

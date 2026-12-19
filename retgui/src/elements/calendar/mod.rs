@@ -19,7 +19,7 @@ use crate::elements::dropdown::DropdownInner;
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
 use crate::elements::traits::clone_element;
-use crate::elements::{AsElement, Button, Container, Dropdown, DynElement, Element, ElementInternals, Text, TextInner};
+use crate::elements::{AsElement, Button, Container, Dropdown, DropdownItem, DynElement, Element, ElementInternals, Text, TextInner};
 use crate::events::{CalendarDateSelectedEvent, Event, EventCallbackKind, EventKind, EventListenerOptions};
 use crate::layout::GummyTree;
 use crate::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
@@ -511,7 +511,7 @@ impl CalendarInner {
         for year in self.start_year..=self.end_year {
             let label = Text::new(&year_name(&self.locale, year));
             label.set_selectable(false);
-            dropdown.push_child(label);
+            dropdown.push_child(DropdownItem::new(label));
             dropdown.set_font_size(20.0);
             if year == self.focus_year {
                 Self::select_dropdown(dropdown, (year - self.start_year) as usize);
@@ -525,7 +525,7 @@ impl CalendarInner {
         for month in 0..12 {
             let label = Text::new(&month_name(&self.locale, Month::new(month + 1), self.focus_year));
             label.set_selectable(false);
-            dropdown.push_child(label);
+            dropdown.push_child(DropdownItem::new(label));
             dropdown.set_font_size(20.0);
             if month + 1 == self.focus_month {
                 Self::select_dropdown(dropdown, month as usize);

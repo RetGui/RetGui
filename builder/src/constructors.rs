@@ -6,7 +6,7 @@ use retgui::ResourceId;
 use retgui::elements::Audio;
 #[cfg(feature = "code_highlighting")]
 use retgui::elements::CodeEditor;
-use retgui::elements::{Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window};
+use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window};
 
 use crate::Builder;
 
@@ -40,6 +40,10 @@ pub fn container() -> Builder<Container> {
 
 pub fn dropdown() -> Builder<Dropdown> {
     Builder::new(Dropdown::new())
+}
+
+pub fn dropdown_item(content: impl AsElement) -> Builder<DropdownItem> {
+    Builder::new(DropdownItem::new(content))
 }
 
 pub fn image(resource_id: ResourceId) -> Builder<Image> {

@@ -70,7 +70,7 @@ features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"]
 
 [dependencies.issho]
 git = "https://github.com/RetGui/issho.git"
-rev = "da9ecf5f2c6372244aa4a16a466bb47fbb113a91"
+rev = "acb8157af919329cd1364e159fb1050f23796abb"
 
 [dependencies.smallvec]
 version = "1.16.6"

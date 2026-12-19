@@ -7,7 +7,7 @@ use std::time::Duration;
 #[cfg(feature = "audio")]
 use retgui::elements::Audio;
 use retgui::elements::{
-    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
+    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, DropdownItem,
     DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg, Window,
 };
 use retgui::events::{ClickTrigger, Event};
@@ -134,9 +134,10 @@ pub fn dropdown() -> Container {
     let container = Container::new();
 
     let dropdown = Dropdown::new()
+        .accessibility_label("Pet")
         .width(px(100.0))
-        .push(Text::new("Cat"))
-        .push(Text::new("Dog"))
+        .push(DropdownItem::new(Text::new("Cat")))
+        .push(DropdownItem::new(Text::new("Dog")))
         .selected_item(0);
 
     container
