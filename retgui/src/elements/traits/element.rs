@@ -64,6 +64,9 @@ pub trait Element: Clone + AsElement {
     }
 
     /// Pushes a child.
+    ///
+    /// # Panics
+    /// Panics if the child is a window, the child already has a parent, or this element does not support children.
     fn push_child(&self, child: impl AsElement) {
         let child = child.with(|element| element.to_dyn_element());
         self.with_mut(|element| element.push(child));

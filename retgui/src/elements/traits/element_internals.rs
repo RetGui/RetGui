@@ -15,6 +15,7 @@ use retgui_renderer::{RenderLayer, RenderList};
 use retgui_resource_manager::ResourceManager;
 
 use crate::app::{ELEMENTS, FOCUS, GUMMY_TREE, queue_event};
+use crate::elements::internal_helpers::{self, restore_unfocused_outline};
 use crate::elements::scrollable::{ScrollState, draw_scrollbar};
 use crate::elements::{DynElement, ElementData, ScrollOptions, WindowInternal};
 use crate::events::{PointerId};
@@ -414,53 +415,7 @@ pub trait ElementInternals: ElementData + Any + Drop {
     /// # Panics
     /// Panics if the corresponding Gummy layout nodes fail to be removed.
     fn remove_child(&mut self, child: DynElement) -> Result<DynElement, RetGuiError> {
-        // Find the node.
-        let children = &mut self.element_data_mut().children;
-        let position = children
-            .iter()
-            .position(|x| Rc::ptr_eq(&x.inner, &child.inner))
-            .ok_or(RetGuiError::ElementNotFound)?;
-
-        let child = children.remove(position);
-        self.on_child_removed(&child);
-
-        // Remove the parent reference.
-        child.inner.borrow_mut().element_data_mut().parent = None;
-
-        GUMMY_TREE.with_borrow_mut(|gummy_tree| {
-            let child_id = child.inner.borrow().element_data().layout.gummy_node_id;
-
-            if let Some(child_id) = child_id {
-                gummy_tree.unparent_node(child_id);
-            }
-
-            let parent_id = self.element_data().layout.gummy_node_id;
-            gummy_tree.mark_dirty(parent_id.unwrap());
-        });
-
-        fn remove_element_from_document(node: DynElement, pointer_capture: &mut PointerCapture) {
-            pointer_capture.remove_element(&node.inner);
-            for child in node.inner.borrow().element_data().children.clone() {
-                remove_element_from_document(child, pointer_capture);
-            }
-        }
-
-        if let Some(pointer_capture) = self.pointer_capture() {
-            remove_element_from_document(child.clone(), &mut pointer_capture.borrow_mut());
-        }
-
-        child.inner.borrow_mut().unfocus();
-
-        crate::accessibility::detach_subtree(&mut *child.inner.borrow_mut());
-        {
-            let mut child = child.inner.borrow_mut();
-            if child.element_data_mut().window.take().is_some() {
-                child.on_removed_from_window();
-            }
-        }
-        self.request_window_redraw();
-
-        Ok(child)
+        internal_helpers::remove_child(self, child)
     }
 
     fn on_child_removed(&mut self, _child: &DynElement) {}
@@ -718,10 +673,9 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     /// Called when an element is removed from a window's subtree.
     fn on_removed_from_window(&mut self) {
-        let window_ref = self.element_data().window.clone();
         for child in &self.element_data().children {
             let mut child_borrow = child.inner.borrow_mut();
-            child_borrow.element_data_mut().window = window_ref.clone();
+            child_borrow.element_data_mut().window = None;
             child_borrow.on_removed_from_window();
         }
         if !self.element_data().animations.is_empty() {
@@ -1367,24 +1321,16 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     /// Removes focus if the element has focus.
     fn unfocus(&mut self) {
-        if self.is_focused() {
-            let me = self.element_data().me.upgrade();
-            FOCUS.with(|focus| {
-                *focus.borrow_mut() = None;
-            });
-            {
-                let data = self.element_data();
-                if let Some(root) = data.access_root {
-                    data.access_tree.set_focus(root, Some(root));
-                }
-            }
-            restore_unfocused_outline(self.element_data_mut());
-            if let Some(me) = me {
-                queue_event(EventKind::Unfocus(UnfocusEvent::new(DynElement::new(me))));
-            }
-            self.request_window_redraw();
+        if self.clear_focus() && let Some(me) = self.element_data().me.upgrade() {
+            queue_event(EventKind::Unfocus(UnfocusEvent::new(DynElement::new(me))));
         }
     }
+
+    /// Clears focus and returns whether this element had focus.
+    fn clear_focus(&mut self) -> bool {
+        internal_helpers::clear_focus(self)
+    }
+
     fn to_dyn_element(&self) -> DynElement {
         DynElement::new(self.element_data().me.upgrade().unwrap())
     }
@@ -1431,8 +1377,10 @@ pub trait ElementInternals: ElementData + Any + Drop {
     }
 
     fn drop(&mut self) {
-        for child in self.element_data().children.clone() {
-            crate::accessibility::detach_subtree(&mut *child.inner.borrow_mut());
+        for child in &self.element_data().children {
+            let mut child = child.inner.borrow_mut();
+            child.element_data_mut().parent = None;
+            internal_helpers::detach_child(&mut *child);
         }
         if let Some(key) = self.element_data().access_key {
             self.element_data().access_tree.remove_node(key);
@@ -1532,14 +1480,4 @@ pub(crate) fn set_focus_outline_visible(visible: bool) {
         restore_unfocused_outline(focused.element_data_mut());
     }
     focused.request_window_redraw();
-}
-
-fn restore_unfocused_outline(data: &mut crate::elements::element_data::ElementData) {
-    if let Some(outline_color) = data.unfocused_outline_color.take() {
-        data.style.set_outline_color(outline_color);
-    }
-    if let Some(outline_width) = data.unfocused_outline_width.take() {
-        data.style.set_outline_width(outline_width);
-    }
-    data.apply_borders(data.applied_scale_factor);
 }

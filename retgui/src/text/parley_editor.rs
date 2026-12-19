@@ -100,6 +100,8 @@ pub struct PlainEditor {
     /// Byte offsets of IME composing preedit text in the text buffer.
     /// `None` if the IME is not currently composing.
     compose: Option<Range<usize>>,
+    /// Caret to restore if composition is cancelled before the next layout.
+    compose_start: Cursor,
     /// Whether the cursor should be shown. The IME can request to hide the cursor.
     show_cursor: bool,
     width: Option<f32>,
@@ -142,6 +144,7 @@ impl Default for PlainEditor {
             ranged_styles: Default::default(),
             selection: Default::default(),
             compose: None,
+            compose_start: Cursor::default(),
             show_cursor: false,
             width: None,
             scale: 0.0,
@@ -164,6 +167,7 @@ impl PlainEditor {
             layout: Default::default(),
             selection: Default::default(),
             compose: None,
+            compose_start: Cursor::default(),
             show_cursor: true,
             width: None,
             scale: 1.0,
@@ -495,6 +499,8 @@ impl PlainEditorDriver<'_> {
             self.editor.buffer.replace_range(preedit_range.clone(), text);
             preedit_range.start
         } else {
+            let selection = self.editor.selection;
+            self.editor.compose_start = std::cmp::min_by_key(selection.anchor(), selection.focus(), Cursor::index);
             if self.editor.selection.is_collapsed() {
                 self.editor
                     .buffer
@@ -527,6 +533,7 @@ impl PlainEditorDriver<'_> {
     #[allow(dead_code)]
     pub fn set_compose_byte_range(&mut self, start: usize, end: usize) {
         if self.editor.buffer.is_char_boundary(start) && self.editor.buffer.is_char_boundary(end) {
+            self.editor.compose_start = self.editor.cursor_at(start);
             self.editor.compose = Some(start..end);
             self.update_layout();
         }
@@ -537,13 +544,8 @@ impl PlainEditorDriver<'_> {
     /// This removes the IME preedit text, shows the cursor if it was hidden,
     /// and moves the cursor to the start of the former preedit region.
     pub fn clear_compose(&mut self) {
-        if let Some(preedit_range) = self.editor.compose.take() {
-            self.editor.buffer.replace_range(preedit_range.clone(), "");
-            self.editor.show_cursor = true;
+        if self.editor.cancel_compose() {
             self.update_layout();
-
-            self.editor
-                .set_selection(self.editor.cursor_at(preedit_range.start).into());
         }
     }
 
@@ -1090,6 +1092,18 @@ impl PlainEditor {
     /// Whether the editor is currently in IME composing mode.
     pub fn is_composing(&self) -> bool {
         self.compose.is_some()
+    }
+
+    /// Discard preedit immediately, even when no text context is available.
+    pub(crate) fn cancel_compose(&mut self) -> bool {
+        let Some(range) = self.compose.take() else {
+            return false;
+        };
+        self.buffer.replace_range(range, "");
+        self.show_cursor = true;
+        self.set_selection(self.compose_start.into());
+        self.layout_dirty = true;
+        true
     }
 
     /// Get the full read-only details from the layout, which will be updated if necessary.
