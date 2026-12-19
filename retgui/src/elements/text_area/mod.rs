@@ -21,7 +21,7 @@ use crate::app::{ELEMENTS, request_apply_layout};
 use crate::elements::element_data::ElementData;
 use crate::elements::text_editor_state::TextEditorState;
 use crate::elements::traits::clone_element;
-use crate::elements::{scrollable, AsElement, DynElement, Element, ElementInternals};
+use crate::elements::{internal_helpers, scrollable, AsElement, DynElement, Element, ElementInternals};
 use crate::events::{Event, EventKind};
 use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextAreaContext, LayoutContext, TextHashKey};
@@ -146,6 +146,16 @@ impl crate::elements::ElementData for TextAreaInner {
 }
 
 impl ElementInternals for TextAreaInner {
+    fn clear_focus(&mut self) -> bool {
+        if !internal_helpers::clear_focus(self) {
+            return false;
+        }
+        self.stop_cursor_blink();
+        self.state.cancel_preedit(&mut self.element_data);
+        self.set_ime_enabled(false);
+        true
+    }
+
     fn text_style(&self) -> Option<&TextStyle> {
         Some(&self.text_style)
     }
@@ -326,7 +336,7 @@ impl ElementInternals for TextAreaInner {
         }
 
         match event {
-            EventKind::Focus(_) => {
+            EventKind::Focus(_) if focused => {
                 self.start_cursor_blink();
                 if !self.disabled {
                     self.set_ime_enabled(true);
@@ -477,15 +487,7 @@ impl TextAreaInner {
     }
 
     fn set_ime_enabled(&mut self, enabled: bool) {
-        self.state.ime_state.is_ime_active = enabled;
-
-        let Some(window) = self
-            .element_data
-            .window
-            .as_ref()
-            .and_then(Weak::upgrade)
-            .and_then(|window| window.borrow().winit_window())
-        else {
+        let Some(window) = self.state.ime_state.set_enabled(&self.element_data, enabled) else {
             return;
         };
 

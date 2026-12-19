@@ -117,7 +117,7 @@ pub struct WindowInternal {
     element_data: ElementData,
     /// Active keyboard modifiers. This is not scoped to a single device.
     pub(crate) modifiers: ModifiersState,
-    pub(crate) ime_composing: Cell<bool>,
+    pub(crate) ime_composing: Rc<Cell<bool>>,
     /// The last time a frame was drawn.
     last_frame_time: Instant,
     /// Sends messages to the renderer thread.
@@ -569,7 +569,7 @@ impl WindowInternal {
                 renderer_type,
                 pointer_capture: Default::default(),
                 modifiers: Default::default(),
-                ime_composing: Cell::new(false),
+                ime_composing: Rc::default(),
                 last_frame_time: Instant::now(),
                 #[cfg(not(target_arch = "wasm32"))]
                 sender,
@@ -1372,7 +1372,8 @@ impl WindowInternal {
 
     /// Cancel an element for animation updates.
     pub fn cancel_element_animations(element: &Weak<RefCell<dyn ElementInternals>>) {
-        ANIMATIONS.with_borrow_mut(|(elements, ticks)| {
+        let _ = ANIMATIONS.try_with(|animations| {
+            let (elements, ticks) = &mut *animations.borrow_mut();
             elements.retain_mut(|(_, registered)| {
                 if !Weak::ptr_eq(registered, element) {
                     return true;

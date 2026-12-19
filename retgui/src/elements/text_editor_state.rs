@@ -1,6 +1,8 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
 use std::ops::Range;
+use std::rc::{Rc, Weak};
 use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
@@ -20,7 +22,7 @@ use web_time::{Duration, Instant};
 
 use winit::dpi;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
-use winit::window::ImeSurroundingText;
+use winit::window::{ImeSurroundingText, Window};
 
 use crate::app::{GUMMY_TREE, queue_event, request_apply_layout};
 use crate::elements::element_data::ElementData;
@@ -69,7 +71,7 @@ impl Clone for TextEditorState {
             gummy_id: self.gummy_id,
             origin: self.origin,
             is_active: self.is_active,
-            ime_state: self.ime_state,
+            ime_state: ImeState::default(),
             editor: self.editor.clone(),
             size_cache: self.size_cache.clone(),
             presented_layout_key: self.presented_layout_key,
@@ -119,9 +121,31 @@ impl TextEditorState {
     }
 }
 
-#[derive(Clone, Default, Debug, Copy)]
+#[derive(Default)]
 pub(crate) struct ImeState {
     pub is_ime_active: bool,
+    composing: Weak<Cell<bool>>,
+    window: Option<std::sync::Weak<dyn Window>>,
+}
+
+impl ImeState {
+    pub(super) fn set_enabled(&mut self, data: &ElementData, enabled: bool) -> Option<Arc<dyn Window>> {
+        self.is_ime_active = enabled;
+        if !enabled {
+            let window = self.window.take();
+            let composing = std::mem::take(&mut self.composing).upgrade()?;
+            composing.set(false);
+            return window?.upgrade();
+        }
+
+        let owner = data.window.as_ref()?.upgrade()?;
+        let mut owner = owner.borrow_mut();
+        owner.ime_composing = Rc::default();
+        self.composing = Rc::downgrade(&owner.ime_composing);
+        let window = owner.winit_window();
+        self.window = window.as_ref().map(Arc::downgrade);
+        window
+    }
 }
 
 impl TextEditorState {
@@ -782,6 +806,13 @@ impl TextEditorState {
     pub fn disable_ime(&mut self, text_context: &mut TextContext) {
         self.driver(text_context).clear_compose();
         self.clear_cache();
+    }
+
+    pub(super) fn cancel_preedit(&mut self, data: &mut ElementData) {
+        if self.editor.cancel_compose() {
+            self.clear_cache();
+            data.set_accessibility_value(self.editor.raw_text().to_owned());
+        }
     }
 
     pub fn editor(&self) -> &PlainEditor {
