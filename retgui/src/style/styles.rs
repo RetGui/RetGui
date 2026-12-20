@@ -4,6 +4,7 @@ use retgui_primitives::geometry::TrblRectangle;
 
 use crate::style::box_shadow::BoxShadow;
 use crate::style::*;
+use crate::theme::{ColorRole, MaterialTheme, ShapeRole};
 
 /// An enum of all styles.
 #[derive(Clone, Debug)]
@@ -69,6 +70,10 @@ pub enum StyleVariant {
 
 #[derive(Clone, Debug)]
 pub struct Style {
+    pub(crate) background_role: Option<ColorRole>,
+    pub(crate) border_role: Option<ColorRole>,
+    pub(crate) shape_role: Option<ShapeRole>,
+    pub(crate) themed_padding: Option<TrblRectangle<Unit>>,
     box_sizing: StyleProperty<BoxSizing>,
     position: StyleProperty<Position>,
     margin: StyleProperty<TrblRectangle<Unit>>,
@@ -127,6 +132,10 @@ const SCROLLBAR_THUMB_MARGIN: TrblRectangle<f32> = if cfg!(any(target_os = "andr
 impl Style {
     pub(crate) fn new() -> Self {
         Style {
+            background_role: None,
+            border_role: None,
+            shape_role: None,
+            themed_padding: None,
             is_dirty: true,
             box_sizing: StyleProperty::new(BoxSizing::BorderBox),
             position: StyleProperty::new(Position::Relative),
@@ -205,10 +214,15 @@ impl Style {
     }
 
     pub fn get_padding(&self) -> TrblRectangle<Unit> {
-        *self.padding.get()
+        if MaterialTheme::active().is_some() && let Some(padding) = self.themed_padding {
+            padding
+        } else {
+            *self.padding.get()
+        }
     }
 
     pub fn set_padding(&mut self, val: TrblRectangle<Unit>) {
+        self.themed_padding = None;
         self.is_dirty = true;
         self.padding.set(val);
     }
@@ -385,10 +399,14 @@ impl Style {
     }
 
     pub fn get_background_brush(&self) -> Brush {
-        self.background_brush.get().clone()
+        match (MaterialTheme::active(), self.background_role) {
+            (Some(theme), Some(role)) => Brush::Color(role.resolve(&theme.color_scheme)),
+            _ => self.background_brush.get().clone(),
+        }
     }
 
     pub fn set_background_brush(&mut self, val: Brush) {
+        self.background_role = None;
         self.is_dirty = true;
         self.background_brush.set(val);
     }
@@ -403,10 +421,14 @@ impl Style {
     }
 
     pub fn get_border_color(&self) -> TrblRectangle<Color> {
-        *self.border_color.get()
+        match (MaterialTheme::active(), self.border_role) {
+            (Some(theme), Some(role)) => TrblRectangle::new_all(role.resolve(&theme.color_scheme)),
+            _ => *self.border_color.get(),
+        }
     }
 
     pub fn set_border_color(&mut self, val: TrblRectangle<Color>) {
+        self.border_role = None;
         self.is_dirty = true;
         self.border_color.set(val);
     }
@@ -421,10 +443,14 @@ impl Style {
     }
 
     pub fn get_border_radius(&self) -> [(f32, f32); 4] {
-        *self.border_radius.get()
+        match (MaterialTheme::active(), self.shape_role) {
+            (Some(theme), Some(role)) => role.resolve(&theme.shapes).radii(),
+            _ => *self.border_radius.get(),
+        }
     }
 
     pub fn set_border_radius(&mut self, val: [(f32, f32); 4]) {
+        self.shape_role = None;
         self.is_dirty = true;
         self.border_radius.set(val);
     }
@@ -528,6 +554,7 @@ fn outline_unit_to_px(unit: Unit) -> f32 {
 impl Style {
     pub fn has_border(&self) -> bool {
         self.border_width.is_dirty() || self.border_radius.is_dirty() || self.border_color.is_dirty()
+            || (MaterialTheme::active().is_some() && self.shape_role.is_some())
     }
 }
 
@@ -539,7 +566,10 @@ pub struct TextStyle {
     /// An empty name selects the system UI font.
     pub font_family: String,
     pub font_size: f32,
+    /// Line height as a multiple of the font size.
     pub line_height: f32,
+    /// Additional spacing between glyphs, in logical pixels.
+    pub letter_spacing: f32,
     pub font_weight: FontWeight,
     pub font_style: FontStyle,
     pub text_align: TextAlign,
@@ -555,6 +585,7 @@ impl Default for TextStyle {
             font_family: String::new(),
             font_size: DEFAULT_FONT_SIZE,
             line_height: DEFAULT_LINE_HEIGHT,
+            letter_spacing: 0.0,
             font_weight: FontWeight::default(),
             font_style: FontStyle::default(),
             text_align: TextAlign::default(),
@@ -580,6 +611,7 @@ impl TextStyle {
             font_weight: parley::FontWeight::new(self.font_weight.0 as f32),
             font_style,
             line_height: parley::LineHeight::FontSizeRelative(self.line_height),
+            letter_spacing: self.letter_spacing,
             brush: self.text_brush.clone(),
             has_underline: underline.is_some(),
             underline_offset: underline.and_then(|u| u.offset),
@@ -597,6 +629,7 @@ impl TextStyle {
         style_set.insert(parley::StyleProperty::FontWeight(style.font_weight));
         style_set.insert(parley::StyleProperty::Brush(style.brush));
         style_set.insert(parley::StyleProperty::LineHeight(style.line_height));
+        style_set.insert(parley::StyleProperty::LetterSpacing(style.letter_spacing));
         style_set.insert(parley::StyleProperty::Underline(style.has_underline));
         style_set.insert(parley::StyleProperty::UnderlineBrush(style.underline_brush));
         style_set.insert(parley::StyleProperty::UnderlineOffset(style.underline_offset));

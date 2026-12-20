@@ -24,6 +24,7 @@ use crate::events::{CalendarDateSelectedEvent, Event, EventCallbackKind, EventKi
 use crate::layout::GummyTree;
 use crate::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
 use crate::text::text_context::TextContext;
+use crate::theme::{ColorRole, ShapeRole};
 use crate::{fit_content, px, rgb};
 
 #[derive(Clone)]
@@ -270,6 +271,8 @@ impl Calendar {
                 day.set_accessibility_role(Role::GridCell);
                 day.set_display(Display::Flex);
                 day.set_border_radius_all((4.0, 4.0));
+                day.set_shape_role(ShapeRole::ExtraSmall);
+                day.set_padding_all(px(0));
                 day.set_border_width_all(px(2));
                 day.set_justify_content(JustifyContent::Center);
                 day.set_align_items(AlignItems::Center);
@@ -399,15 +402,17 @@ impl CalendarInner {
                     .unwrap()
                     .set_text(&date_str);
             });
-            day_element.set_color(if selected {
-                rgb(255, 255, 255)
+            let (color, role) = if selected {
+                (rgb(255, 255, 255), ColorRole::OnPrimary)
             } else if !(self.start_year..=self.end_year).contains(&(date.year() as i32)) {
-                rgb(170, 170, 170)
+                (rgb(170, 170, 170), ColorRole::OutlineVariant)
             } else if is_in_current_month {
-                rgb(0, 0, 0)
+                (rgb(0, 0, 0), ColorRole::OnSurface)
             } else {
-                rgb(120, 120, 120)
-            });
+                (rgb(120, 120, 120), ColorRole::Outline)
+            };
+            day_element.set_color(color);
+            day_element.set_color_role(role);
             let mut label = format!(
                 "{}-{:02}-{:02}",
                 start_date.year().extended_year(),
@@ -432,6 +437,12 @@ impl CalendarInner {
             } else {
                 crate::Color::TRANSPARENT
             });
+            if date == today {
+                cell.set_border_role(if selected { ColorRole::OnPrimary } else { ColorRole::Primary });
+            }
+            if selected {
+                cell.set_background_role(ColorRole::Primary);
+            }
             cell.with_mut(|element| {
                 let data = element.element_data_mut();
                 data.set_accessibility_selection_data(Some(SelectionData::SelectionGroupItem(SelectionGroupItem {
@@ -449,13 +460,15 @@ impl CalendarInner {
     }
 
     fn set_day_selected(&self, index: usize, selected: bool) {
-        self.days[index].set_color(if selected {
-            rgb(255, 255, 255)
+        let (color, role) = if selected {
+            (rgb(255, 255, 255), ColorRole::OnPrimary)
         } else if self.day_dates[index].month() as u8 == self.focus_month {
-            rgb(0, 0, 0)
+            (rgb(0, 0, 0), ColorRole::OnSurface)
         } else {
-            rgb(120, 120, 120)
-        });
+            (rgb(120, 120, 120), ColorRole::Outline)
+        };
+        self.days[index].set_color(color);
+        self.days[index].set_color_role(role);
         let cell = &self.day_cells[index];
         cell.set_border_color_all(if self.today_index == Some(index) {
             if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
@@ -467,6 +480,12 @@ impl CalendarInner {
         } else {
             crate::Color::TRANSPARENT
         });
+        if self.today_index == Some(index) {
+            cell.set_border_role(if selected { ColorRole::OnPrimary } else { ColorRole::Primary });
+        }
+        if selected {
+            cell.set_background_role(ColorRole::Primary);
+        }
         let mut label = self.day_labels[index].clone();
         if selected {
             label.push_str(", selected");

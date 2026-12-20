@@ -27,6 +27,7 @@ use crate::layout::GummyTree;
 use crate::layout::layout_context::{GummyTextContext, LayoutContext, TextHashKey};
 use crate::style::{FontWeight, TextAlign, TextStyle};
 use crate::text::text_context::TextContext;
+use crate::theme::TypographyRole;
 use crate::text::text_render_data;
 use crate::text::text_render_data::TextRender;
 use winit::dpi;
@@ -268,6 +269,7 @@ impl ElementInternals for TextInner {
     }
 
     fn set_text_brush(&mut self, brush: Brush) {
+        self.element_data.theme.overrides.color = true;
         if let Some(text_render) = &mut self.state.text_render {
             let text_render = Arc::make_mut(text_render);
             text_render.override_brush = Some(brush.clone());
@@ -281,6 +283,7 @@ impl ElementInternals for TextInner {
     }
 
     fn set_selection_brush(&mut self, selection_brush: Brush) {
+        self.element_data.theme.overrides.selection = true;
         self.state.update_text_selection(&selection_brush);
         self.text_style.selection_brush = selection_brush;
         self.request_window_redraw();
@@ -310,6 +313,7 @@ impl Text {
         }));
         inner_mut.element_data.create_layout_node(text_context);
         inner_mut.set_text(text);
+        crate::theme::scope::refresh_widget(&mut *inner_mut);
 
         drop(inner_mut);
         Text { inner }
@@ -344,8 +348,16 @@ impl Text {
         heading.set_accessibility_role(Role::Heading);
         heading.set_heading_level(level);
         let (size, weight) = heading_font(level);
-        heading.set_font_size(size);
-        heading.set_font_weight(weight);
+        let roles = [
+            TypographyRole::HeadlineLarge, TypographyRole::HeadlineMedium, TypographyRole::HeadlineSmall,
+            TypographyRole::TitleLarge, TypographyRole::TitleMedium, TypographyRole::TitleSmall,
+        ];
+        let mut inner = heading.inner.borrow_mut();
+        inner.text_style.font_size = size;
+        inner.text_style.font_weight = weight;
+        inner.element_data.theme.typography = Some(roles[usize::from(level) - 1]);
+        crate::theme::scope::refresh_widget(&mut *inner);
+        drop(inner);
         heading
     }
 

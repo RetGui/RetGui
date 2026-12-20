@@ -26,6 +26,7 @@ use crate::events::{Event, EventKind, RadioValueChangedEvent};
 use crate::layout::GummyTree;
 use crate::style::Unit;
 use crate::text::text_context::TextContext;
+use crate::theme::ColorRole;
 use crate::{auto, px, rgb};
 
 #[derive(Default)]
@@ -159,19 +160,20 @@ impl ElementInternals for RadioInner {
 
         if !self.hide_radio {
             if self.is_selected() {
+                let active = ColorRole::Primary.resolve_or(rgb(0, 100, 255));
                 render_list.draw_circle_outline(
                     self.circle.scale(_scale_factor),
-                    Brush::Color(rgb(0, 100, 255)),
+                    Brush::Color(active),
                     _scale_factor as f32,
                 );
                 render_list.draw_circle(
                     self.circle.expand(-4.0).scale(_scale_factor),
-                    Brush::Color(rgb(0, 100, 255)),
+                    Brush::Color(active),
                 );
             } else {
                 render_list.draw_circle_outline(
                     self.circle.scale(_scale_factor),
-                    Brush::Color(rgb(150, 150, 150)),
+                    Brush::Color(ColorRole::OnSurfaceVariant.resolve_or(rgb(150, 150, 150))),
                     _scale_factor as f32,
                 );
             }

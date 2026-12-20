@@ -26,6 +26,7 @@ use crate::layout::GummyTree;
 use crate::palette;
 use crate::style::Unit;
 use crate::text::text_context::TextContext;
+use crate::theme::ColorRole;
 
 const PAGE_STEPS: i32 = 10;
 
@@ -55,7 +56,7 @@ pub(crate) struct SliderInner {
 
     // Thumb
     thumb_size: f64,
-    thumb_background_brush: Brush,
+    thumb_background_brush: Option<Brush>,
     thumb_border_radius: Option<[(f32, f32); 4]>,
 
     // Track
@@ -222,9 +223,9 @@ impl SliderInner {
                 value_text: None,
                 dragging: false,
                 thumb_size: thumb_size as f64,
-                thumb_background_brush: Brush::Color(Color::BLACK),
+                thumb_background_brush: None,
                 thumb_border_radius: None,
-                track_background_brush: Some(Brush::Color(palette::css::DODGER_BLUE)),
+                track_background_brush: None,
                 track_border_radius: None,
             })
         });
@@ -235,6 +236,7 @@ impl SliderInner {
 
         me.borrow_mut()
             .set_background_brush(Brush::Color(palette::css::LIGHT_GRAY));
+        me.borrow_mut().element_data.style.background_role = Some(ColorRole::SecondaryContainer);
         let border_radius = 25.0;
         me.borrow_mut().set_border_radius(
             (border_radius, border_radius),
@@ -371,12 +373,13 @@ impl SliderInner {
     }
 
     pub fn set_thumb_color(&mut self, thumb_background_brush: Brush) {
-        self.thumb_background_brush = thumb_background_brush;
+        self.thumb_background_brush = Some(thumb_background_brush);
         self.request_window_redraw();
     }
 
     pub fn get_thumb_brush(&self) -> Brush {
         self.thumb_background_brush.clone()
+            .unwrap_or_else(|| Brush::Color(ColorRole::Primary.resolve_or(Color::BLACK)))
     }
 
     pub fn set_thumb_border_radius(
@@ -400,7 +403,8 @@ impl SliderInner {
     }
 
     pub fn get_track_brush(&self) -> Option<Brush> {
-        self.track_background_brush.clone()
+        Some(self.track_background_brush.clone()
+            .unwrap_or_else(|| Brush::Color(ColorRole::Primary.resolve_or(palette::css::DODGER_BLUE))))
     }
 
     pub fn set_track_border_radius(

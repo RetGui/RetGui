@@ -75,6 +75,7 @@ impl AsElement for TinyVg {
 
 impl ElementInternals for TinyVgInner {
     fn set_text_brush(&mut self, brush: Brush) {
+        self.element_data.theme.color = None;
         self.tint = match brush {
             Brush::Color(color) if color != Color::TRANSPARENT => Some(color),
             _ => None,
@@ -112,12 +113,16 @@ impl ElementInternals for TinyVgInner {
         // We draw the borders before we start any layers, so that we don't clip the borders.
         self.draw_borders(render_list, scale_factor);
         let content_rectangle = self.element_data.layout.local_box().content_rectangle();
+        let tint = match (crate::theme::MaterialTheme::active(), self.element_data.theme.color) {
+            (Some(theme), Some(role)) => Some(role.resolve(&theme.color_scheme)),
+            _ => self.tint,
+        };
         Self::draw_tiny_vg(
             render_list,
             content_rectangle.scale(scale_factor),
             &resource_manager,
             self.resource_id.clone(),
-            &self.tint,
+            &tint,
         );
         self.maybe_end_overlay(render_list);
     }

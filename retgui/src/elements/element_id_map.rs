@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::rc::Weak;
+use std::rc::{Rc, Weak};
 
 use rustc_hash::FxHashMap;
 
@@ -13,6 +13,10 @@ pub(crate) struct ElementIdMap {
 }
 
 impl ElementIdMap {
+    pub(crate) fn live_elements(&self) -> Vec<Rc<RefCell<dyn ElementInternals>>> {
+        self.map.values().filter_map(Weak::upgrade).collect()
+    }
+
     pub(crate) fn new() -> Self {
         Self::default()
     }

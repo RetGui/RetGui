@@ -33,6 +33,7 @@ use crate::layout::GummyTree;
 use crate::layout::layout::Layout;
 use crate::style::{AlignItems, BoxShadow, Display, FlexDirection, Overflow, Position, Style, Unit};
 use crate::text::text_context::TextContext;
+use crate::theme::{ColorRole, ShapeRole, scope};
 use crate::{auto, max_content, px, rgba};
 
 mod item;
@@ -81,7 +82,6 @@ pub(crate) struct DropdownInner {
     selected_element: Option<Rc<RefCell<dyn ElementInternals>>>,
     selected_element_index: Option<usize>,
     currently_hovered_element: Option<usize>,
-    hovered_bg_brush: Option<Brush>,
 }
 
 impl Default for Dropdown {
@@ -119,6 +119,15 @@ impl ElementData for DropdownInner {
 }
 
 impl ElementInternals for DropdownInner {
+    fn on_theme_changed(&mut self) {
+        self.floating_window
+            .apply_borders(self.element_data.applied_scale_factor);
+        if let Some(selected) = &self.selected_element {
+            let context = self.element_data.theme.context(&self.element_data.style);
+            scope::inherit(&mut *selected.borrow_mut(), &context);
+        }
+    }
+
     fn on_access_event(&mut self, event: AccessEvent) -> Result<(), issho::IsshoError> {
         match event {
             AccessEvent::Expand | AccessEvent::Invoke if self.is_floating_window_hidden => {
@@ -237,7 +246,7 @@ impl ElementInternals for DropdownInner {
         path.line_to(Point::new(left_x + thickness, top_y));
         path.close_path();
         path.apply_affine((Affine::IDENTITY).then_translate(Vec2::new(0.0, arrow_rect.height() as f64 / 4.0)));
-        let arrow_color = Color::from_rgba8(75, 75, 77, 255);
+        let arrow_color = ColorRole::OnSurfaceVariant.resolve_or(Color::from_rgb8(75, 75, 77));
         render_list.fill_bez_path(path, Brush::Color(arrow_color));
 
         if !self.is_floating_window_hidden {
@@ -421,7 +430,7 @@ impl ElementInternals for DropdownInner {
                 child_rect.set_width(NonNegativeF32::new(window_width).unwrap());
                 render_list.draw_rect(
                     child_rect.scale(scale_factor),
-                    self.hovered_bg_brush.as_ref().unwrap().clone(),
+                    Brush::Color(ColorRole::SurfaceContainerHighest.resolve_or(Color::from_rgb8(213, 213, 215))),
                 );
             }
 
@@ -520,7 +529,6 @@ impl Dropdown {
                 selected_element: None,
                 selected_element_index: None,
                 currently_hovered_element: None,
-                hovered_bg_brush: Some(Brush::Color(Color::from_rgba8(213, 213, 215, 255))),
             })
         });
 
@@ -619,6 +627,18 @@ impl Dropdown {
             .style
             .set_border_color(TrblRectangle::new_all(border_color));
         inner.borrow_mut().floating_window.create_gummy_node();
+
+        {
+            let mut dropdown = inner.borrow_mut();
+            let style = &mut dropdown.element_data.style;
+            style.background_role = Some(ColorRole::SurfaceContainer);
+            style.border_role = Some(ColorRole::Outline);
+            style.shape_role = Some(ShapeRole::ExtraSmall);
+            let popup = &mut dropdown.floating_window.style;
+            popup.background_role = Some(ColorRole::SurfaceContainer);
+            popup.border_role = Some(ColorRole::OutlineVariant);
+            popup.shape_role = Some(ShapeRole::ExtraSmall);
+        }
 
         inner.borrow_mut().arrow.style.set_width(px(12.0));
         inner.borrow_mut().arrow.style.set_height(px(6.0));

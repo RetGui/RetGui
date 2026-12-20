@@ -8,7 +8,7 @@ Elements are cloneable and reference counted at runtime.
 While the code remains safe, this is a tradeoff between Rust's focus on compile time correctness and ease of use.
 Styling and layout are roughly based on the web.
 Keeping application state and UI tree in sync is left up the developer.
-No state management or styling systems are included.
+Use `MaterialTheme::global()` to read the application theme and `MaterialTheme::update_global(|theme| ...)` to change colors, typography, or shapes across all windows.
 It should be quite easy to add in Elm, reactive diffing, or fine grain reactivity on top.
 If you are looking for a simple framework without the borrow checker getting in your way you may find RetGUI interesting.
 

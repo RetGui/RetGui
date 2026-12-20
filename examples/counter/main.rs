@@ -1,7 +1,8 @@
 use retgui::elements::{Button, Container, Text, Window};
 use retgui::events::Event;
 use retgui::style::{AlignItems, JustifyContent};
-use retgui::{RetGuiOptions, pct, px, retgui_main, rgb};
+use retgui::theme::{ColorRole, MaterialTheme, TypographyRole};
+use retgui::{RetGuiOptions, pct, px, retgui_main};
 
 use retgui_builder::{Component, ElementBuilder, TextBuilder};
 
@@ -14,7 +15,7 @@ impl Counter {
     fn new() -> Self {
         Self {
             count: 0,
-            count_text: Text::new("Count: 0"),
+            count_text: Text::new("Count: 0").typography_role(TypographyRole::HeadlineMedium),
         }
     }
 }
@@ -31,13 +32,12 @@ impl Component<Container> for Counter {
     fn view(&self) -> Container {
         let create_button = |label: &str, background, message: CounterMessage| {
             Button::new()
-                .padding_all(px(6))
-                .background_color(background)
+                .background_role(background)
                 .on_click(move |event| {
                     event.stop_propagation();
                     message
                 })
-                .push(Text::new(label).color(rgb(32, 41, 46)).selectable(false))
+                .push(Text::new(label).selectable(false))
         };
 
         Container::column()
@@ -52,12 +52,12 @@ impl Component<Container> for Counter {
                     .column_gap(px(8))
                     .push(create_button(
                         "Decrement",
-                        rgb(255, 226, 216),
+                        ColorRole::SecondaryContainer,
                         CounterMessage::Decrement,
                     ))
                     .push(create_button(
                         "Increment",
-                        rgb(212, 241, 229),
+                        ColorRole::Primary,
                         CounterMessage::Increment,
                     )),
             )
@@ -73,6 +73,7 @@ impl Component<Container> for Counter {
 }
 
 pub fn main() {
+    MaterialTheme::follow_system(MaterialTheme::light(), MaterialTheme::dark());
     Window::new("Counter").push(Counter::new());
     retgui_main(RetGuiOptions::basic("Counter"));
 }

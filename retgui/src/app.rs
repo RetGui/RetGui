@@ -27,6 +27,7 @@ use crate::text::text_context::TextContext;
 use crate::window_manager::WindowManager;
 
 thread_local! {
+    pub(crate) static MATERIAL_THEME: RefCell<crate::theme::global::GlobalTheme> = RefCell::default();
     pub(crate) static ELEMENTS: RefCell<ElementIdMap> = RefCell::new(ElementIdMap::new());
     pub(crate) static PENDING_RESOURCES: RefCell<VecDeque<(ResourceId, ResourceType)>> = const { RefCell::new(VecDeque::new()) };
     pub(crate) static IN_PROGRESS_RESOURCES: RefCell<VecDeque<(ResourceId, ResourceType)>> = const { RefCell::new(VecDeque::new()) };
@@ -140,6 +141,7 @@ impl App {
             WindowEvent::RedrawRequested => self.on_redraw_requested(window),
             WindowEvent::Moved(_) => self.on_move(window),
             WindowEvent::Focused(focused) => window.on_focused(focused),
+            WindowEvent::ThemeChanged(appearance) => crate::theme::global::system_changed(appearance),
             _ => {}
         }
     }
@@ -233,6 +235,7 @@ impl App {
             }
         }
 
+        crate::theme::global::flush();
         for window in &windows {
             window.on_about_to_wait();
         }

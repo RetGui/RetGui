@@ -16,9 +16,10 @@ use retgui::style::{
     AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame,
     Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction,
 };
+use retgui::theme::{ColorRole, ShapeRole};
 use retgui::{
-    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, Role, auto, fit_content, max_content, pct,
-    px, retgui_main, rgb, rgba,
+    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, Role, auto, fit_content, pct, px,
+    retgui_main, rgb, rgba,
 };
 
 use retgui_builder::{
@@ -27,7 +28,10 @@ use retgui_builder::{
 
 use serde::Deserialize;
 
+use theming::ThemingDemo;
 use util::setup_logging;
+
+mod theming;
 
 #[cfg(all(
     feature = "video",
@@ -102,8 +106,8 @@ pub fn text_input() -> Container {
             Button::new()
                 .padding(px(5.0), px(15.0), px(5.0), px(15.0))
                 .border_radius_all((4.0, 4.0))
-                .background_color(Color::from_rgb8(35, 127, 183))
-                .push(Text::new("set_text").color(Color::WHITE).selectable(false))
+                .background_role(ColorRole::Primary)
+                .push(Text::new("set_text").selectable(false))
                 .on_click(move |_| {
                     text_area.set_text("foo");
                 }),
@@ -145,7 +149,7 @@ pub fn dropdown() -> Container {
 pub fn text() -> Container {
     let container = Container::new();
 
-    let normal_text = Text::new("Normal Text with a Color").color(Color::from_rgb8(0, 0, 255));
+    let normal_text = Text::new("Normal Text with a Color").color_role(ColorRole::Primary);
     let bold_text = Text::new("Bold Text").font_weight(FontWeight::BOLD);
     let italic_text = Text::new("Italic Text").font_style(FontStyle::Italic);
     let bold_and_italic_text = Text::new("Bold & Italic Text")
@@ -286,8 +290,8 @@ pub fn async_weather() -> Container {
     let button = Button::new()
         .padding(px(5.0), px(15.0), px(5.0), px(15.0))
         .border_radius_all((4.0, 4.0))
-        .background_color(Color::from_rgb8(35, 127, 183))
-        .push(Text::new("Refresh Weather").color(Color::WHITE).selectable(false))
+        .background_role(ColorRole::Primary)
+        .push(Text::new("Refresh Weather").selectable(false))
         .on_click(move |event| {
             status_for_handler.clone().text("Loading...");
 
@@ -417,8 +421,8 @@ pub fn overlay() -> Container {
         .width(px(150.0))
         .height(px(100.0))
         .padding_all(px(10.0))
-        .background_color(Color::from_rgb8(76, 175, 80))
-        .push(Text::new("Overlay").color(Color::WHITE).selectable(false))
+        .background_role(ColorRole::Tertiary)
+        .push(Text::new("Overlay").selectable(false))
         .on_click(move |event| {
             overlay_status.clone().text("The overlay received the click");
             event.stop_propagation();
@@ -431,8 +435,8 @@ pub fn overlay() -> Container {
         .width(px(120.0))
         .height(px(70.0))
         .padding_all(px(10.0))
-        .background_color(Color::from_rgb8(33, 150, 243))
-        .push(Text::new("Normal sibling").color(Color::WHITE).selectable(false))
+        .background_role(ColorRole::Primary)
+        .push(Text::new("Normal sibling").selectable(false))
         .on_click(move |event| {
             normal_status.clone().text("The normal sibling received the click");
             event.stop_propagation();
@@ -449,7 +453,7 @@ pub fn overlay() -> Container {
                 .position(Position::Relative)
                 .width(px(230.0))
                 .height(px(155.0))
-                .background_color(Color::from_rgb8(238, 238, 238))
+                .background_role(ColorRole::SurfaceContainerHigh)
                 .push(floating_card)
                 .push(normal_card),
         )
@@ -459,14 +463,13 @@ pub fn overlay() -> Container {
 pub fn multiple_windows() -> Container {
     let container = Container::new();
     let border_radius = (1.0, 1.0);
-    let border_color = Color::BLACK;
     let border_width = px(1.0);
 
     let open_new_window_btn = Button::new()
         .push(Text::new("Open a new window"))
         .padding(px(5.0), px(15.0), px(5.0), px(15.0))
         .border_radius(border_radius, border_radius, border_radius, border_radius)
-        .border_color(border_color, border_color, border_color, border_color)
+        .border_role(ColorRole::Outline)
         .border_width(border_width, border_width, border_width, border_width);
 
     open_new_window_btn.clone().on_click(|_e| {
@@ -586,7 +589,7 @@ fn external_title() -> Container {
 fn packing_list() -> Collapsible {
     let action = Text::new("Show")
         .font_size(14.0)
-        .color(rgb(18, 85, 155))
+        .color_role(ColorRole::OnSecondaryContainer)
         .selectable(false);
     let title = CollapsibleTitle::new()
         .accessibility_label("Show packing list")
@@ -595,7 +598,7 @@ fn packing_list() -> Collapsible {
         .justify_content(JustifyContent::SpaceBetween)
         .width(pct(100))
         .padding(px(12), px(16), px(12), px(16))
-        .background_color(rgb(229, 241, 253))
+        .background_role(ColorRole::SecondaryContainer)
         .border_radius_all((6.0, 6.0))
         .push(
             Text::new("Packing list")
@@ -664,8 +667,8 @@ fn folder(name: &'static str, expanded: bool, children: Container) -> Collapsibl
         .width(px(16))
         .font_size(14.0)
         .text_align(TextAlign::Center)
-        .color(rgb(18, 85, 155))
-        .background_color(rgb(229, 241, 253))
+        .color_role(ColorRole::OnSecondaryContainer)
+        .background_role(ColorRole::SecondaryContainer)
         .border_radius_all((3.0, 3.0))
         .selectable(false);
     let expand_icon_target = expand_icon.clone();
@@ -698,7 +701,7 @@ fn folder(name: &'static str, expanded: bool, children: Container) -> Collapsibl
             children
                 .margin(px(0), px(0), px(0), px(8))
                 .border_width(px(0), px(0), px(0), px(1))
-                .border_color_all(rgb(210, 220, 232))
+                .border_role(ColorRole::OutlineVariant)
                 .padding(px(0), px(0), px(0), px(13)),
         )
         .on_toggle(move |event| {
@@ -723,7 +726,7 @@ pub fn scrollable() -> Container {
         .max_height(px(150.0))
         .padding(px(5.0), px(15.0), px(5.0), px(15.0))
         .border_radius_all((1.0, 1.0))
-        .border_color_all(Color::BLACK)
+        .border_role(ColorRole::Outline)
         .border_width_all(px(1.0))
         .push(Text::new("The Start"))
         .push(Text::new("The Middle").margin(px(50.0), px(0.0), px(250.0), px(0.0)))
@@ -734,13 +737,12 @@ pub fn scrollable() -> Container {
         .push(scrollable_container.clone())
         .push(
             Button::new()
-                .background_color(Color::from_rgb8(35, 127, 183))
+                .background_role(ColorRole::Primary)
                 .on_click(move |_e| {
                     scrollable_container.clone().scroll_to_top();
                 })
                 .push(
                     Text::new("Scroll to the top")
-                        .color(Color::WHITE)
                         .font_size(14.0)
                         .padding(px(3.0), px(5.0), px(3.0), px(5.0)),
                 ),
@@ -774,7 +776,7 @@ pub fn radio_buttons() -> Container {
                 .push(Radio::new("blue", "blue", active_color.clone()).push(Text::new("blue")))
                 .on_radio_value_changed(move |event| {
                     if event.value.borrow().as_str() == "green" {
-                        green.clone().border_color_all(rgb(0, 100, 255));
+                        green.set_border_role(ColorRole::Primary);
                     } else {
                         green.clone().border_color_all(rgba(0, 0, 0, 0));
                     }
@@ -856,8 +858,9 @@ impl NavigationSelection {
     }
 }
 
-fn gallery_examples() -> Vec<GalleryExample> {
+fn gallery_examples(studio: &ThemingDemo) -> Vec<GalleryExample> {
     vec![
+        GalleryExample::new("Theming", studio.showcase()),
         GalleryExample::new("Animations", animations()),
         #[cfg(feature = "audio")]
         GalleryExample::titled("Audio", audio()),
@@ -897,34 +900,30 @@ fn gallery_examples() -> Vec<GalleryExample> {
     ]
 }
 
-fn navigation_background(selected: bool) -> Color {
+fn navigation_background(selected: bool) -> ColorRole {
     if selected {
-        Color::from_rgb8(214, 232, 250)
+        ColorRole::SecondaryContainer
     } else {
-        Color::from_rgb8(247, 248, 250)
+        ColorRole::SurfaceContainerLow
     }
 }
 
 fn style_navigation_button(button: impl Element, selected: bool) {
-    button
-        .background_color(navigation_background(selected))
-        .outline_color_all(retgui::palette::css::DODGER_BLUE)
-        .outline_width_all(px(if selected { 2.0 } else { 0.0 }));
+    button.set_background_role(navigation_background(selected));
 }
 
 fn navigation_button(label: &str, selected: bool) -> Button {
     Button::new()
+        .accessibility_label(label)
         .display(Display::Flex)
         .align_items(AlignItems::Center)
         .width(pct(100))
         .min_height(px(38.0))
         .padding_horizontal(px(14.0))
         .border_width_all(px(0.0))
-        .border_radius_all((5.0, 5.0))
-        .background_color(navigation_background(selected))
-        .outline_color_all(retgui::palette::css::DODGER_BLUE)
-        .outline_width_all(px(if selected { 2.0 } else { 0.0 }))
-        .push(Text::new(label).font_size(15.0).selectable(false))
+        .shape_role(ShapeRole::Small)
+        .background_role(navigation_background(selected))
+        .push(Text::new(label).selectable(false))
 }
 
 fn sidebar() -> Container {
@@ -932,14 +931,14 @@ fn sidebar() -> Container {
         .accessibility_role(Role::Navigation)
         .accessibility_label("Examples")
         .flex_shrink(0.0)
-        .width(max_content())
+        .width(px(176))
         .max_width(pct(40))
         .height(pct(100))
         .padding(px(12.0), px(8.0), px(12.0), px(8.0))
         .row_gap(px(3.0))
         .border_width(px(0.0), px(1.0), px(0.0), px(0.0))
-        .border_color_all(Color::from_rgb8(210, 214, 220))
-        .background_color(navigation_background(false))
+        .border_role(ColorRole::OutlineVariant)
+        .background_role(navigation_background(false))
         .overflow(Overflow::Clip, Overflow::Scroll)
 }
 
@@ -963,7 +962,13 @@ fn select_example(examples: &[GalleryExample], selected_index: usize) {
     }
 }
 
-fn gallery(examples: Vec<GalleryExample>) -> Container {
+fn gallery() -> Container {
+    let studio = ThemingDemo::new();
+    let examples = gallery_examples(&studio);
+    gallery_layout(&studio, examples)
+}
+
+fn gallery_layout(studio: &ThemingDemo, examples: Vec<GalleryExample>) -> Container {
     let examples = Rc::new(examples);
     let sidebar = sidebar();
     let content = content_pane();
@@ -995,11 +1000,19 @@ fn gallery(examples: Vec<GalleryExample>) -> Container {
         content.clone().push(example.section.clone());
     }
 
-    Container::row()
+    Container::column()
         .width(pct(100))
         .height(pct(100))
-        .push(sidebar)
-        .push(content)
+        .background_role(ColorRole::Surface)
+        .push(studio.header("RetGui Gallery"))
+        .push(
+            Container::row()
+                .flex_grow(1.0)
+                .min_height(px(0))
+                .overflow(Overflow::Clip, Overflow::Clip)
+                .push(sidebar)
+                .push(content),
+        )
 }
 
 pub fn main() {
@@ -1010,7 +1023,7 @@ pub fn main() {
         .overflow(Overflow::Clip, Overflow::Clip)
         .width(pct(100))
         .height(pct(100))
-        .push(gallery(gallery_examples()));
+        .push(gallery());
 
     retgui_main(RetGuiOptions::basic("Gallery"));
 }
@@ -1024,11 +1037,14 @@ fn gallery_navigation_preserves_block_and_flex_layouts() {
     run("Gallery layout", |test| {
         let lines = text();
         let gradients = gradient();
-        let gallery = gallery(vec![
+        let studio = ThemingDemo::new();
+        let examples = vec![
             GalleryExample::new("Text", &lines),
+            GalleryExample::new("Theming", studio.showcase()),
             GalleryExample::new("Gradients", &gradients),
-        ]);
-        let sidebar = gallery.get_first_child().unwrap();
+        ];
+        let gallery = gallery_layout(&studio, examples);
+        let sidebar = gallery.get_last_child().unwrap().get_first_child().unwrap();
         let window = Window::new_with_renderer("Gallery", RendererType::Blank).push(gallery);
         test.open(&window, Size::new(900.0, 600.0));
 

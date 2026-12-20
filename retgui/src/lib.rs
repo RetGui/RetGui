@@ -39,6 +39,7 @@ pub mod events;
 pub mod layout;
 pub mod style;
 pub mod text;
+pub mod theme;
 
 mod accessibility;
 mod app;

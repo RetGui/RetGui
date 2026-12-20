@@ -16,6 +16,8 @@ use crate::geometry::TrblRectangle;
 use crate::layout::layout::Layout;
 use crate::layout::layout_context::LayoutContext;
 use crate::style::{Animation, Overflow, Style, Unit};
+use crate::theme::scope::ThemeScope;
+use crate::theme::ColorRole;
 
 /// Stores common data to most elements.
 #[derive(Clone)]
@@ -31,6 +33,7 @@ pub struct ElementData {
 
     /// The style of the element.
     pub style: Style,
+    pub(crate) theme: ThemeScope,
 
     /// Stores the layout data for an element.
     pub layout: Layout,
@@ -90,6 +93,7 @@ impl ElementData {
             parent: None,
             window: None,
             style: Style::new(),
+            theme: ThemeScope::default(),
             layout: Layout::new(is_scrollable),
             children: Default::default(),
             id: None,
@@ -215,6 +219,10 @@ impl ElementData {
     }
 
     pub fn apply_borders(&mut self, scale_factor: f64) {
+        if self.unfocused_outline_color.is_some() {
+            let color = ColorRole::Primary.resolve_or(crate::palette::css::DODGER_BLUE);
+            self.style.set_outline_color(TrblRectangle::new_all(color));
+        }
         let current_style = self.style();
         let has_border = current_style.has_border();
         let border_radius = current_style.get_border_radius();
