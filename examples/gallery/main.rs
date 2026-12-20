@@ -552,6 +552,65 @@ pub fn collapsible() -> Container {
                 .margin(px(12), px(0), px(0), px(0)),
         )
         .push(file_tree())
+        .push(external_title())
+}
+
+fn external_title() -> Container {
+    let action = Text::new("Hide output")
+        .font_size(14.0)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_align(TextAlign::Center)
+        .min_width(px(84))
+        .color(rgb(18, 85, 155))
+        .selectable(false);
+    let title = CollapsibleTitle::new()
+        .padding(px(8), px(12), px(8), px(12))
+        .background_color(rgb(229, 241, 253))
+        .border_radius_all((6.0, 6.0))
+        .push(&action);
+    let toolbar = Container::new()
+        .display(Display::Flex)
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::SpaceBetween)
+        .column_gap(px(12))
+        .push(Text::new("External title").font_weight(FontWeight::SEMIBOLD))
+        .push(&title);
+
+    let code = Text::new("fn main() {\n    println!(\"Hello, RetGui!\");\n}")
+        .font_family("monospace")
+        .font_size(15.0)
+        .color(rgb(241, 245, 249))
+        .background_color(rgb(30, 41, 59))
+        .border_radius_all((6.0, 6.0))
+        .padding_all(px(14));
+    let output = Collapsible::new()
+        .expanded(true)
+        .content(
+            Container::new()
+                .display(Display::Flex)
+                .align_items(AlignItems::Center)
+                .width(pct(100))
+                .column_gap(px(16))
+                .padding_all(px(12))
+                .border_width(px(0), px(0), px(0), px(3))
+                .border_color_all(rgb(18, 85, 155))
+                .background_color(rgb(241, 247, 253))
+                .push(Text::new("Output").font_size(14.0).font_weight(FontWeight::SEMIBOLD).color(rgb(18, 85, 155)))
+                .push(Text::new("Hello, RetGui!").font_family("monospace")),
+        )
+        .on_toggle(move |event| {
+            action.set_text(if event.collapsed() { "Show output" } else { "Hide output" });
+        });
+    title.set_target(Some(&output));
+
+    Container::new()
+        .display(Display::Flex)
+        .flex_direction(FlexDirection::Column)
+        .margin(px(12), px(0), px(0), px(0))
+        .row_gap(px(10))
+        .push(toolbar)
+        .push(code)
+        .push(output)
 }
 
 fn packing_list() -> Collapsible {

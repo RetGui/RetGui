@@ -5,12 +5,12 @@ use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
 use issho::ExpandCollapseState::ExpandCollapseState;
-use issho::{AccessEvent, IsshoError, Role};
+use issho::{AccessKey, Role};
 use retgui_renderer::RenderList;
 
 use retgui_resource_manager::ResourceManager;
 
-use crate::app::queue_event;
+use crate::app::{FOCUS, queue_event};
 use crate::elements::element_data::ElementData;
 use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
 use crate::elements::traits::clone_element;
@@ -22,8 +22,10 @@ use crate::text::text_context::TextContext;
 
 pub(super) mod collapsible_title;
 
+use collapsible_title::CollapsibleTitleInner;
+
 /// A container toggled by a [`CollapsibleTitle`](crate::elements::CollapsibleTitle).
-/// The title targets its nearest enclosing collapsible by default.
+/// A direct title child targets this collapsible by default.
 #[derive(Clone)]
 pub struct Collapsible {
     pub(crate) inner: Rc<RefCell<CollapsibleInner>>,
@@ -33,6 +35,7 @@ pub struct Collapsible {
 pub(crate) struct CollapsibleInner {
     element_data: ElementData,
     collapsed: bool,
+    title: Option<AccessKey>,
     content_child: Option<DynElement>,
     previous_display: Option<Display>,
 }
@@ -47,6 +50,7 @@ impl Element for Collapsible {}
 
 impl Drop for CollapsibleInner {
     fn drop(&mut self) {
+        self.set_title(None);
         self.restore_content_display();
         ElementInternals::drop(self)
     }
@@ -75,6 +79,15 @@ impl crate::elements::ElementData for CollapsibleInner {
 impl ElementInternals for CollapsibleInner {
     fn deep_clone(&self) -> DynElement {
         let cloned = clone_element::<Self, _>(self, |_, _| None);
+        let mut inner = cloned.borrow_mut();
+        inner.title = self.title.and_then(|key| {
+            let index = self
+                .element_data
+                .children
+                .iter()
+                .position(|child| child.borrow().element_data().access_key == Some(key))?;
+            inner.element_data.children[index].borrow().element_data().access_key
+        });
         if let Some(content) = &self.content_child {
             let index = self
                 .element_data
@@ -82,9 +95,9 @@ impl ElementInternals for CollapsibleInner {
                 .iter()
                 .position(|child| child == content)
                 .expect("the content must be a direct child");
-            let mut inner = cloned.borrow_mut();
             inner.content_child = Some(inner.element_data.children[index].clone());
         }
+        drop(inner);
         DynElement::new(cloned)
     }
 
@@ -112,7 +125,34 @@ impl ElementInternals for CollapsibleInner {
         scrollable::handle_scroll_logic(self, event);
     }
 
+    fn on_added_to_window(&mut self) {
+        if !self.element_data.animations.is_empty() {
+            self.schedule_element_animations();
+        }
+        for child in &self.element_data.children {
+            let mut child = child.inner.borrow_mut();
+            child.element_data_mut().window = self.element_data.window.clone();
+            child.on_added_to_window();
+        }
+        self.update_title();
+    }
+
+    fn on_removed_from_window(&mut self) {
+        for child in &self.element_data.children {
+            let mut child = child.inner.borrow_mut();
+            child.element_data_mut().window = None;
+            child.on_removed_from_window();
+        }
+        if !self.element_data.animations.is_empty() {
+            self.cancel_element_animations();
+        }
+        self.disable_title();
+    }
+
     fn on_child_removed(&mut self, child: &DynElement) {
+        if self.title.is_some() && self.title == CollapsibleTitleInner::implicit_key(child) {
+            self.set_title(None);
+        }
         if self.content_child.as_ref() == Some(child) {
             self.restore_content_display();
             self.content_child = None;
@@ -120,14 +160,11 @@ impl ElementInternals for CollapsibleInner {
     }
 
     fn push(&mut self, child: DynElement) {
+        let title = CollapsibleTitleInner::implicit_key(&child);
         push_child_to_element(self, child.inner);
-    }
-
-    fn on_access_event(&mut self, event: AccessEvent) -> Result<(), IsshoError> {
-        if matches!((event, self.collapsed), (AccessEvent::Expand, true) | (AccessEvent::Collapse, false)) {
-            self.toggle();
+        if title.is_some() {
+            self.set_title(title);
         }
-        Ok(())
     }
 }
 
@@ -176,7 +213,8 @@ impl CollapsibleInner {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CollapsibleInner>>| {
             RefCell::new(Self {
                 element_data: ElementData::new(me.clone(), true),
-                collapsed: false,
+                collapsed: true,
+                title: None,
                 content_child: None,
                 previous_display: None,
             })
@@ -184,7 +222,6 @@ impl CollapsibleInner {
         let mut panel = inner.borrow_mut();
         panel.element_data.create_layout_node(None);
         panel.element_data.set_accessibility_role(Role::Group);
-        panel.set_collapsed(true);
         drop(panel);
         inner
     }
@@ -199,20 +236,43 @@ impl CollapsibleInner {
             return;
         }
         self.collapsed = collapsed;
-        let data = &self.element_data;
-        if let Some(key) = data.access_key
-            && let Some(mut node) = data.access_tree.get_node_mut(key)
-        {
-            node.set_expanded(if collapsed {
-                ExpandCollapseState::Collapsed
-            } else {
-                ExpandCollapseState::Expanded
-            });
-        }
         if collapsed {
             self.hide_content();
         } else {
             self.restore_content_display();
+        }
+        self.update_title();
+    }
+
+    fn set_title(&mut self, title: Option<AccessKey>) {
+        if self.title == title {
+            return;
+        }
+        self.disable_title();
+        self.title = title;
+        self.update_title();
+    }
+
+    fn disable_title(&self) {
+        let Some(key) = self.title else { return };
+        // Window teardown can outlive the thread's focus state.
+        if let Ok(Some(focused)) = FOCUS.try_with(|focus| focus.borrow().as_ref().and_then(Weak::upgrade))
+            && let Ok(mut focused) = focused.try_borrow_mut()
+            && focused.element_data().access_key == Some(key)
+        {
+            focused.clear_focus();
+        }
+        CollapsibleTitleInner::set_expansion(&self.element_data.access_tree, key, ExpandCollapseState::LeafNode);
+    }
+
+    fn update_title(&self) {
+        if let Some(key) = self.title && self.has_window() {
+            let state = if self.collapsed {
+                ExpandCollapseState::Collapsed
+            } else {
+                ExpandCollapseState::Expanded
+            };
+            CollapsibleTitleInner::set_expansion(&self.element_data.access_tree, key, state);
         }
     }
 

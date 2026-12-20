@@ -55,22 +55,22 @@ thread_local! {
             let target = node.context().ok_or(IsshoError::MissingAccessNode(node_id))?.clone();
             drop(node);
             let target = target.upgrade().ok_or(IsshoError::MissingAccessNode(node_id))?;
-            {
+            if matches!(event, issho::AccessEvent::Focus) {
+                if !target.borrow().is_visible() || tree.is_hidden(node_id) {
+                    return Ok(());
+                }
+                // Restoring the outline can borrow this same element if it already has focus.
+                crate::elements::set_focus_outline_visible(true);
                 let mut target = target.borrow_mut();
-                if matches!(event, issho::AccessEvent::Focus) {
-                    if !target.is_visible() || tree.is_hidden(node_id) {
-                        return Ok(());
-                    }
-                    crate::elements::set_focus_outline_visible(true);
-                    if target.is_keyboard_focusable() {
-                        target.focus();
-                    } else {
-                        target.on_access_event(event)?;
-                    }
+                if target.is_keyboard_focusable() {
+                    target.focus();
                 } else {
-                    crate::elements::scrollable::handle_accessibility_scroll_event(&mut *target, &event);
                     target.on_access_event(event)?;
                 }
+            } else {
+                let mut target = target.borrow_mut();
+                crate::elements::scrollable::handle_accessibility_scroll_event(&mut *target, &event);
+                target.on_access_event(event)?;
             }
             let window = target
             .borrow()
