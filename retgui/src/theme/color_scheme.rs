@@ -11,21 +11,27 @@ pub struct ColorScheme {
     pub on_primary: Color,
     pub primary_container: Color,
     pub on_primary_container: Color,
+
     pub inverse_primary: Color,
+
     pub secondary: Color,
     pub on_secondary: Color,
     pub secondary_container: Color,
     pub on_secondary_container: Color,
+
     pub tertiary: Color,
     pub on_tertiary: Color,
     pub tertiary_container: Color,
     pub on_tertiary_container: Color,
+
     pub error: Color,
     pub on_error: Color,
     pub error_container: Color,
     pub on_error_container: Color,
+
     pub background: Color,
     pub on_background: Color,
+
     pub surface: Color,
     pub on_surface: Color,
     pub surface_variant: Color,
@@ -40,18 +46,23 @@ pub struct ColorScheme {
     pub surface_container: Color,
     pub surface_container_high: Color,
     pub surface_container_highest: Color,
+
     pub outline: Color,
     pub outline_variant: Color,
+
     pub scrim: Color,
     pub shadow: Color,
+
     pub primary_fixed: Color,
     pub primary_fixed_dim: Color,
     pub on_primary_fixed: Color,
     pub on_primary_fixed_variant: Color,
+
     pub secondary_fixed: Color,
     pub secondary_fixed_dim: Color,
     pub on_secondary_fixed: Color,
     pub on_secondary_fixed_variant: Color,
+
     pub tertiary_fixed: Color,
     pub tertiary_fixed_dim: Color,
     pub on_tertiary_fixed: Color,
@@ -65,21 +76,27 @@ pub enum ColorRole {
     OnPrimary,
     PrimaryContainer,
     OnPrimaryContainer,
+
     InversePrimary,
+
     Secondary,
     OnSecondary,
     SecondaryContainer,
     OnSecondaryContainer,
+
     Tertiary,
     OnTertiary,
     TertiaryContainer,
     OnTertiaryContainer,
+
     Error,
     OnError,
     ErrorContainer,
     OnErrorContainer,
+
     Background,
     OnBackground,
+
     Surface,
     OnSurface,
     SurfaceVariant,
@@ -94,18 +111,23 @@ pub enum ColorRole {
     SurfaceContainer,
     SurfaceContainerHigh,
     SurfaceContainerHighest,
+
     Outline,
     OutlineVariant,
+
     Scrim,
     Shadow,
+
     PrimaryFixed,
     PrimaryFixedDim,
     OnPrimaryFixed,
     OnPrimaryFixedVariant,
+
     SecondaryFixed,
     SecondaryFixedDim,
     OnSecondaryFixed,
     OnSecondaryFixedVariant,
+
     TertiaryFixed,
     TertiaryFixedDim,
     OnTertiaryFixed,
@@ -119,21 +141,27 @@ impl ColorScheme {
             on_primary: rgb24(0xFFFFFF),
             primary_container: rgb24(0xEADDFF),
             on_primary_container: rgb24(0x21005D),
+
             inverse_primary: rgb24(0xD0BCFF),
+
             secondary: rgb24(0x625B71),
             on_secondary: rgb24(0xFFFFFF),
             secondary_container: rgb24(0xE8DEF8),
             on_secondary_container: rgb24(0x1D192B),
+
             tertiary: rgb24(0x7D5260),
             on_tertiary: rgb24(0xFFFFFF),
             tertiary_container: rgb24(0xFFD8E4),
             on_tertiary_container: rgb24(0x31111D),
+
             error: rgb24(0xB3261E),
             on_error: rgb24(0xFFFFFF),
             error_container: rgb24(0xF9DEDC),
             on_error_container: rgb24(0x410E0B),
+
             background: rgb24(0xFEF7FF),
             on_background: rgb24(0x1D1B20),
+
             surface: rgb24(0xFEF7FF),
             on_surface: rgb24(0x1D1B20),
             surface_variant: rgb24(0xE7E0EC),
@@ -148,18 +176,23 @@ impl ColorScheme {
             surface_container: rgb24(0xF3EDF7),
             surface_container_high: rgb24(0xECE6F0),
             surface_container_highest: rgb24(0xE6E0E9),
+
             outline: rgb24(0x79747E),
             outline_variant: rgb24(0xCAC4D0),
+
             scrim: rgb24(0x000000),
             shadow: rgb24(0x000000),
+
             primary_fixed: rgb24(0xEADDFF),
             primary_fixed_dim: rgb24(0xD0BCFF),
             on_primary_fixed: rgb24(0x21005D),
             on_primary_fixed_variant: rgb24(0x4F378B),
+
             secondary_fixed: rgb24(0xE8DEF8),
             secondary_fixed_dim: rgb24(0xCCC2DC),
             on_secondary_fixed: rgb24(0x1D192B),
             on_secondary_fixed_variant: rgb24(0x4A4458),
+
             tertiary_fixed: rgb24(0xFFD8E4),
             tertiary_fixed_dim: rgb24(0xEFB8C8),
             on_tertiary_fixed: rgb24(0x31111D),
@@ -173,21 +206,27 @@ impl ColorScheme {
             on_primary: rgb24(0x381E72),
             primary_container: rgb24(0x4F378B),
             on_primary_container: rgb24(0xEADDFF),
+
             inverse_primary: rgb24(0x6750A4),
+
             secondary: rgb24(0xCCC2DC),
             on_secondary: rgb24(0x332D41),
             secondary_container: rgb24(0x4A4458),
             on_secondary_container: rgb24(0xE8DEF8),
+
             tertiary: rgb24(0xEFB8C8),
             on_tertiary: rgb24(0x492532),
             tertiary_container: rgb24(0x633B48),
             on_tertiary_container: rgb24(0xFFD8E4),
+
             error: rgb24(0xF2B8B5),
             on_error: rgb24(0x601410),
             error_container: rgb24(0x8C1D18),
             on_error_container: rgb24(0xF9DEDC),
+
             background: rgb24(0x141218),
             on_background: rgb24(0xE6E0E9),
+
             surface: rgb24(0x141218),
             on_surface: rgb24(0xE6E0E9),
             surface_variant: rgb24(0x49454F),
@@ -202,18 +241,23 @@ impl ColorScheme {
             surface_container: rgb24(0x211F26),
             surface_container_high: rgb24(0x2B2930),
             surface_container_highest: rgb24(0x36343B),
+
             outline: rgb24(0x938F99),
             outline_variant: rgb24(0x49454F),
+
             scrim: rgb24(0x000000),
             shadow: rgb24(0x000000),
+
             primary_fixed: rgb24(0xEADDFF),
             primary_fixed_dim: rgb24(0xD0BCFF),
             on_primary_fixed: rgb24(0x21005D),
             on_primary_fixed_variant: rgb24(0x4F378B),
+
             secondary_fixed: rgb24(0xE8DEF8),
             secondary_fixed_dim: rgb24(0xCCC2DC),
             on_secondary_fixed: rgb24(0x1D192B),
             on_secondary_fixed_variant: rgb24(0x4A4458),
+
             tertiary_fixed: rgb24(0xFFD8E4),
             tertiary_fixed_dim: rgb24(0xEFB8C8),
             on_tertiary_fixed: rgb24(0x31111D),
@@ -229,21 +273,27 @@ impl ColorRole {
             Self::OnPrimary => scheme.on_primary,
             Self::PrimaryContainer => scheme.primary_container,
             Self::OnPrimaryContainer => scheme.on_primary_container,
+
             Self::InversePrimary => scheme.inverse_primary,
+
             Self::Secondary => scheme.secondary,
             Self::OnSecondary => scheme.on_secondary,
             Self::SecondaryContainer => scheme.secondary_container,
             Self::OnSecondaryContainer => scheme.on_secondary_container,
+
             Self::Tertiary => scheme.tertiary,
             Self::OnTertiary => scheme.on_tertiary,
             Self::TertiaryContainer => scheme.tertiary_container,
             Self::OnTertiaryContainer => scheme.on_tertiary_container,
+
             Self::Error => scheme.error,
             Self::OnError => scheme.on_error,
             Self::ErrorContainer => scheme.error_container,
             Self::OnErrorContainer => scheme.on_error_container,
+
             Self::Background => scheme.background,
             Self::OnBackground => scheme.on_background,
+
             Self::Surface => scheme.surface,
             Self::OnSurface => scheme.on_surface,
             Self::SurfaceVariant => scheme.surface_variant,
@@ -258,18 +308,23 @@ impl ColorRole {
             Self::SurfaceContainer => scheme.surface_container,
             Self::SurfaceContainerHigh => scheme.surface_container_high,
             Self::SurfaceContainerHighest => scheme.surface_container_highest,
+
             Self::Outline => scheme.outline,
             Self::OutlineVariant => scheme.outline_variant,
+
             Self::Scrim => scheme.scrim,
             Self::Shadow => scheme.shadow,
+
             Self::PrimaryFixed => scheme.primary_fixed,
             Self::PrimaryFixedDim => scheme.primary_fixed_dim,
             Self::OnPrimaryFixed => scheme.on_primary_fixed,
             Self::OnPrimaryFixedVariant => scheme.on_primary_fixed_variant,
+
             Self::SecondaryFixed => scheme.secondary_fixed,
             Self::SecondaryFixedDim => scheme.secondary_fixed_dim,
             Self::OnSecondaryFixed => scheme.on_secondary_fixed,
             Self::OnSecondaryFixedVariant => scheme.on_secondary_fixed_variant,
+
             Self::TertiaryFixed => scheme.tertiary_fixed,
             Self::TertiaryFixedDim => scheme.tertiary_fixed_dim,
             Self::OnTertiaryFixed => scheme.on_tertiary_fixed,
@@ -296,15 +351,20 @@ impl ColorRole {
             Primary => OnPrimary,
             PrimaryContainer => OnPrimaryContainer,
             PrimaryFixed | PrimaryFixedDim => OnPrimaryFixed,
+
             Secondary => OnSecondary,
             SecondaryContainer => OnSecondaryContainer,
             SecondaryFixed | SecondaryFixedDim => OnSecondaryFixed,
+
             Tertiary => OnTertiary,
             TertiaryContainer => OnTertiaryContainer,
             TertiaryFixed | TertiaryFixedDim => OnTertiaryFixed,
+
             Error => OnError,
             ErrorContainer => OnErrorContainer,
+
             Background => OnBackground,
+
             SurfaceVariant => OnSurfaceVariant,
             InverseSurface => InverseOnSurface,
             Surface
@@ -315,6 +375,7 @@ impl ColorRole {
             | SurfaceContainer
             | SurfaceContainerHigh
             | SurfaceContainerHighest => OnSurface,
+
             _ => return None,
         })
     }

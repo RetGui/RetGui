@@ -1181,7 +1181,6 @@ dependencies = [
  "retgui",
  "retgui_builder",
  "serde",
- "theme_studio",
  "util",
 ]
 
@@ -4305,14 +4304,6 @@ dependencies = [
  "retgui",
  "retgui_builder",
  "util",
-]
-
-[[package]]
-name = "theme_studio"
-version = "0.1.0"
-dependencies = [
- "retgui",
- "retgui_builder",
 ]
 
 [[package]]

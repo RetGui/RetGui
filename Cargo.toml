@@ -15,7 +15,6 @@ members = [
     "examples/text",
     "examples/jsframeworkbench",
     "examples/gallery",
-    "examples/theme_studio",
     "syntect_dumper",
     "renderer",
     "primitives",

@@ -28,11 +28,10 @@ use retgui_builder::{
 
 use serde::Deserialize;
 
-use theme_studio::ThemeStudio;
+use theming::ThemingDemo;
 use util::setup_logging;
 
-#[cfg(test)]
-mod theme_test;
+mod theming;
 
 #[cfg(all(
     feature = "video",
@@ -841,9 +840,9 @@ impl NavigationSelection {
     }
 }
 
-fn gallery_examples(studio: &ThemeStudio) -> Vec<GalleryExample> {
+fn gallery_examples(studio: &ThemingDemo) -> Vec<GalleryExample> {
     vec![
-        GalleryExample::new("Theme studio", studio.showcase()),
+        GalleryExample::new("Theming", studio.showcase()),
         GalleryExample::new("Animations", animations()),
         #[cfg(feature = "audio")]
         GalleryExample::titled("Audio", audio()),
@@ -950,12 +949,12 @@ fn select_example(examples: &[GalleryExample], selected_index: usize) {
 }
 
 fn gallery() -> Container {
-    let studio = ThemeStudio::new();
+    let studio = ThemingDemo::new();
     let examples = gallery_examples(&studio);
     gallery_layout(&studio, examples)
 }
 
-fn gallery_layout(studio: &ThemeStudio, examples: Vec<GalleryExample>) -> Container {
+fn gallery_layout(studio: &ThemingDemo, examples: Vec<GalleryExample>) -> Container {
     let examples = Rc::new(examples);
     let sidebar = sidebar();
     let content = content_pane();
