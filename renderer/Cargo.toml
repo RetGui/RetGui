@@ -34,7 +34,7 @@ features = []
 git = "https://github.com/linebender/vello"
 rev = "ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
 default-features = false
-features = ["default"]
+features = ["wgpu", "text", "all_shader_features"]
 optional = true
 
 [dependencies.vello_common]
@@ -48,10 +48,14 @@ optional = true
 version = "0.4.8"
 optional = true
 
-[dependencies.wgpu]
+[target.'cfg(windows)'.dependencies.wgpu]
 version = "30.0.2"
 default-features = false
-features = ["wgsl", "vulkan", "dx12"]
+features = ["std", "parking_lot", "dx12", "wgsl"]
+optional = true
+
+[target.'cfg(not(windows))'.dependencies.wgpu]
+version = "30.0.2"
 optional = true
 
 [dependencies.peniko]
@@ -73,9 +77,3 @@ workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
-
-[target.'cfg(target_os = "macos")'.dependencies.wgpu]
-version = "30.0.2"
-default-features = false
-optional = true
-features = ["metal"]

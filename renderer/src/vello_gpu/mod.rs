@@ -36,6 +36,8 @@ use crate::vello_gpu::image::draw_image_frame;
 use crate::vello_gpu::image::{draw_image, upload_image};
 use crate::vello_gpu::render_context::{RenderContext, RenderSurface, create_vello_renderer};
 
+const USE_WEBGL: bool = cfg!(all(not(windows), feature = "vello_gpu_renderer_webgl"));
+
 pub struct ActiveRenderState {
     // The fields MUST be in this order, so that the surface is dropped before the window
     surface: RenderSurface<'static>,
@@ -342,10 +344,11 @@ impl VelloGpuRenderer {
                 width,
                 height,
                 present_mode_for_vsync(true),
-                #[cfg(feature = "vello_gpu_renderer_webgl")]
-                TextureFormat::Rgba8Unorm,
-                #[cfg(not(feature = "vello_gpu_renderer_webgl"))]
-                TextureFormat::Bgra8Unorm,
+                if USE_WEBGL {
+                    TextureFormat::Rgba8Unorm
+                } else {
+                    TextureFormat::Bgra8Unorm
+                },
             )
             .await;
 
