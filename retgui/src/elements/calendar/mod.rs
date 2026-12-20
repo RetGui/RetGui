@@ -97,12 +97,6 @@ impl crate::elements::ElementData for CalendarInner {
 }
 
 impl ElementInternals for CalendarInner {
-    fn on_theme_changed(&mut self) {
-        for index in 0..self.day_dates.len() {
-            self.style_day(index, self.selected_index == Some(index), self.today_index == Some(index));
-        }
-    }
-
     fn deep_clone(&self) -> DynElement {
         let cloned = clone_element::<Self, _>(self, |_, _| None);
         fn collect(source: &[DynElement], cloned: &[DynElement], map: &mut std::collections::HashMap<u64, DynElement>) {
@@ -407,7 +401,7 @@ impl CalendarInner {
             if selected {
                 self.selected_index = Some(self.day_dates.len() - 1);
             }
-            let index = self.day_dates.len() - 1;
+            let is_in_current_month = start_date.month().ordinal == self.focus_month;
             let date_str = format_date_day_number(&self.locale, &start_date);
             day_element.with_mut(|el| {
                 (el as &mut dyn std::any::Any)
@@ -415,7 +409,17 @@ impl CalendarInner {
                     .unwrap()
                     .set_text(&date_str);
             });
-            self.style_day(index, selected, date == today);
+            let (color, role) = if selected {
+                (rgb(255, 255, 255), ColorRole::OnPrimary)
+            } else if !(self.start_year..=self.end_year).contains(&(date.year() as i32)) {
+                (rgb(170, 170, 170), ColorRole::OutlineVariant)
+            } else if is_in_current_month {
+                (rgb(0, 0, 0), ColorRole::OnSurface)
+            } else {
+                (rgb(120, 120, 120), ColorRole::Outline)
+            };
+            day_element.set_color(color);
+            day_element.set_color_role(role);
             let mut label = format!(
                 "{}-{:02}-{:02}",
                 start_date.year().extended_year(),
@@ -429,6 +433,22 @@ impl CalendarInner {
             self.day_labels.push(label.clone());
             if selected {
                 label.push_str(", selected");
+            }
+            cell.set_border_color_all(if date == today {
+                if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
+            } else {
+                crate::Color::TRANSPARENT
+            });
+            cell.set_background_color(if selected {
+                rgb(38, 67, 101)
+            } else {
+                crate::Color::TRANSPARENT
+            });
+            if date == today {
+                cell.set_border_role(if selected { ColorRole::OnPrimary } else { ColorRole::Primary });
+            }
+            if selected {
+                cell.set_background_role(ColorRole::Primary);
             }
             cell.with_mut(|element| {
                 let data = element.element_data_mut();
@@ -446,36 +466,33 @@ impl CalendarInner {
         }
     }
 
-    fn style_day(&self, index: usize, selected: bool, today: bool) {
-        let date = self.day_dates[index];
-        let foreground = if selected {
-            ColorRole::OnPrimary.resolve_or(crate::Color::WHITE)
-        } else if !(self.start_year..=self.end_year).contains(&(date.year() as i32)) {
-            ColorRole::Outline.resolve_or(rgb(170, 170, 170))
-        } else if date.month() as u8 == self.focus_month {
-            ColorRole::OnSurface.resolve_or(crate::Color::BLACK)
+    fn set_day_selected(&self, index: usize, selected: bool) {
+        let (color, role) = if selected {
+            (rgb(255, 255, 255), ColorRole::OnPrimary)
+        } else if self.day_dates[index].month() as u8 == self.focus_month {
+            (rgb(0, 0, 0), ColorRole::OnSurface)
         } else {
-            ColorRole::OnSurfaceVariant.resolve_or(rgb(120, 120, 120))
+            (rgb(120, 120, 120), ColorRole::Outline)
         };
-        self.days[index].set_color(foreground);
+        self.days[index].set_color(color);
+        self.days[index].set_color_role(role);
         let cell = &self.day_cells[index];
-        cell.set_border_color_all(if today && selected {
-            ColorRole::OnPrimary.resolve_or(rgb(100, 230, 210))
-        } else if today {
-            ColorRole::Primary.resolve_or(rgb(0, 130, 110))
+        cell.set_border_color_all(if self.today_index == Some(index) {
+            if selected { rgb(100, 230, 210) } else { rgb(0, 130, 110) }
         } else {
             crate::Color::TRANSPARENT
         });
         cell.set_background_color(if selected {
-            ColorRole::Primary.resolve_or(rgb(38, 67, 101))
+            rgb(38, 67, 101)
         } else {
             crate::Color::TRANSPARENT
         });
-    }
-
-    fn set_day_selected(&self, index: usize, selected: bool) {
-        self.style_day(index, selected, self.today_index == Some(index));
-        let cell = &self.day_cells[index];
+        if self.today_index == Some(index) {
+            cell.set_border_role(if selected { ColorRole::OnPrimary } else { ColorRole::Primary });
+        }
+        if selected {
+            cell.set_background_role(ColorRole::Primary);
+        }
         let mut label = self.day_labels[index].clone();
         if selected {
             label.push_str(", selected");
