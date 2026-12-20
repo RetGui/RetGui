@@ -4,7 +4,7 @@ const fn rgb24(value: u32) -> Color {
     Color::from_rgb8((value >> 16) as u8, (value >> 8) as u8, value as u8)
 }
 
-/// Material 3 color roles. Override individual fields on a light or dark scheme.
+/// [Material 3 color roles](https://m3.material.io/styles/color/roles). Override individual fields on a light or dark scheme.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorScheme {
     pub primary: Color,
@@ -69,7 +69,7 @@ pub struct ColorScheme {
     pub on_tertiary_fixed_variant: Color,
 }
 
-/// A color resolved against the global Material theme.
+/// A [Material 3 color role](https://m3.material.io/styles/color/roles) resolved against the global theme.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ColorRole {
     Primary,

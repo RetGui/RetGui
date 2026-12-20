@@ -24,7 +24,7 @@ impl TypeStyle {
     }
 }
 
-/// The Material 3 type scale.
+/// The [Material 3 type scale](https://m3.material.io/styles/typography/type-scale-tokens).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Typography {
     pub display_large: TypeStyle,
@@ -44,6 +44,7 @@ pub struct Typography {
     pub label_small: TypeStyle,
 }
 
+/// [Material 3 type scale](https://m3.material.io/styles/typography/type-scale-tokens).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TypographyRole {
     DisplayLarge,

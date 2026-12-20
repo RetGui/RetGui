@@ -21,6 +21,7 @@ impl Default for ThemeContext {
 
 #[derive(Clone, Default)]
 pub(crate) struct ThemeScope {
+    /// The parent's theme setting.
     inherited: ThemeContext,
     pub(crate) color: Option<ColorRole>,
     pub(crate) typography: Option<TypographyRole>,
@@ -43,6 +44,7 @@ impl ThemeScope {
     }
 }
 
+/// Stores the parent's theme setting.
 pub(crate) fn inherit(element: &mut dyn ElementInternals, parent: &ThemeContext) {
     let scope = &mut element.element_data_mut().theme;
     if scope.inherited != *parent {
@@ -73,7 +75,6 @@ pub(crate) fn refresh_widget<E: ElementInternals + ?Sized>(element: &mut E) {
     element.request_window_redraw();
 }
 
-// A local setter owns its property across subsequent theme changes.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct TextOverrides {
     pub(crate) family: bool,

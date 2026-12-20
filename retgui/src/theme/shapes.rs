@@ -22,6 +22,7 @@ impl RoundedCornerShape {
     }
 }
 
+/// [Material 3 corner radius scale](https://m3.material.io/styles/shape/corner-radius-scale).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shapes {
     pub extra_small: RoundedCornerShape,
@@ -31,6 +32,7 @@ pub struct Shapes {
     pub extra_large: RoundedCornerShape,
 }
 
+/// [Material 3 corner radius scale](https://m3.material.io/styles/shape/corner-radius-scale).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeRole {
     ExtraSmall,
