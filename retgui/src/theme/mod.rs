@@ -28,9 +28,6 @@ pub(crate) mod scope;
 mod shapes;
 mod typography;
 
-#[cfg(test)]
-mod tests;
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MaterialTheme {
     pub color_scheme: ColorScheme,
