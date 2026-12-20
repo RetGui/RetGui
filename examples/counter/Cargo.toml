@@ -15,7 +15,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 retgui_builder = { path = "../../builder" }
-util = { path = "../util" }
 
 [dependencies.retgui]
 path = "../../retgui"
