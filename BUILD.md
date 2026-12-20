@@ -7,6 +7,14 @@ the prebuilt static GStreamer SDK on the first build with the `video` feature.
 It caches the SDK in the Cargo target directory. Prebuilt applications already
 contain the GStreamer libraries.
 
+The Linux SDK requests `-lnsl` at link time. On Pop!_OS, Ubuntu, and Debian,
+install the `libnsl` development package before building with `video` (enabled
+by default in the gallery).
+
+```sh
+sudo apt install libnsl-dev
+```
+
 ### Offline builds
 
 Set `RETGUI_GSTREAMER_SDK` to the directory containing the GStreamer SDK archive

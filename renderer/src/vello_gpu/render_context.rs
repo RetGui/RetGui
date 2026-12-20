@@ -56,10 +56,13 @@ pub(crate) fn create_vello_renderer(render_cx: &RenderContext, surface: &RenderS
 impl RenderContext {
     /// Creates a new render context
     pub(crate) fn new() -> Self {
-        #[cfg(not(feature = "vello_gpu_renderer_webgl"))]
-        let backends = wgpu::Backends::from_env().unwrap_or_default();
-        #[cfg(feature = "vello_gpu_renderer_webgl")]
-        let backends = wgpu::Backends::GL;
+        let backends = if cfg!(windows) {
+            wgpu::Backends::DX12
+        } else if super::USE_WEBGL {
+            wgpu::Backends::GL
+        } else {
+            wgpu::Backends::from_env().unwrap_or_default()
+        };
         let flags = wgpu::InstanceFlags::from_build_config().with_env();
         let backend_options = wgpu::BackendOptions::from_env_or_default();
         let instance = Instance::new(wgpu::InstanceDescriptor {
@@ -161,15 +164,16 @@ impl RenderContext {
         let adapter = wgpu::util::initialize_adapter_from_env_or_default(&self.instance, compatible_surface)
             .await
             .ok()?;
-        #[cfg(feature = "vello_gpu_renderer_webgl")]
-        let limits = Limits {
-            max_color_attachments: 4,
-            max_texture_dimension_2d: adapter.limits().max_texture_dimension_2d,
-            max_buffer_size: adapter.limits().max_buffer_size,
-            ..Limits::downlevel_webgl2_defaults()
+        let limits = if super::USE_WEBGL {
+            Limits {
+                max_color_attachments: 4,
+                max_texture_dimension_2d: adapter.limits().max_texture_dimension_2d,
+                max_buffer_size: adapter.limits().max_buffer_size,
+                ..Limits::downlevel_webgl2_defaults()
+            }
+        } else {
+            Limits::default()
         };
-        #[cfg(not(feature = "vello_gpu_renderer_webgl"))]
-        let limits = Limits::default();
 
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {

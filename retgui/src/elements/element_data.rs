@@ -185,7 +185,7 @@ impl ElementData {
         }
     }
 
-    pub(crate) fn set_accessibility_selection_data(&mut self, selection_data: Option<issho::SelectionData>) {
+    pub(crate) fn set_accessibility_selection_data(&self, selection_data: Option<issho::SelectionData>) {
         if let Some(key) = self.access_key
             && let Some(mut node) = self.access_tree.get_node_mut(key)
         {
@@ -196,11 +196,16 @@ impl ElementData {
     /// Applies the element's resolved padding box to its retained accessibility node.
     pub(crate) fn set_accessibility_bounds_from_layout(&mut self, scale_factor: f64) {
         self.access_scale_factor = scale_factor;
-        let padding_box = self.layout.world_box().padding_rectangle().scale(scale_factor);
-
         if let Some(key) = self.access_key
             && let Some(mut node) = self.access_tree.get_node_mut(key)
         {
+            let mut padding_box = self.layout.world_box().padding_rectangle();
+            if node.role() == issho::Role::Option
+                && let Some(clip) = self.layout.clip_bounds
+            {
+                padding_box = padding_box.intersection(&clip).unwrap_or_default();
+            }
+            let padding_box = padding_box.scale(scale_factor);
             let bounds = issho::AccessRect::new(
                 padding_box.x() as f64,
                 padding_box.y() as f64,

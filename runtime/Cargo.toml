@@ -3,18 +3,13 @@ name = "retgui_runtime"
 version = "0.1.1"
 edition.workspace = true
 
-[dependencies]
+[features]
+open = []
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.tokio]
 workspace = true
 default-features = false
 features = ["sync", "time"]
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.open]
-version = "5.4.5"
-default-features = false
-optional = true
-features = []
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio]
 workspace = true

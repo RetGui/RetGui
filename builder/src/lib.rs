@@ -4,8 +4,9 @@ pub use constructors::audio;
 #[cfg(feature = "code_highlighting")]
 pub use constructors::code_editor;
 pub use constructors::{
-    button, calendar, checkbox, checkbox_group, collapsible, collapsible_title, container, dropdown, h1, h2, h3, h4,
-    h5, h6, image, radio, radio_group, slider, text, text_area, text_input, tiny_vg, window,
+    button, calendar, checkbox, checkbox_group, collapsible, collapsible_title, column, container, dropdown,
+    dropdown_item, h1, h2, h3, h4, h5, h6, image, radio, radio_group, row, slider, text, text_area, text_input,
+    tiny_vg, window,
 };
 pub use element::ElementBuilder;
 #[cfg(feature = "audio")]

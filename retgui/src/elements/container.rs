@@ -9,14 +9,18 @@ use retgui_renderer::RenderList;
 use retgui_resource_manager::ResourceManager;
 
 use crate::elements::element_data::ElementData;
-use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
+use crate::elements::internal_helpers::{
+    apply_generic_container_layout, draw_generic_container, push_child_to_element,
+};
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementInternals, scrollable};
 use crate::events::EventKind;
 use crate::layout::GummyTree;
+use crate::style::{Display, FlexDirection};
 use crate::text::text_context::TextContext;
 
-/// Stores one or more elements.
+/// Stacks children vertically using [block layout](Display::Block) by default.
+/// Use [`Container::row`] or [`Container::column`] for flex alignment and gaps.
 ///
 /// If overflow is set to scroll, it will become scrollable.
 #[derive(Clone)]
@@ -98,23 +102,33 @@ impl ElementInternals for ContainerInner {
 }
 
 impl Container {
-
-    /// Creates an empty container.
+    /// Creates an empty block container.
     pub fn new() -> Self {
-        Self {
-            inner: ContainerInner::new(),
-        }
+        Self::with_layout(None)
     }
-}
 
-impl ContainerInner {
-    fn new() -> Rc<RefCell<Self>> {
+    /// Creates a flex container that arranges children horizontally.
+    pub fn row() -> Self {
+        Self::with_layout(Some(FlexDirection::Row))
+    }
+
+    /// Creates a flex container that arranges children vertically.
+    pub fn column() -> Self {
+        Self::with_layout(Some(FlexDirection::Column))
+    }
+
+    fn with_layout(flex_direction: Option<FlexDirection>) -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<ContainerInner>>| {
-            RefCell::new(ContainerInner {
-                element_data: ElementData::new(me.clone(), true),
-            })
+            let mut element_data = ElementData::new(me.clone(), true);
+            if let Some(direction) = flex_direction {
+                element_data.style.set_display(Display::Flex);
+                element_data.style.set_flex_direction(direction);
+            } else {
+                element_data.style.set_display(Display::Block);
+            }
+            element_data.create_layout_node(None);
+            RefCell::new(ContainerInner { element_data })
         });
-        inner.borrow_mut().element_data.create_layout_node(None);
-        inner
+        Self { inner }
     }
 }

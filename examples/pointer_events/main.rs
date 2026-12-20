@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use retgui::elements::{AsElement, Container, Element, Text, Window};
 use retgui::events::{Event, PointerEnterEvent, PointerLeaveEvent};
-use retgui::style::{AlignItems, Display, FlexDirection, JustifyContent, Overflow, Position, Unit};
+use retgui::style::{AlignItems, Display, JustifyContent, Overflow, Position, Unit};
 use retgui::{Color, fit_content, pct};
 
 use retgui_builder::ElementBuilder;
@@ -14,9 +14,7 @@ fn title(txt: &str) -> Text {
 }
 
 fn event_log() -> (Container, Rc<dyn Fn(String)>) {
-    let event_log = Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    let event_log = Container::column()
         .overflow(Overflow::Visible, Overflow::Scroll)
         .width(Unit::Px(300.0))
         .height(Unit::Px(200.0))
@@ -45,9 +43,7 @@ fn event_log() -> (Container, Rc<dyn Fn(String)>) {
             }
         });
 
-    let container = Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    let container = Container::column()
         .row_gap(Unit::Px(20.0))
         .push(event_log)
         .push(clear_log);
@@ -96,9 +92,7 @@ fn pointer_capture_example() -> Container {
             push_text_clone2("Got Pointer Capture".to_string());
         });
 
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .padding_all(Unit::Px(container_padding))
         .push(title("Pointer Capture"))
         .push(draggable_text)
@@ -124,9 +118,7 @@ fn pointer_enter_leave_example() -> Container {
         }
     };
 
-    let parent = Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Row)
+    let parent = Container::row()
         .align_items(AlignItems::Center)
         .justify_content(JustifyContent::Center)
         .width(Unit::Px(250.0))
@@ -144,9 +136,7 @@ fn pointer_enter_leave_example() -> Container {
 
     let parent = parent.push(child_container);
 
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .padding_all(Unit::Px(20.0))
         .push(title("Pointer Enter + Leave"))
         .push(parent)
@@ -154,9 +144,7 @@ fn pointer_enter_leave_example() -> Container {
 }
 
 pub fn pointer_events() -> Container {
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .overflow_y(Overflow::Scroll)
         .max_height(Unit::Percentage(100.0))
         .width(pct(100))

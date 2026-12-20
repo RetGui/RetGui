@@ -1,8 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use retgui::elements::{Button, Checkbox, Container, Dropdown, Element, Slider, Text, TextInput, Window};
-use retgui::style::{AlignItems, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow};
+use retgui::elements::{Button, Checkbox, Container, Dropdown, DropdownItem, Element, Slider, Text, TextInput, Window};
+use retgui::style::{AlignItems, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow};
 use retgui::theme::{
     ColorRole, ColorScheme, MaterialTheme, RoundedCornerShape, ShapeRole, Shapes, Typography, TypographyRole,
 };
@@ -42,7 +42,7 @@ impl ThemingDemo {
                     .selectable(false),
             )
             .on_click(move |_| studio.switch_appearance());
-        Container::new()
+        Container::row()
             .width(pct(100))
             .flex_shrink(0.0)
             .align_items(AlignItems::Center)
@@ -94,6 +94,7 @@ impl ThemingDemo {
                     .overflow(Overflow::Clip, Overflow::Scroll)
                     .push(field_note());
                 Window::new("Theme - Companion")
+                    .display(Display::Flex)
                     .flex_direction(FlexDirection::Column)
                     .push(studio.header("Companion preview"))
                     .push(panel);
@@ -153,14 +154,11 @@ impl ThemingDemo {
 }
 
 fn column(gap: i32) -> Container {
-    Container::new()
-        .flex_direction(FlexDirection::Column)
-        .row_gap(px(gap))
-        .flex_shrink(0.0)
+    Container::column().row_gap(px(gap)).flex_shrink(0.0)
 }
 
 fn wrapping_row(gap: i32) -> Container {
-    Container::new()
+    Container::row()
         .wrap(FlexWrap::Wrap)
         .gap(px(gap), px(gap))
         .flex_shrink(0.0)
@@ -199,7 +197,9 @@ fn picker(label: &str, choices: &[&str], choose: impl Fn(usize) + 'static) -> Co
         .min_height(px(36))
         .accessibility_labelled_by(&title);
     for choice in choices {
-        menu.push_child(Text::new(choice).selectable(false).padding_vertical(px(4)));
+        menu.push_child(DropdownItem::new(
+            Text::new(choice).selectable(false).padding_vertical(px(4)),
+        ));
     }
     column(4).push(title).push(
         menu.selected_item(0)
@@ -503,7 +503,7 @@ fn colors() -> Container {
 fn swatches(title: &str, roles: &[(ColorRole, &str)]) -> Container {
     let row = wrapping_row(8);
     for &(role, name) in roles {
-        let sample = Container::new()
+        let sample = Container::row()
             .height(px(54))
             .align_items(AlignItems::Center)
             .padding_horizontal(px(12))

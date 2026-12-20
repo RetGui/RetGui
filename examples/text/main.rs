@@ -1,6 +1,6 @@
 use retgui::elements::{Container, TextArea, Window};
 use retgui::rgb;
-use retgui::style::{AlignItems, Display, FlexDirection, JustifyContent, Overflow, Unit};
+use retgui::style::{AlignItems, Display, JustifyContent, Overflow, Unit};
 
 use retgui_builder::ElementBuilder;
 
@@ -15,9 +15,7 @@ Morbi tincidunt porta scelerisque. Etiam sodales, leo eget molestie imperdiet, l
 Nunc tellus magna, varius eu ornare et, sodales hendrerit quam. Praesent nec magna finibus, elementum orci nec, facilisis nisi. Duis ligula mi, dapibus eget nibh a, posuere viverra ante. Aliquam efficitur mauris id quam faucibus, eget posuere turpis imperdiet. Nam vulputate sed urna vitae tincidunt. Nulla ligula urna, iaculis id urna sit amet, porta iaculis ligula. Maecenas volutpat odio at pretium commodo. Nullam faucibus efficitur neque, vitae elementum sem sollicitudin eu. Nullam rutrum nulla eu erat dignissim varius. ";
 
 pub fn text() -> Container {
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .justify_content(JustifyContent::Center)
         .align_items(AlignItems::Center)
         .width(Unit::Percentage(100.0))

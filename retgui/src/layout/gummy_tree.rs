@@ -172,7 +172,8 @@ impl GummyTree {
     }
 
     #[inline]
-    pub fn set_style(&mut self, node: NodeId, style: Style) {
+    pub fn set_style(&mut self, node: NodeId, mut style: Style) {
+        style.replaced = self.inner.get_node_context(node).is_some_and(LayoutContext::is_replaced);
         self.inner.set_style(node, style).unwrap();
         self.request_layout();
         self.request_apply_layout(node);
@@ -181,7 +182,8 @@ impl GummyTree {
     /// Creates and adds a new unattached leaf node to the tree, and returns the [`NodeId`] of the new node
     ///
     /// Creates and adds a new leaf node with a supplied context
-    pub(crate) fn new_leaf_with_context(&mut self, style: Style, context: LayoutContext) -> NodeId {
+    pub(crate) fn new_leaf_with_context(&mut self, mut style: Style, context: LayoutContext) -> NodeId {
+        style.replaced = context.is_replaced();
         self.inner.new_leaf_with_context(style, context).unwrap()
     }
 

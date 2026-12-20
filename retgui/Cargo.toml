@@ -43,7 +43,7 @@ jpeg = ["image/jpeg"]
 
 markdown = ["dep:pulldown-cmark", "code_highlighting", "http_client"]
 code_highlighting = ["dep:syntect"]
-link = ["dep:open"]
+link = []
 
 default = ["vello_gpu_renderer", "clipboard"]
 
@@ -70,7 +70,7 @@ features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"]
 
 [dependencies.issho]
 git = "https://github.com/RetGui/issho.git"
-rev = "da9ecf5f2c6372244aa4a16a466bb47fbb113a91"
+rev = "eb67c62d062cda17b959e03285130758455b8274"
 
 [dependencies.smallvec]
 version = "1.16.6"
@@ -96,7 +96,7 @@ optional = true
 
 [dependencies.syntect]
 workspace = true
-features = ["default-fancy", "parsing", "dump-load", "default-themes"]
+features = ["parsing", "dump-load", "regex-fancy"]
 optional = true
 
 [dependencies.image]
@@ -147,12 +147,6 @@ features = [
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies.tempfile]
 version = "3.27.0"
 optional = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.open]
-version = "5.4.5"
-default-features = false
-optional = true
-features = []
 
 [dependencies.retgui_primitives]
 path = "../primitives"

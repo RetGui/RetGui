@@ -7,19 +7,19 @@ use std::time::Duration;
 #[cfg(feature = "audio")]
 use retgui::elements::Audio;
 use retgui::elements::{
-    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
+    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, DropdownItem,
     DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg, Window,
 };
 use retgui::events::{ClickTrigger, Event};
-use retgui::theme::{ColorRole, ShapeRole};
 use retgui::geometry::Point;
 use retgui::style::{
     AlignItems, Animation, BoxShadow, Display, FlexDirection, FontStyle, FontWeight, JustifyContent, KeyFrame,
     Overflow, Position, Repeat, StyleVariant, TextAlign, TimingFunction,
 };
+use retgui::theme::{ColorRole, ShapeRole};
 use retgui::{
-    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, Role, auto, fit_content, pct,
-    px, retgui_main, rgba,
+    Brush, Color, ColorStop, Gradient, ResourceId, RetGuiOptions, RetGuiRuntime, Role, auto, fit_content, pct, px,
+    retgui_main, rgb, rgba,
 };
 
 use retgui_builder::{
@@ -99,7 +99,6 @@ pub fn text_input() -> Container {
     let submitted_text = Text::new("Press Enter to show the text here.").accessibility_role(Role::Status);
 
     container
-        .display(Display::Block)
         .push(title("Text Input"))
         .push(editable)
         .push(text_area.clone())
@@ -138,16 +137,13 @@ pub fn dropdown() -> Container {
     let container = Container::new();
 
     let dropdown = Dropdown::new()
+        .accessibility_label("Pet")
         .width(px(100.0))
-        .push(Text::new("Cat"))
-        .push(Text::new("Dog"))
+        .push(DropdownItem::new(Text::new("Cat")))
+        .push(DropdownItem::new(Text::new("Dog")))
         .selected_item(0);
 
-    container
-        .min_width(px(200.0))
-        .display(Display::Block)
-        .push(title("Dropdown"))
-        .push(dropdown)
+    container.min_width(px(200.0)).push(title("Dropdown")).push(dropdown)
 }
 
 pub fn text() -> Container {
@@ -167,7 +163,6 @@ pub fn text() -> Container {
     let right_aligned_text = Text::new("Right").text_align(TextAlign::Right);
 
     container
-        .display(Display::Block)
         .push(title("Text"))
         .push(normal_text)
         .push(bold_text)
@@ -204,9 +199,7 @@ pub fn variable_fonts() -> Container {
             label_for_slider.clone().text(&format!("Weight: {weight}"));
         });
 
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .row_gap(px(12.0))
         .push(title("Variable Fonts"))
         .push(Text::new(
@@ -225,7 +218,7 @@ pub fn tinyvg() -> Container {
         .width(px(250.0))
         .height(px(250.0));
 
-    container.display(Display::Block).push(title("TinyVG")).push(tinyvg)
+    container.push(title("TinyVG")).push(tinyvg)
 }
 
 pub fn images() -> Container {
@@ -236,7 +229,7 @@ pub fn images() -> Container {
         .width(px(300.0))
         .height(px(200.0));
 
-    container.display(Display::Block).push(title("Image")).push(image)
+    container.push(title("Image")).push(image)
 }
 
 #[derive(Deserialize)]
@@ -325,9 +318,7 @@ pub fn async_weather() -> Container {
             event.stop_propagation();
         });
 
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .row_gap(px(8.0))
         .push(title("Amsterdam Weather"))
         .push(button)
@@ -336,7 +327,7 @@ pub fn async_weather() -> Container {
 }
 
 pub fn gradient() -> Container {
-    let container = Container::new();
+    let container = Container::column();
 
     let linear = Gradient::new_linear(Point::new(0.0, 0.0), Point::new(1.0, 0.0)).color_stops(&[
         ColorStop::new(0.0, Color::from_rgb8(120, 0, 200)),
@@ -388,15 +379,12 @@ pub fn gradient() -> Container {
     let underline_text = Text::new("Gradient Underline").underline_gradient(Some(3.0), linear, None);
 
     container
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
         .row_gap(px(10.0))
         .push(title("Gradients"))
         .push(gradient_text)
         .push(underline_text)
         .push(
-            Container::new()
-                .display(Display::Flex)
+            Container::row()
                 .gap(px(10.0), px(10.0))
                 .push(linear_box)
                 .push(radial_box)
@@ -417,13 +405,9 @@ pub fn box_shadows() -> Container {
         ])
         .border_radius_all((8.0, 8.0))
         .padding(px(15), px(30), px(15), px(30))
-        .justify_content(JustifyContent::Center)
         .background_color(Color::from_rgb8(255, 0, 0));
 
-    container
-        .display(Display::Block)
-        .push(title("Box Shadows"))
-        .push(dropshadow_box)
+    container.push(title("Box Shadows")).push(dropshadow_box)
 }
 
 pub fn overlay() -> Container {
@@ -458,9 +442,7 @@ pub fn overlay() -> Container {
             event.stop_propagation();
         });
 
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .row_gap(px(8.0))
         .width(px(280.0))
         .min_width(auto())
@@ -493,14 +475,11 @@ pub fn multiple_windows() -> Container {
     open_new_window_btn.clone().on_click(|_e| {
         Window::new("A new window!").push(Text::new("Hi!").font_size(32.0).font_weight(FontWeight::BOLD));
     });
-    container
-        .display(Display::Block)
-        .push(title("Multiple Windows"))
-        .push(open_new_window_btn)
+    container.push(title("Multiple Windows")).push(open_new_window_btn)
 }
 
 pub fn sliders() -> Container {
-    let container = Container::new();
+    let container = Container::column();
 
     let horizontal = Text::new("Horizontal");
     let olive = Text::new("Olive track");
@@ -529,8 +508,6 @@ pub fn sliders() -> Container {
         .direction(SliderDirection::Vertical);
 
     container
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
         .row_gap(px(15.0))
         .push(title("Sliders"))
         .push(horizontal)
@@ -542,9 +519,7 @@ pub fn sliders() -> Container {
 }
 
 pub fn collapsible() -> Container {
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .max_width(px(380))
         .row_gap(px(12))
         .push(packing_list())
@@ -554,6 +529,61 @@ pub fn collapsible() -> Container {
                 .margin(px(12), px(0), px(0), px(0)),
         )
         .push(file_tree())
+        .push(external_title())
+}
+
+fn external_title() -> Container {
+    let action = Text::new("Hide output")
+        .font_size(14.0)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_align(TextAlign::Center)
+        .min_width(px(84))
+        .color(rgb(18, 85, 155))
+        .selectable(false);
+    let title = CollapsibleTitle::new()
+        .padding(px(8), px(12), px(8), px(12))
+        .background_color(rgb(229, 241, 253))
+        .border_radius_all((6.0, 6.0))
+        .push(&action);
+    let toolbar = Container::row()
+        .align_items(AlignItems::Center)
+        .justify_content(JustifyContent::SpaceBetween)
+        .column_gap(px(12))
+        .push(Text::new("External title").font_weight(FontWeight::SEMIBOLD))
+        .push(&title);
+
+    let code = Text::new("fn main() {\n    println!(\"Hello, RetGui!\");\n}")
+        .font_family("monospace")
+        .font_size(15.0)
+        .color(rgb(241, 245, 249))
+        .background_color(rgb(30, 41, 59))
+        .border_radius_all((6.0, 6.0))
+        .padding_all(px(14));
+    let output = Collapsible::new()
+        .expanded(true)
+        .content(
+            Container::row()
+                .align_items(AlignItems::Center)
+                .width(pct(100))
+                .column_gap(px(16))
+                .padding_all(px(12))
+                .border_width(px(0), px(0), px(0), px(3))
+                .border_color_all(rgb(18, 85, 155))
+                .background_color(rgb(241, 247, 253))
+                .push(Text::new("Output").font_size(14.0).font_weight(FontWeight::SEMIBOLD).color(rgb(18, 85, 155)))
+                .push(Text::new("Hello, RetGui!").font_family("monospace")),
+        )
+        .on_toggle(move |event| {
+            action.set_text(if event.collapsed() { "Show output" } else { "Hide output" });
+        });
+    title.set_target(Some(&output));
+
+    Container::column()
+        .margin(px(12), px(0), px(0), px(0))
+        .row_gap(px(10))
+        .push(toolbar)
+        .push(code)
+        .push(output)
 }
 
 fn packing_list() -> Collapsible {
@@ -614,16 +644,16 @@ fn file_tree() -> Collapsible {
     folder(
         "counter",
         true,
-        Container::new()
+        Container::column()
             .push(folder(
                 "src",
                 true,
-                Container::new().push(file("main.rs")).push(file("app.rs")),
+                Container::column().push(file("main.rs")).push(file("app.rs")),
             ))
             .push(folder(
                 "assets",
                 false,
-                Container::new().push(file("icon.png")).push(file("logo.svg")),
+                Container::column().push(file("icon.png")).push(file("logo.svg")),
             ))
             .push(file("Cargo.toml"))
             .push(file("README.md")),
@@ -669,8 +699,6 @@ fn folder(name: &'static str, expanded: bool, children: Container) -> Collapsibl
         )
         .content(
             children
-                .display(Display::Flex)
-                .flex_direction(FlexDirection::Column)
                 .margin(px(0), px(0), px(0), px(8))
                 .border_width(px(0), px(0), px(0), px(1))
                 .border_role(ColorRole::OutlineVariant)
@@ -693,7 +721,6 @@ pub fn scrollable() -> Container {
     let scrollable_container = Container::new()
         .accessibility_role(Role::Region)
         .accessibility_label("Scrollable text")
-        .display(Display::Block)
         .overflow_y(Overflow::Scroll) // Enable vertical scrolling.
         .width(px(200.0))
         .max_height(px(150.0))
@@ -706,7 +733,6 @@ pub fn scrollable() -> Container {
         .push(Text::new("The End").padding(px(0.0), px(0.0), px(10.0), px(0.0)));
 
     container
-        .display(Display::Block)
         .push(title("Scrollable"))
         .push(scrollable_container.clone())
         .push(
@@ -732,9 +758,7 @@ pub fn radio_buttons() -> Container {
     .decorative(true)
     .border_width_all(px(1))
     .border_color_all(rgba(0, 0, 0, 0));
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .push(title("Radio Button"))
         .push(
             RadioGroup::new("Pick a color")
@@ -761,9 +785,7 @@ pub fn radio_buttons() -> Container {
 }
 
 pub fn checkbox() -> Container {
-    Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .push(title("Checkbox"))
         .push(
             CheckboxGroup::new("Select your favorite foods")
@@ -796,9 +818,7 @@ struct GalleryExample {
 
 impl GalleryExample {
     fn new(label: &'static str, child: impl AsElement) -> Self {
-        let section = Container::new()
-            .display(Display::Flex)
-            .flex_direction(FlexDirection::Column)
+        let section = Container::column()
             .flex_grow(1.0)
             .width(pct(100))
             .height(pct(100))
@@ -810,9 +830,7 @@ impl GalleryExample {
     }
 
     fn titled(label: &'static str, child: impl AsElement) -> Self {
-        let content = Container::new()
-            .display(Display::Flex)
-            .flex_direction(FlexDirection::Column)
+        let content = Container::column()
             .row_gap(px(12.0))
             .push(title(label))
             .push(child);
@@ -909,11 +927,9 @@ fn navigation_button(label: &str, selected: bool) -> Button {
 }
 
 fn sidebar() -> Container {
-    Container::new()
+    Container::column()
         .accessibility_role(Role::Navigation)
         .accessibility_label("Examples")
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
         .flex_shrink(0.0)
         .width(px(176))
         .max_width(pct(40))
@@ -927,10 +943,8 @@ fn sidebar() -> Container {
 }
 
 fn content_pane() -> Container {
-    Container::new()
+    Container::column()
         .accessibility_role(Role::Main)
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Column)
         .flex_grow(1.0)
         .min_width(px(0))
         .width(pct(100))
@@ -986,14 +1000,13 @@ fn gallery_layout(studio: &ThemingDemo, examples: Vec<GalleryExample>) -> Contai
         content.clone().push(example.section.clone());
     }
 
-    Container::new()
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .width(pct(100))
         .height(pct(100))
         .background_role(ColorRole::Surface)
         .push(studio.header("RetGui Gallery"))
         .push(
-            Container::new()
+            Container::row()
                 .flex_grow(1.0)
                 .min_height(px(0))
                 .overflow(Overflow::Clip, Overflow::Clip)
@@ -1013,4 +1026,41 @@ pub fn main() {
         .push(gallery());
 
     retgui_main(RetGuiOptions::basic("Gallery"));
+}
+
+#[test]
+fn gallery_navigation_preserves_block_and_flex_layouts() {
+    use retgui::RendererType;
+    use retgui::drivers::headless::run;
+    use retgui::geometry::Size;
+
+    run("Gallery layout", |test| {
+        let lines = text();
+        let gradients = gradient();
+        let studio = ThemingDemo::new();
+        let examples = vec![
+            GalleryExample::new("Text", &lines),
+            GalleryExample::new("Theming", studio.showcase()),
+            GalleryExample::new("Gradients", &gradients),
+        ];
+        let gallery = gallery_layout(&studio, examples);
+        let sidebar = gallery.get_last_child().unwrap().get_first_child().unwrap();
+        let window = Window::new_with_renderer("Gallery", RendererType::Blank).push(gallery);
+        test.open(&window, Size::new(900.0, 600.0));
+
+        let bounds = |element: &DynElement| element.get_computed_box_transformed().border_rectangle();
+        let rows = lines.get_children();
+        assert!(bounds(&rows[0]).height() > 0.0);
+        assert!(bounds(&rows[0]).left() >= bounds(&sidebar).right());
+        for pair in rows.windows(2) {
+            assert!(bounds(&pair[0]).bottom() <= bounds(&pair[1]).top());
+        }
+
+        test.click(&sidebar.get_last_child().unwrap());
+        let swatches = gradients.get_last_child().unwrap().get_children();
+        assert!(bounds(&swatches[0]).width() > 0.0);
+        for pair in swatches.windows(2) {
+            assert!(bounds(&pair[0]).right() < bounds(&pair[1]).left());
+        }
+    });
 }

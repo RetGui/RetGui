@@ -1,8 +1,13 @@
 //! An element to select a single item from a collapsable vertical list of options.
 
+pub use item::DropdownItem;
+
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+
+use issho::ExpandCollapseState::ExpandCollapseState;
+use issho::{AccessEvent, Role, SelectionData, SelectionGroup};
 
 use peniko::Color;
 
@@ -14,9 +19,10 @@ use retgui_renderer::{Brush, RenderList};
 
 use retgui_resource_manager::ResourceManager;
 
-use winit::keyboard::KeyCode;
+use winit::keyboard::{Key, NamedKey};
 
 use crate::app::{GUMMY_TREE, queue_event};
+use crate::elements::dropdown::item::DropdownItemInner;
 use crate::elements::element_data::ElementData as ElementDataStruct;
 use crate::elements::internal_helpers::push_child;
 use crate::elements::scrollable::{apply_scroll_layout, draw_scrollbar, handle_scroll_logic_advance, set_scroll_y};
@@ -30,12 +36,14 @@ use crate::text::text_context::TextContext;
 use crate::theme::{ColorRole, ShapeRole, scope};
 use crate::{auto, max_content, px, rgba};
 
+mod item;
+
 /// An element to select a single item from a collapsable vertical list of options.
 ///
 /// # Example
 ///
 /// ```no_run
-/// use retgui::elements::{Dropdown, Text, Window};
+/// use retgui::elements::{Dropdown, DropdownItem, Text, Window};
 /// use retgui::{RetGuiOptions, retgui_main, px};
 /// use retgui_builder::{DropdownBuilder, ElementBuilder, TextBuilder};
 ///
@@ -43,9 +51,9 @@ use crate::{auto, max_content, px, rgba};
 ///     Window::new("Dropdown").push(
 ///         Dropdown::new()
 ///             .width(px(100))
-///             .push(Text::new("Item 1").font_size(20.0).selectable(false))
-///             .push(Text::new("Item 2").font_size(20.0).selectable(false))
-///             .push(Text::new("Item 3").font_size(20.0).selectable(false))
+///             .push(DropdownItem::new(Text::new("Item 1").font_size(20.0)))
+///             .push(DropdownItem::new(Text::new("Item 2").font_size(20.0)))
+///             .push(DropdownItem::new(Text::new("Item 3").font_size(20.0)))
 ///             .selected_item(0),
 ///     );
 ///     retgui_main(RetGuiOptions::basic("Dropdown"));
@@ -112,17 +120,21 @@ impl ElementData for DropdownInner {
 
 impl ElementInternals for DropdownInner {
     fn on_theme_changed(&mut self) {
-        self.floating_window.apply_borders(self.element_data.applied_scale_factor);
+        self.floating_window
+            .apply_borders(self.element_data.applied_scale_factor);
         if let Some(selected) = &self.selected_element {
             let context = self.element_data.theme.context(&self.element_data.style);
             scope::inherit(&mut *selected.borrow_mut(), &context);
         }
     }
 
-    fn on_access_event(&mut self, event: issho::AccessEvent) -> Result<(), issho::IsshoError> {
+    fn on_access_event(&mut self, event: AccessEvent) -> Result<(), issho::IsshoError> {
         match event {
-            issho::AccessEvent::Expand => self.open_menu(),
-            issho::AccessEvent::Collapse => self.close_menu(),
+            AccessEvent::Expand | AccessEvent::Invoke if self.is_floating_window_hidden => {
+                self.focus();
+                self.open_menu();
+            }
+            AccessEvent::Collapse | AccessEvent::Invoke if !self.is_floating_window_hidden => self.close_menu(),
             _ => {}
         }
         Ok(())
@@ -312,6 +324,10 @@ impl ElementInternals for DropdownInner {
     }
 
     fn on_event(&mut self, event: &mut EventKind, _text_context: &mut TextContext) {
+        if matches!(event, EventKind::Unfocus(_)) && !self.is_floating_window_hidden && !self.is_focused() {
+            self.close_menu();
+        }
+
         // Take focus if clicked.
         if let EventKind::PointerDown(pointer_button) = event {
             self.focus();
@@ -384,6 +400,7 @@ impl ElementInternals for DropdownInner {
     }
 
     fn push(&mut self, child: DynElement) {
+        DropdownItemInner::borrow(&child).set_selected(false);
         let layout_parent = self.floating_window.layout.gummy_node_id();
         push_child(self, child.inner, layout_parent);
     }
@@ -417,10 +434,12 @@ impl ElementInternals for DropdownInner {
                 );
             }
 
-            child
-                .inner
-                .borrow_mut()
-                .draw_transformed(render_list, resource_manager.clone(), scale_factor, text_context);
+            child.inner.borrow_mut().draw_transformed(
+                render_list,
+                resource_manager.clone(),
+                scale_factor,
+                text_context,
+            );
         }
         render_list.set_transform(floating_transform);
     }
@@ -518,18 +537,16 @@ impl Dropdown {
         let border_radius = [(5.0, 5.0); 4];
 
         inner.borrow_mut().element_data.create_layout_node(None);
-        inner
-            .borrow_mut()
-            .element_data
-            .set_accessibility_role(issho::Role::ComboBox);
-        if let Some(key) = inner.borrow().element_data.access_key {
-            inner
-                .borrow()
-                .element_data
-                .access_tree
-                .get_node_mut(key)
-                .unwrap()
-                .set_expanded(issho::ExpandCollapseState::ExpandCollapseState::Collapsed);
+        {
+            let data = &mut inner.borrow_mut().element_data;
+            data.set_accessibility_role(Role::ComboBox);
+            data.set_accessibility_selection_data(Some(SelectionData::SelectionGroup(SelectionGroup {
+                multiple_selectable: false,
+                is_mandatory: true,
+            })));
+            if let Some(key) = data.access_key {
+                data.access_tree.set_expanded(key, ExpandCollapseState::Collapsed);
+            }
         }
 
         inner.borrow_mut().element_data.style.set_display(Display::Flex);
@@ -670,8 +687,8 @@ impl DropdownInner {
         };
 
         let item_count = self.element_data.children.len();
-        let handled = match keyboard_event.code {
-            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space if !keyboard_event.repeat => {
+        let handled = match keyboard_event.key.as_ref() {
+            Key::Named(NamedKey::Enter) | Key::Character(" ") if !keyboard_event.repeat => {
                 if self.is_floating_window_hidden {
                     self.open_menu();
                 } else {
@@ -683,23 +700,23 @@ impl DropdownInner {
                 }
                 true
             }
-            KeyCode::Escape if !self.is_floating_window_hidden => {
+            Key::Named(NamedKey::Escape) if !self.is_floating_window_hidden => {
                 self.close_menu();
                 true
             }
-            KeyCode::ArrowDown if item_count > 0 => {
+            Key::Named(NamedKey::ArrowDown) if item_count > 0 => {
                 self.move_keyboard_selection(1, item_count);
                 true
             }
-            KeyCode::ArrowUp if item_count > 0 => {
+            Key::Named(NamedKey::ArrowUp) if item_count > 0 => {
                 self.move_keyboard_selection(-1, item_count);
                 true
             }
-            KeyCode::Home if item_count > 0 => {
+            Key::Named(NamedKey::Home) if item_count > 0 => {
                 self.set_keyboard_selection(0);
                 true
             }
-            KeyCode::End if item_count > 0 => {
+            Key::Named(NamedKey::End) if item_count > 0 => {
                 self.set_keyboard_selection(item_count - 1);
                 true
             }
@@ -733,27 +750,28 @@ impl DropdownInner {
                 self.set_selected_element(index);
                 self.queue_dropdown_item_selected(index);
             }
-        } else {
-            let highlight_changed = self.currently_hovered_element != Some(index);
-            self.currently_hovered_element = Some(index);
-            let scroll_changed = self.scroll_item_into_view(index);
-            if highlight_changed || scroll_changed {
-                self.request_window_redraw();
-            }
+        } else if let Some(item) = self.element_data.children.get(index).cloned() {
+            self.highlight_item(index, &DropdownItemInner::borrow(&item));
         }
     }
 
-    fn scroll_item_into_view(&mut self, index: usize) -> bool {
-        let Some(item) = self.element_data.children.get(index) else {
-            return false;
-        };
-        let item_box = item
-            .borrow()
-            .element_data()
-            .layout
-            .local_box_in_parent()
-            .border_rectangle();
+    fn highlight_item(&mut self, index: usize, item: &DropdownItemInner) {
+        let highlight_changed = self.currently_hovered_element != Some(index);
+        self.currently_hovered_element = Some(index);
+        if self.is_focused()
+            && let Some(root) = self.element_data.access_root
+        {
+            self.element_data
+                .access_tree
+                .set_focus(root, item.element_data().access_key);
+        }
+        if self.scroll_item_into_view(item) || highlight_changed {
+            self.request_window_redraw();
+        }
+    }
 
+    fn scroll_item_into_view(&mut self, item: &DropdownItemInner) -> bool {
+        let item_box = item.element_data().layout.local_box_in_parent().border_rectangle();
         let layout = &mut self.floating_window.layout;
         let viewport = layout.local_box().padding_rectangle();
         let current_scroll_y = layout.scroll_state.scroll_y();
@@ -786,6 +804,11 @@ impl DropdownInner {
     }
 
     pub(crate) fn set_selected_element(&mut self, child_index: usize) {
+        let child = self.element_data.children[child_index].clone();
+        self.select_item(child_index, &DropdownItemInner::borrow(&child));
+    }
+
+    fn select_item(&mut self, child_index: usize, item: &DropdownItemInner) {
         // Remove the old selected element from the layout tree.
         if let Some(old_selected_element) = &self.selected_element {
             GUMMY_TREE.with_borrow_mut(|gummy_tree| {
@@ -793,18 +816,20 @@ impl DropdownInner {
             });
         }
 
-        let child = self
-            .element_data
-            .children
-            .get(child_index)
-            .expect("There is no child at this index.");
-        self.selected_element = Some(child.clone().borrow().deep_clone().inner);
+        self.selected_element = Some(item.deep_clone().inner);
         self.selected_element
             .as_ref()
             .unwrap()
             .borrow_mut()
             .set_scale_factor(self.element_data.applied_scale_factor);
-        self.selected_element_index = Some(child_index);
+        if let Some(previous) = self.selected_element_index.replace(child_index)
+            && previous != child_index
+            && let Some(old) = self.element_data.children.get(previous)
+        {
+            DropdownItemInner::borrow(old).set_selected(false);
+        }
+        item.set_selected(true);
+        self.element_data.set_accessibility_value(item.accessible_name());
         let selected_element_id = self
             .selected_element
             .as_ref()
@@ -882,6 +907,9 @@ impl DropdownInner {
             .selected_element_index
             .or_else(|| (!self.element_data.children.is_empty()).then_some(0));
         self.queue_dropdown_toggled(true);
+        if let Some(index) = self.currently_hovered_element {
+            self.set_keyboard_selection(index);
+        }
         self.request_window_redraw();
     }
 
@@ -923,14 +951,20 @@ impl DropdownInner {
     }
 
     fn queue_dropdown_toggled(&self, is_open: bool) {
-        if let Some(key) = self.element_data.access_key
-            && let Some(mut node) = self.element_data.access_tree.get_node_mut(key)
-        {
-            node.set_expanded(if is_open {
-                issho::ExpandCollapseState::ExpandCollapseState::Expanded
+        let data = &self.element_data;
+        if let Some(key) = data.access_key {
+            let state = if is_open {
+                ExpandCollapseState::Expanded
             } else {
-                issho::ExpandCollapseState::ExpandCollapseState::Collapsed
-            });
+                ExpandCollapseState::Collapsed
+            };
+            data.access_tree.set_expanded(key, state);
+            if !is_open
+                && self.is_focused()
+                && let Some(root) = data.access_root
+            {
+                data.access_tree.set_focus(root, Some(key));
+            }
         }
 
         let target = self.element_data.me.upgrade().unwrap();

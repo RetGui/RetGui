@@ -52,7 +52,7 @@ use crate::perf_stats::{FrameStats, LayoutStats, PerfStats, RenderStats};
 use crate::render_message::{RenderBuffers, RenderCompletion};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::render_message::RenderMessage;
-use crate::style::StyleVariant;
+use crate::style::{Display, StyleVariant};
 use crate::text::text_context::TextContext;
 use crate::theme::{ColorRole, global};
 
@@ -63,7 +63,9 @@ thread_local! {
         const { RefCell::new((Vec::new(), 0)) };
 }
 
-/// A Window element.
+/// A window fills its viewport and lays out its children vertically using
+/// [block layout](Display::Block) by default. Use [flex layout](Display::Flex)
+/// for flex direction, alignment, and gaps.
 #[derive(Clone)]
 pub struct Window {
     pub(crate) inner: Rc<RefCell<WindowInternal>>,
@@ -585,6 +587,7 @@ impl WindowInternal {
             let mut inner_mut = inner.borrow_mut();
             inner_mut.element_data.style.background_role = Some(ColorRole::Surface);
             inner_mut.element_data.create_layout_node(None);
+            inner_mut.set_display(Display::Block);
             inner_mut.set_width(pct(100));
             inner_mut.set_height(pct(100));
             inner_mut.element_data.window = Some(Rc::downgrade(&inner));
@@ -1450,4 +1453,40 @@ fn should_sample_animations(element: &dyn ElementInternals) -> bool {
         .flat_map(|animation| &animation.key_frames)
         .flat_map(|frame| frame.styles())
         .any(|style| matches!(style, StyleVariant::Display(_) | StyleVariant::Visible(_)))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::drivers::headless::run;
+    use crate::elements::{Container, Element, Window};
+    use crate::geometry::Size;
+    use crate::{RendererType, pct, px};
+
+    #[test]
+    fn windows_and_containers_stack_children_at_their_natural_height_by_default() {
+        run("Window layout", |test| {
+            let window = Window::new_with_renderer("Window layout", RendererType::Blank);
+            let first = Container::new();
+            let header = Container::new();
+            header.set_height(px(8));
+            let body = Container::new();
+            body.set_height(px(12));
+            first.push_child(header);
+            first.push_child(&body);
+            let second = Container::new();
+            second.set_height(pct(50));
+            window.push_child(&first);
+            window.push_child(&second);
+
+            test.open(&window, Size::new(200.0, 100.0));
+
+            let first = first.get_computed_box_transformed().content_rectangle();
+            let second = second.get_computed_box_transformed().content_rectangle();
+            assert_eq!(body.get_computed_box_transformed().position.y, 8.0);
+            assert_eq!(first.height(), 20.0);
+            assert_eq!(first.width(), 200.0);
+            assert_eq!(second.y(), 20.0);
+            assert_eq!(second.height(), 50.0);
+        });
+    }
 }

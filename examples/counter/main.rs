@@ -1,6 +1,6 @@
 use retgui::elements::{Button, Container, Text, Window};
 use retgui::events::Event;
-use retgui::style::{AlignItems, FlexDirection, JustifyContent};
+use retgui::style::{AlignItems, JustifyContent};
 use retgui::theme::{ColorRole, MaterialTheme, TypographyRole};
 use retgui::{RetGuiOptions, pct, px, retgui_main};
 
@@ -40,16 +40,15 @@ impl Component<Container> for Counter {
                 .push(Text::new(label).selectable(false))
         };
 
-        Container::new()
+        Container::column()
             .width(pct(100))
             .height(pct(100))
-            .flex_direction(FlexDirection::Column)
             .align_items(AlignItems::Center)
             .justify_content(JustifyContent::Center)
             .row_gap(px(12))
             .push(&self.count_text)
             .push(
-                Container::new()
+                Container::row()
                     .column_gap(px(8))
                     .push(create_button(
                         "Decrement",

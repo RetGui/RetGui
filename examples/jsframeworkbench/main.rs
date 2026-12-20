@@ -6,7 +6,7 @@ use rand::seq::IndexedRandom;
 
 use retgui::elements::{Button, Container, DynElement, Element, Text, Window};
 use retgui::events::Event;
-use retgui::style::{AlignItems, Display, FlexDirection, FlexWrap, FontWeight, JustifyContent, Overflow};
+use retgui::style::{AlignItems, Display, FlexWrap, FontWeight, JustifyContent, Overflow};
 use retgui::{Color, RetGuiOptions, pct, px, retgui_main, rgb};
 
 use retgui_builder::{Component, ElementBuilder, TextBuilder};
@@ -54,7 +54,7 @@ impl Row {
                     .color(link)
                     .selectable(false),
             );
-        let element = Container::new()
+        let element = Container::row()
             .id(&format!("row-{id}"))
             .width(pct(100))
             .min_height(px(37))
@@ -111,10 +111,7 @@ impl Benchmark {
             rows: Vec::new(),
             selected: None,
             hovered: None,
-            data_list: Container::new()
-                .id("tbody")
-                .display(Display::Block)
-                .width(pct(100)),
+            data_list: Container::new().id("tbody").width(pct(100)),
         }
     }
 
@@ -185,7 +182,7 @@ impl Component<Container> for Benchmark {
     type Message = Message;
 
     fn view(&self) -> Container {
-        let title = Container::new()
+        let title = Container::row()
             .flex_basis(px(425))
             .flex_grow(1.0)
             .min_width(px(0))
@@ -197,7 +194,7 @@ impl Component<Container> for Benchmark {
                     .color(rgb(51, 51, 51)),
             );
 
-        let header = Container::new()
+        let header = Container::row()
             .width(pct(100))
             .wrap(FlexWrap::Wrap)
             .align_items(AlignItems::Start)
@@ -207,21 +204,19 @@ impl Component<Container> for Benchmark {
             .push(title)
             .push(build_buttons());
 
-        let page = Container::new()
+        let page = Container::column()
             .width(pct(100))
             .max_width(px(1170))
             .flex_shrink(0.0)
-            .flex_direction(FlexDirection::Column)
             .padding_horizontal(px(15))
             .row_gap(px(30))
             .push(header)
             .push(self.table());
 
-        Container::new()
+        Container::column()
             .width(pct(100))
             .height(pct(100))
             .overflow(Overflow::Visible, Overflow::Scroll)
-            .flex_direction(FlexDirection::Column)
             .align_items(AlignItems::Center)
             .padding_vertical(px(10))
             .background_color(Color::WHITE)
@@ -308,7 +303,7 @@ fn build_buttons() -> Container {
             .on_pointer_leave(|event| event.current_target().set_background_color(rgb(51, 122, 183)))
             .on_click(move |_| message)
             .push(Text::new(label).font_size(14.0).color(Color::WHITE).selectable(false));
-        Container::new()
+        Container::row()
             .width(pct(50))
             .min_width(px(155))
             .flex_grow(1.0)
@@ -316,7 +311,7 @@ fn build_buttons() -> Container {
             .push(button)
     };
 
-    Container::new()
+    Container::row()
         .flex_basis(px(425))
         .flex_grow(1.0)
         .min_width(px(0))
