@@ -1,5 +1,5 @@
 use retgui::elements::{Container, Element, Text, Window};
-use retgui::style::{AlignItems, FlexDirection, JustifyContent};
+use retgui::style::{AlignItems, JustifyContent};
 use retgui::{Color, RetGuiOptions, pct, px, retgui_main, rgb};
 
 use retgui_builder::{ElementBuilder, TextBuilder};
@@ -34,8 +34,7 @@ pub fn custom_event() -> Container {
         })
         .push(Text::new("Send custom event").color(Color::WHITE));
 
-    Container::new()
-        .flex_direction(FlexDirection::Column)
+    Container::column()
         .justify_content(JustifyContent::Center)
         .align_items(AlignItems::Center)
         .width(pct(100))

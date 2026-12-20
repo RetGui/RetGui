@@ -209,7 +209,7 @@ impl Calendar {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CalendarInner>>| {
             RefCell::new(CalendarInner {
                 element_data: ElementData::new(me.clone(), true),
-                week_grid: Container::new().as_dyn_element(),
+                week_grid: Container::column().as_dyn_element(),
                 days: Vec::new(),
                 day_cells: Vec::new(),
                 day_dates: Vec::new(),
@@ -218,9 +218,9 @@ impl Calendar {
                 day_labels: Vec::new(),
                 today_index: None,
                 focus_year: start_of_month.year().extended_year(),
-                day_header: Container::new().as_dyn_element(),
+                day_header: Container::row().as_dyn_element(),
                 first_day,
-                nav: Container::new().as_dyn_element(),
+                nav: Container::row().as_dyn_element(),
                 focus_month: start_of_month.month().ordinal,
                 year_dropdown: Dropdown::new().as_dyn_element(),
                 month_dropdown: Dropdown::new().as_dyn_element(),
@@ -235,8 +235,6 @@ impl Calendar {
             .element_data
             .set_accessibility_selection_data(Some(SelectionData::SelectionGroup(SelectionGroup::default())));
         let week_grid = inner_mut.week_grid.clone();
-        week_grid.set_display(Display::Flex);
-        week_grid.set_flex_direction(FlexDirection::Column);
         inner_mut.year_dropdown.set_accessibility_label("Year");
         inner_mut.month_dropdown.set_accessibility_label("Month");
         inner_mut.year_dropdown.set_width(px(100));
@@ -252,9 +250,8 @@ impl Calendar {
         for _ in 0..COLUMNS {
             let day = Text::new(day_abbreviation(&inner_mut.locale, current_header_day).as_str());
             day.set_selectable(false);
-            let cell = Container::new();
+            let cell = Container::row();
             cell.set_accessibility_role(Role::ColumnHeader);
-            cell.set_display(Display::Flex);
             cell.set_justify_content(JustifyContent::Center);
             cell.set_align_items(AlignItems::Center);
             cell.push_child(day);
@@ -264,10 +261,8 @@ impl Calendar {
             current_header_day = Weekday::from_days_since_sunday(current_header_day as isize + 1)
         }
         for _ in 0..ROWS {
-            let week = Container::new();
+            let week = Container::row();
             week.set_accessibility_role(Role::Row);
-            week.set_display(Display::Flex);
-            week.set_flex_direction(FlexDirection::Row);
             for _ in 0..COLUMNS {
                 let day_text = Text::new("");
                 day_text.set_selectable(false);
@@ -293,10 +288,8 @@ impl Calendar {
         inner_mut.set_flex_direction(FlexDirection::Column);
 
         let nav = inner_mut.nav.clone();
-        nav.set_display(Display::Flex);
         nav.set_justify_content(JustifyContent::SpaceAround);
         nav.set_align_items(AlignItems::Center);
-        nav.set_flex_direction(FlexDirection::Row);
         nav.set_width(px(CELL_SIZE.raw_value() * 7.0));
         nav.push_child(&inner_mut.year_dropdown);
         nav.push_child(&inner_mut.month_dropdown);
@@ -568,10 +561,36 @@ impl CalendarInner {
 
 #[cfg(test)]
 mod retained_tests {
+    use crate::RendererType;
+    use crate::drivers::headless::run;
     use crate::elements::Window;
     use crate::events::{ClickEvent, ClickTrigger};
+    use crate::geometry::Size;
 
     use super::*;
+
+    #[test]
+    fn weekday_headers_line_up_with_the_first_week() {
+        run("Calendar layout", |test| {
+            let window = Window::new_with_renderer("Calendar", RendererType::Blank);
+            let calendar = Calendar::new();
+            window.push_child(&calendar);
+            test.open(&window, Size::new(400.0, 400.0));
+
+            let calendar = calendar.inner.borrow();
+            let headers = calendar.day_header.get_children();
+            assert_eq!(headers.len(), COLUMNS);
+            assert_eq!(
+                calendar.day_header.get_computed_box_transformed().size().height,
+                CELL_SIZE.raw_value()
+            );
+            for (header, day) in headers.iter().zip(&calendar.day_cells) {
+                let header = header.get_computed_box_transformed();
+                let day = day.get_computed_box_transformed();
+                assert_eq!(header.position.x, day.position.x);
+            }
+        });
+    }
 
     #[test]
     fn selecting_day_does_not_rewrite_other_cells() {

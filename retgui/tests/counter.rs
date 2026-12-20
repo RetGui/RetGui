@@ -5,14 +5,14 @@ use retgui::drivers::headless::run;
 use retgui::elements::{Container, Text, Window};
 use retgui::events::{Event, PointerButton};
 use retgui::geometry::Size;
-use retgui::style::{AlignItems, FlexDirection, JustifyContent};
+use retgui::style::{AlignItems, Display, FlexDirection, JustifyContent};
 use retgui::{Color, RendererType, pct, px, rgb};
 
 use retgui_builder::{ElementBuilder, TextBuilder};
 
 fn create_button(label: &str, base_color: Color, delta: i64, state: Rc<RefCell<i64>>, count_text: Text) -> Container {
     let border_color = rgb(0, 0, 0);
-    Container::new()
+    Container::row()
         .border_width(px(1), px(2), px(3), px(4))
         .border_color(border_color, border_color, border_color, border_color)
         .border_radius((10.0, 10.0), (10.0, 10.0), (10.0, 10.0), (10.0, 10.0))
@@ -40,6 +40,7 @@ fn counter() {
         let add_button = create_button("+", rgb(76, 175, 80), 1, count.clone(), count_text.clone());
 
         let window = Window::new_with_renderer("Counter", RendererType::VelloCPU)
+            .display(Display::Flex)
             .flex_direction(FlexDirection::Column)
             .justify_content(JustifyContent::Center)
             .align_items(AlignItems::Center)
@@ -48,7 +49,7 @@ fn counter() {
             .gap(px(20), px(20))
             .push(&count_text)
             .push({
-                Container::new()
+                Container::row()
                     .gap(px(20), px(20))
                     .push(create_button(
                         "-",

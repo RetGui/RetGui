@@ -282,6 +282,46 @@ mod harness_tests {
     use super::run;
 
     #[test]
+    fn block_layout_preserves_intrinsic_image_dimensions() {
+        use retgui_resource_manager::image::ImageResource;
+        use retgui_resource_manager::resource::Resource;
+        use retgui_resource_manager::resource_type::ResourceType;
+
+        use crate::ResourceId;
+        use crate::elements::Image;
+
+        run("Image layout", |test| {
+            let resource = Resource {
+                resource_type: ResourceType::Image,
+                data: Box::new(ImageResource {
+                    image: image::RgbaImage::new(32, 16),
+                }),
+                expiration_time: None,
+            };
+            test.driver.app.resource_manager.insert(ResourceId::DUMMY, resource.into());
+            let window = Window::new_with_renderer("Image", RendererType::Blank);
+            let image = Image::dummy();
+            window.push_child(&image);
+            test.open(&window, Size::new(200.0, 100.0));
+
+            let size = image.get_computed_box_transformed().size();
+            assert_eq!((size.width, size.height), (32.0, 16.0));
+
+            image.set_width(px(64));
+            image.set_height(px(40));
+            test.drive();
+            let size = image.get_computed_box_transformed().size();
+            assert_eq!((size.width, size.height), (64.0, 40.0));
+
+            image.set_width(crate::auto());
+            image.set_height(crate::auto());
+            test.drive();
+            let size = image.get_computed_box_transformed().size();
+            assert_eq!((size.width, size.height), (32.0, 16.0));
+        });
+    }
+
+    #[test]
     fn headless_click_dispatches_to_the_target_window() {
         run("headless click", |test| {
             let clicked = Rc::new(Cell::new(false));

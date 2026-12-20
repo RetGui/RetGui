@@ -234,7 +234,7 @@ impl Video {
 
 impl Controls {
     fn new(owner: &Weak<RefCell<VideoInner>>) -> Self {
-        let bar = Container::new();
+        let bar = Container::row();
         bar.set_height(Unit::Px(CONTROLS_HEIGHT));
         bar.set_align_items(AlignItems::Center);
         bar.set_background_color(rgb(72, 72, 72));

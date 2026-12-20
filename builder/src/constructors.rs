@@ -6,7 +6,10 @@ use retgui::ResourceId;
 use retgui::elements::Audio;
 #[cfg(feature = "code_highlighting")]
 use retgui::elements::CodeEditor;
-use retgui::elements::{AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window};
+use retgui::elements::{
+    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
+    DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window,
+};
 
 use crate::Builder;
 
@@ -36,6 +39,16 @@ pub fn collapsible_title() -> Builder<CollapsibleTitle> {
 
 pub fn container() -> Builder<Container> {
     Builder::new(Container::new())
+}
+
+/// Builds a horizontal flex container.
+pub fn row() -> Builder<Container> {
+    Builder::new(Container::row())
+}
+
+/// Builds a vertical flex container.
+pub fn column() -> Builder<Container> {
+    Builder::new(Container::column())
 }
 
 pub fn dropdown() -> Builder<Dropdown> {
@@ -115,4 +128,31 @@ pub fn audio(path: &Path) -> Builder<Audio> {
 #[cfg(feature = "code_highlighting")]
 pub fn code_editor(code: &str, extension: &str, theme: &str) -> Builder<CodeEditor> {
     Builder::new(CodeEditor::new(code, extension, theme))
+}
+
+#[cfg(test)]
+mod tests {
+    use retgui::drivers::headless::run;
+    use retgui::elements::{Element, Window};
+    use retgui::geometry::{Point, Size};
+    use retgui::{RendererType, px};
+
+    use crate::{ElementBuilder, column, container, row};
+
+    #[test]
+    fn nested_rows_and_columns_apply_gaps_on_their_respective_axes() {
+        run("Flex containers", |test| {
+            let square = || container().width(px(10)).height(px(10)).build();
+            let right = square();
+            let below = square();
+            let top = row().column_gap(px(7)).push(square()).push(&right);
+            let stack = column().row_gap(px(5)).push(top).push(&below);
+            let window = Window::new_with_renderer("Flex containers", RendererType::Blank).push(stack);
+
+            test.open(&window, Size::new(100.0, 100.0));
+
+            assert_eq!(right.get_computed_box_transformed().position, Point::new(17.0, 0.0));
+            assert_eq!(below.get_computed_box_transformed().position, Point::new(0.0, 15.0));
+        });
+    }
 }

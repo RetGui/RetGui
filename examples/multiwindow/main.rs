@@ -35,12 +35,11 @@ fn create_button(
     count_text: Text,
 ) -> Container {
     let label = Text::new(label).font_size(24.0).color(Color::WHITE).selectable(false);
-    Container::new()
+    Container::row()
         .border_width(Unit::Px(1.0), Unit::Px(2.0), Unit::Px(3.0), Unit::Px(4.0))
         .border_color_all(rgb(0, 0, 0))
         .border_radius_all((10.0, 10.0))
         .padding(Unit::Px(15.0), Unit::Px(30.0), Unit::Px(15.0), Unit::Px(30.0))
-        .display(Display::Flex)
         .justify_content(JustifyContent::Center)
         .align_items(AlignItems::Center)
         .background_color(base_color)
@@ -57,9 +56,7 @@ pub fn counter() -> Window {
 
     let count_text = Text::new(&format!("Count: {}", count.borrow().count()));
 
-    let button = Container::new()
-        .display(Display::Flex)
-        .flex_direction(FlexDirection::Row)
+    let button = Container::row()
         .column_gap(Unit::Px(20.0))
         .push(create_button(
             "-",

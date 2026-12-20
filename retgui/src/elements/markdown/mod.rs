@@ -9,7 +9,7 @@ use retgui_resource_manager::ResourceId;
 
 use crate::elements::text::heading_font;
 use crate::elements::{AsElement, CodeEditor, Container, DynElement, Element, Image, TextArea};
-use crate::style::{Display, FlexDirection, FontStyle, FontWeight, TextStyleProperty, Unit};
+use crate::style::{Display, FontStyle, FontWeight, TextStyleProperty, Unit};
 use crate::text::RangedStyles;
 use crate::{Color, pct, px, rgb};
 
@@ -40,10 +40,8 @@ struct MarkdownRenderer<'a> {
 
 impl<'a> MarkdownRenderer<'a> {
     pub fn new() -> Self {
-        let root = Container::new();
-        root.set_display(Display::Block);
         MarkdownRenderer {
-            element_stack: vec![root.as_dyn_element()],
+            element_stack: vec![Container::new().as_dyn_element()],
             list_ids: Vec::new(),
             styled_text: StyledText {
                 text: String::new(),
@@ -130,7 +128,6 @@ impl<'a> MarkdownRenderer<'a> {
             && !self.heading_has_image
         {
             let heading = Container::new();
-            heading.set_display(Display::Block);
             set_heading(&heading, level);
             self.push_container(heading.as_dyn_element());
             self.heading_has_image = true;
@@ -160,7 +157,7 @@ impl<'a> MarkdownRenderer<'a> {
         if alt.trim().is_empty() {
             image.set_decorative(true);
         }
-        let container = Container::new();
+        let container = Container::row();
         container.push_child(image);
         self.push(container.as_dyn_element());
     }
@@ -252,10 +249,8 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                     let children_count = renderer.list_ids.len();
                     renderer.push_list_id(item);
                     let padding = if children_count == 0 { 0 } else { 20 };
-                    let list = Container::new();
+                    let list = Container::column();
                     list.set_accessibility_role(Role::List);
-                    list.set_display(Display::Flex);
-                    list.set_flex_direction(FlexDirection::Column);
                     list.set_margin(px(0), px(0), px(0), px(padding));
                     renderer.push_container(list.as_dyn_element());
                 }
@@ -268,7 +263,6 @@ pub fn render_markdown(markdown: &str) -> DynElement {
                     }
                     let item_container = Container::new();
                     item_container.set_accessibility_role(Role::ListItem);
-                    item_container.set_display(Display::Block);
                     item_container.set_border_width_all(px(0));
                     renderer.push_container(item_container.as_dyn_element());
                 }
@@ -375,7 +369,6 @@ pub fn render_markdown(markdown: &str) -> DynElement {
             Event::Rule => {
                 let rule = Container::new();
                 rule.set_accessibility_role(Role::Separator);
-                rule.set_display(Display::Block);
                 rule.set_width(pct(100));
                 rule.set_height(px(1));
                 rule.set_background_color(rgb(0xD3, 0xD3, 0xD3));

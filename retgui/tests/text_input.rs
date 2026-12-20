@@ -1,7 +1,7 @@
 use retgui::drivers::headless::{HeadlessApp, run};
 use retgui::elements::{AsElement, Element, TextArea, TextInput, Window};
 use retgui::geometry::{Point, Size};
-use retgui::style::{AlignItems, JustifyContent};
+use retgui::style::{AlignItems, Display, JustifyContent};
 use retgui::{RendererType, pct, px};
 
 use retgui_builder::ElementBuilder;
@@ -17,6 +17,7 @@ fn type_hello() {
     run("text_input_hello_test", |test| {
         let text_input = TextInput::new("").font_size(32.0).width(px(300));
         let window = Window::new_with_renderer("Text input", RendererType::VelloCPU)
+            .display(Display::Flex)
             .justify_content(JustifyContent::Center)
             .align_items(AlignItems::Center)
             .width(pct(100))
@@ -41,6 +42,7 @@ fn single_line_input_strips_newlines_and_does_not_wrap() {
         assert_eq!(input.get_text(), "onetwo");
         input.set_text("");
         let window = Window::new_with_renderer("Single line", RendererType::VelloCPU)
+            .display(Display::Flex)
             .align_items(AlignItems::Center)
             .push(input.clone());
         test.open(&window, Size::new(800.0, 600.0));
@@ -62,6 +64,7 @@ fn overflowing_input_keeps_the_caret_visible_and_clicks_the_visible_text() {
         let input = TextInput::new("").font_size(20.0).width(px(100));
         input.with_mut(|element| element.set_cursor_brush(Some(retgui::Brush::Color(retgui::rgb(255, 0, 255)))));
         let window = Window::new_with_renderer("Caret scrolling", RendererType::VelloCPU)
+            .display(Display::Flex)
             .align_items(AlignItems::Center)
             .push(input.clone());
         test.open(&window, Size::new(240.0, 100.0));
@@ -213,6 +216,7 @@ fn set_cursor_after_ll() {
     run("text_input_set_cursor_after_ll_test", |test| {
         let text_input = TextInput::new("Hello").font_size(32.0).width(px(300));
         let window = Window::new_with_renderer("Text input cursor", RendererType::VelloCPU)
+            .display(Display::Flex)
             .justify_content(JustifyContent::Center)
             .align_items(AlignItems::Center)
             .width(pct(100))
@@ -243,6 +247,7 @@ fn select_ll() {
     run("text_input_select_ll_test", |test| {
         let text_input = TextInput::new("Hello").font_size(32.0).width(px(300));
         let window = Window::new_with_renderer("Text input selection", RendererType::VelloCPU)
+            .display(Display::Flex)
             .justify_content(JustifyContent::Center)
             .align_items(AlignItems::Center)
             .width(pct(100))

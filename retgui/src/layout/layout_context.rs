@@ -99,6 +99,14 @@ pub(crate) enum LayoutContext {
     Image(ImageContext),
     TinyVg(TinyVgContext),
 }
+
+impl LayoutContext {
+    /// A replaced element uses its intrinsic width instead of filling a block container.
+    pub(crate) fn is_replaced(&self) -> bool {
+        matches!(self, Self::Image(_) | Self::TinyVg(_))
+    }
+}
+
 //////////////////////////////////////////////////////////////////////////////
 impl TextHashKey {
     pub fn new(known_dimensions: Size<Option<f32>>, available_space: Size<gummy::AvailableSpace>) -> Self {
