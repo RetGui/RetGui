@@ -69,6 +69,7 @@ mod element_id_map;
 mod image;
 #[cfg(feature = "markdown")]
 mod markdown;
+mod nav;
 mod radio;
 mod radiogroup;
 mod slider;
@@ -79,7 +80,6 @@ mod text_input;
 mod tinyvg;
 mod traits;
 mod window;
-
 #[cfg(all(
     feature = "video",
     any(
