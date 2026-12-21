@@ -51,7 +51,7 @@ optional = true
 [target.'cfg(windows)'.dependencies.wgpu]
 version = "30.0.2"
 default-features = false
-features = ["std", "parking_lot", "dx12", "wgsl"]
+features = ["std", "parking_lot", "vulkan", "wgsl"]
 optional = true
 
 [target.'cfg(not(windows))'.dependencies.wgpu]

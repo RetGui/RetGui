@@ -57,7 +57,7 @@ impl RenderContext {
     /// Creates a new render context
     pub(crate) fn new() -> Self {
         let backends = if cfg!(windows) {
-            wgpu::Backends::DX12
+            wgpu::Backends::VULKAN
         } else if super::USE_WEBGL {
             wgpu::Backends::GL
         } else {
