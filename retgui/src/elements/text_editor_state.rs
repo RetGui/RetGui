@@ -356,6 +356,10 @@ impl TextEditorState {
         self.blink_interval = None;
     }
 
+    pub(super) fn cursor_blink_active(&self) -> bool {
+        self.blink_interval.is_some()
+    }
+
     pub(super) fn update_cursor_blink(&mut self, focused: bool) {
         self.update_cursor_blink_at(focused, Instant::now());
     }

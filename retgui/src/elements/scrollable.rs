@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
+use std::time::Duration;
 
 use issho::{AccessEvent, ScrollAmount, ScrollEvent};
 
@@ -17,9 +18,15 @@ use winit::keyboard::KeyCode;
 use crate::app::queue_event;
 use crate::elements::element_data::ElementData;
 use crate::elements::{DynElement, ElementInternals};
-use crate::events::{Event, EventKind, PointerButton, PointerId, PointerKind, ScrollDelta, ScrollEvent as RetGuiScrollEvent};
+use crate::events::{Event, EventKind, PointerButton, PointerKind, ScrollDelta, ScrollEvent as RetGuiScrollEvent};
 use crate::layout::layout::{CssComputedBorder, Layout, draw_borders_generic};
-use crate::style::{DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, Overflow, Style, TextStyle};
+use crate::style::{
+    Animation, DEFAULT_FONT_SIZE, DEFAULT_LINE_HEIGHT, Overflow, Repeat, Style, TextStyle, TimingFunction,
+};
+
+use self::physics::ScrollPhysics;
+
+mod physics;
 
 /**
 
@@ -73,8 +80,7 @@ pub struct ScrollState {
     scroll_font_size: f32,
     scroll_line_height: f32,
 
-    /// Where the scrollbar was clicked.
-    pub(crate) scroll_click: Option<Point>,
+    physics: ScrollPhysics,
 
     // True if the scroll changes are new.
     is_new: bool,
@@ -86,7 +92,7 @@ impl Default for ScrollState {
             scroll_y: 0.0,
             scroll_font_size: DEFAULT_FONT_SIZE,
             scroll_line_height: DEFAULT_LINE_HEIGHT,
-            scroll_click: None,
+            physics: ScrollPhysics::Idle,
             is_new: false,
         }
     }
@@ -131,8 +137,27 @@ impl ScrollState {
         if scroll_y < 0.0 {
             panic!("Scroll cannot be negative.");
         }
+        self.stop_motion();
         self.is_new = true;
         self.scroll_y = scroll_y;
+    }
+
+    pub(super) fn stop_motion(&mut self) {
+        if self.physics.is_moving() {
+            self.physics = ScrollPhysics::Idle;
+        }
+    }
+
+    pub(super) fn cancel_scroll(&mut self) {
+        self.physics = ScrollPhysics::Idle;
+    }
+
+    pub(super) fn is_dragging(&self) -> bool {
+        self.physics.is_dragging()
+    }
+
+    pub(super) fn is_moving(&self) -> bool {
+        self.physics.is_moving()
     }
 }
 
@@ -151,12 +176,18 @@ pub(crate) fn scroll_to(data: &mut ElementData, y: f32) -> bool {
         return false;
     }
 
-    let changed = set_scroll_y(&mut data.layout, y);
+    if !set_scroll_y(&mut data.layout, y) {
+        return false;
+    }
+    notify_scroll(data);
+    true
+}
+
+fn notify_scroll(data: &mut ElementData) {
     data.apply_accessibility_scroll_data();
 
-    let target = DynElement::new(data.me.upgrade().unwrap().clone());
+    let target = DynElement::new(data.me.upgrade().unwrap());
     queue_event(EventKind::Scroll(RetGuiScrollEvent::new(target)));
-    changed
 }
 
 /// Scroll an amount y from the current scroll position.
@@ -224,6 +255,7 @@ pub(crate) fn apply_scroll_layout(style: &Style, layout: &mut Layout, gummy_layo
     let state = &mut layout.scroll_state;
 
     if style.get_overflow()[1] != Overflow::Scroll {
+        state.cancel_scroll();
         return;
     }
 
@@ -247,8 +279,10 @@ pub(crate) fn apply_scroll_layout(style: &Style, layout: &mut Layout, gummy_layo
     layout.max_scroll_y = max_scroll_y;
     // The scroll amount can be updated by the user, but it should be clamped here when
     // the computed max scroll height is calculated.
-    state.set_scroll_y(state.scroll_y().min(max_scroll_y));
-    state.mark_old();
+    if state.scroll_y > max_scroll_y || max_scroll_y == 0.0 {
+        state.stop_motion();
+    }
+    state.scroll_y = state.scroll_y.min(max_scroll_y);
 
     let mut track = padding;
     track.set_x(padding.right() - scroll_track_width);
@@ -275,6 +309,7 @@ pub(crate) fn apply_scroll_layout(style: &Style, layout: &mut Layout, gummy_layo
 /// Updates a scroll offset and its thumb geometry without invalidating layout.
 /// Child movement is applied later by the draw traversal's local transform.
 pub(crate) fn set_scroll_y(layout: &mut Layout, y: f32) -> bool {
+    layout.scroll_state.stop_motion();
     let y = y.max(0.0);
     let y = if layout.computed_scroll_track.height() > 0.0 {
         y.min(layout.max_scroll_y)
@@ -282,23 +317,30 @@ pub(crate) fn set_scroll_y(layout: &mut Layout, y: f32) -> bool {
         y
     };
 
-    if layout.scroll_state.scroll_y() == y {
+    update_scroll_y(layout, y)
+}
+
+fn update_scroll_y(layout: &mut Layout, y: f32) -> bool {
+    if layout.scroll_state.scroll_y == y {
         return false;
     }
-
-    layout.scroll_state.set_scroll_y(y);
+    layout.scroll_state.scroll_y = y;
+    layout.scroll_state.is_new = layout.computed_scroll_track.height() <= 0.0;
     update_scroll_thumb_position(layout);
-    if layout.computed_scroll_track.height() > 0.0 {
-        layout.scroll_state.mark_old();
-    }
     true
 }
 
+fn scroll_thumb_travel(layout: &Layout) -> f32 {
+    let margin = layout.scrollbar_thumb_margin;
+    (layout.computed_scroll_track.height() - layout.computed_scroll_thumb.height() - margin.top - margin.bottom)
+        .max(0.0)
+}
+
 fn update_scroll_thumb_position(layout: &mut Layout) {
+    let travel = scroll_thumb_travel(layout);
     let margin = layout.scrollbar_thumb_margin;
     let track = layout.computed_scroll_track;
     let thumb = &mut layout.computed_scroll_thumb;
-    let travel = (track.height() - thumb.height() - margin.top - margin.bottom).max(0.0);
     let offset = if layout.max_scroll_y > 0.0 {
         layout.scroll_state.scroll_y() / layout.max_scroll_y * travel
     } else {
@@ -307,219 +349,181 @@ fn update_scroll_thumb_position(layout: &mut Layout) {
     thumb.set_y(track.y() + margin.top + offset);
 }
 
-pub struct HandleScrollLogicResult {
-    pub scroll_changed: bool,
-    pub release_pointer_capture: bool,
-    pub set_pointer_capture: bool,
-    pub pointer_id: Option<PointerId>,
+fn start_scroll(element: &mut dyn ElementInternals) {
+    element.request_window_redraw();
+    let data = element.element_data_mut();
+    // A text editor may already be receiving ticks for cursor blink.
+    if data.animations.iter().any(|animation| animation.key_frames.is_empty()) {
+        return;
+    }
+
+    let should_schedule = data.animations.is_empty();
+    data.animations.push(Animation::new(
+        Duration::from_secs(1),
+        Repeat::Forever,
+        TimingFunction::Linear,
+    ));
+    if should_schedule {
+        element.schedule_element_animations();
+    }
+}
+
+pub(super) fn update_scroll(element: &mut (impl ElementInternals + ?Sized), cursor_blink: bool) {
+    let Some(timer) = element
+        .element_data()
+        .animations
+        .iter()
+        .position(|animation| animation.key_frames.is_empty())
+    else {
+        return;
+    };
+    if let Some(layout) = element.scroll_layout_mut()
+        && let Some(y) = layout.scroll_state.physics.advance_frame(layout.max_scroll_y)
+    {
+        let moving = layout.scroll_state.is_moving();
+        if update_scroll_y(layout, y) {
+            notify_scroll(element.element_data_mut());
+        }
+        if moving {
+            return;
+        }
+    }
+
+    if !cursor_blink {
+        let data = element.element_data_mut();
+        data.animations.remove(timer);
+        if data.animations.is_empty() {
+            element.cancel_element_animations();
+        }
+    }
 }
 
 pub(crate) fn handle_scroll_logic(element: &mut dyn ElementInternals, event: &mut EventKind) {
     handle_scroll_logic_internal(element, event, true);
 }
 
-fn handle_scroll_logic_internal(
+pub(super) fn handle_scroll_logic_internal(
     element: &mut dyn ElementInternals,
     event: &mut EventKind,
     focus_on_pointer_down: bool,
 ) {
-    let data = element.element_data();
-    if !data.is_scrollable() {
+    let line_step = match event {
+        EventKind::PointerScroll(_) | EventKind::KeyDown(_) => {
+            element.get_scroll_state().line_step(element.text_style())
+        }
+        _ => 0.0,
+    };
+    let Some(layout) = element.scroll_layout_mut() else {
         return;
-    }
-    let focus_on_pointer_down = focus_on_pointer_down
-        && event.target() == event.current_target()
-        && matches!(
-            event,
-            EventKind::PointerDown(pointer_button)
-                if pointer_button.button == Some(PointerButton::Left)
-        );
-
-    let result = {
-        let line_step = data.layout.scroll_state.line_step(element.text_style());
-        let element_data = element.element_data_mut();
-        handle_scroll_logic_advance(&element_data.style, &mut element_data.layout, line_step, event)
     };
+    let max = layout.max_scroll_y;
+    let current = layout.scroll_state.scroll_y();
+    let drag_pointer = layout.scroll_state.physics.drag_pointer();
+    let mut changed = false;
+    match event {
+        EventKind::PointerScroll(wheel) => {
+            wheel.stop_propagation();
+            wheel.prevent_default();
+            let delta = -scroll_delta_y_in_logical_pixels(wheel.delta, wheel.state.scale_factor, line_step);
+            if !delta.is_finite() || delta == 0.0 || drag_pointer.is_some() {
+                return;
+            }
+            if matches!(wheel.delta, ScrollDelta::LineDelta(..)) {
+                layout.scroll_state.physics.wheel(current, delta, max);
+                if layout.scroll_state.is_moving() {
+                    start_scroll(element);
+                }
+            } else {
+                // High-resolution devices can already supply momentum in pixel deltas.
+                changed = set_scroll_y(layout, (current + delta).clamp(0.0, max));
+            }
+        }
+        EventKind::PointerDown(button) if button.button == Some(PointerButton::Left) => {
+            if drag_pointer.is_some() {
+                return;
+            }
+            layout.scroll_state.stop_motion();
+            let point = button.state.logical_point();
+            let thumb = layout.world_scroll_thumb().contains(&point);
+            let track = layout.world_scroll_track();
+            let touch = matches!(
+                button.pointer_id.pointer_kind,
+                PointerKind::Touch(_) | PointerKind::TabletTool(TabletToolKind::Finger)
+            );
+            let content_drag = touch
+                && max > 0.0
+                && layout.world_box().padding_rectangle().contains(&point)
+                && !track.contains(&point);
+            if thumb || content_drag {
+                layout
+                    .scroll_state
+                    .physics
+                    .begin_drag(button.pointer_id, point.y, content_drag);
+                element.set_pointer_capture(button.pointer_id);
+                button.stop_propagation();
+                button.prevent_default();
+            } else if track.contains(&point) && track.height() > 0.0 {
+                let percent = (point.y as f32 - track.y()) / track.height();
+                changed = set_scroll_y(layout, percent * max);
+                button.stop_propagation();
+                button.prevent_default();
+            }
+            if focus_on_pointer_down && button.target() == button.current_target() {
+                element.focus();
+                button.stop_propagation();
+            }
+        }
+        EventKind::PointerUp(button) if drag_pointer == Some(button.pointer_id) => {
+            layout.scroll_state.physics.release(current, max);
+            if layout.scroll_state.is_moving() {
+                start_scroll(element);
+            }
+            element.release_pointer_capture(button.pointer_id);
+            button.stop_propagation();
+            button.prevent_default();
+        }
+        EventKind::LostPointerCapture(event) if drag_pointer == Some(event.pointer_id) => {
+            layout.scroll_state.cancel_scroll();
+        }
+        EventKind::PointerMoved(moved) if drag_pointer == Some(moved.pointer_id) => {
+            let travel = scroll_thumb_travel(layout);
+            let thumb_scale = if travel > 0.0 { max / travel } else { 0.0 };
+            let delta = layout
+                .scroll_state
+                .physics
+                .drag_to(moved.current.logical_point().y, thumb_scale);
+            changed = update_scroll_y(layout, (current + delta).clamp(0.0, max));
+            moved.stop_propagation();
+            moved.prevent_default();
+        }
+        EventKind::KeyDown(key)
+            if key.state == ElementState::Pressed
+                && !key.modifiers.control_key()
+                && !key.modifiers.alt_key()
+                && !key.modifiers.meta_key()
+                && max > 0.0 =>
+        {
+            let page_height = layout.local_box().padding_rectangle().height();
+            let target = match key.code {
+                KeyCode::ArrowUp => current - line_step,
+                KeyCode::ArrowDown => current + line_step,
+                KeyCode::PageUp => current - page_height,
+                KeyCode::PageDown => current + page_height,
+                KeyCode::Home => 0.0,
+                KeyCode::End => max,
+                _ => return,
+            };
+            changed = set_scroll_y(layout, target.clamp(0.0, max));
+            key.stop_propagation();
+            key.prevent_default();
+        }
+        _ => {}
+    }
 
-    if result.scroll_changed {
-        element.element_data_mut().apply_accessibility_scroll_data();
+    if changed {
+        notify_scroll(element.element_data_mut());
         element.request_window_redraw();
-
-        if matches!(event, EventKind::KeyDown(_) | EventKind::KeyUp(_)) {
-            queue_event(EventKind::Scroll(RetGuiScrollEvent::new(element.to_dyn_element())));
-        }
     }
-
-    if result.set_pointer_capture {
-        element.set_pointer_capture(result.pointer_id.unwrap())
-    }
-
-    if result.release_pointer_capture {
-        element.release_pointer_capture(result.pointer_id.unwrap());
-    }
-
-    if focus_on_pointer_down {
-        element.focus();
-        event.stop_propagation();
-    }
-}
-
-pub(crate) fn handle_scroll_logic_advance(
-    style: &Style,
-    layout: &mut Layout,
-    line_step: f32,
-    event: &mut EventKind,
-) -> HandleScrollLogicResult {
-    let mut result = HandleScrollLogicResult {
-        scroll_changed: false,
-        release_pointer_capture: false,
-        set_pointer_capture: false,
-        pointer_id: event.pointer_id(),
-    };
-
-    if layout.is_scrollable_layout() && style.get_overflow()[1] == Overflow::Scroll {
-        let world_box = layout.world_box();
-        let world_scroll_thumb = layout.world_scroll_thumb();
-        let world_scroll_track = layout.world_scroll_track();
-        let page_height = layout.local_box().padding_rectangle().height();
-        let state = &mut layout.scroll_state;
-        match event {
-            EventKind::PointerScroll(mouse_wheel) => {
-                let delta =
-                    scroll_delta_y_in_logical_pixels(mouse_wheel.delta, mouse_wheel.state.scale_factor, line_step);
-                let delta = -delta;
-                // Todo: Scroll physics
-                let max_scroll_y = layout.max_scroll_y;
-
-                let current_scroll_y = state.scroll_y();
-                let new_scroll_y = (current_scroll_y + delta).clamp(0.0, max_scroll_y);
-                if new_scroll_y != current_scroll_y {
-                    state.set_scroll_y(new_scroll_y);
-                    result.scroll_changed = true;
-                }
-
-                mouse_wheel.stop_propagation();
-                mouse_wheel.prevent_default();
-            }
-            EventKind::PointerDown(pointer_button) if pointer_button.button == Some(PointerButton::Left) => {
-                // DEVICE(TOUCH): Handle scrolling within the content area on touch based input devices.
-                if let PointerKind::Touch(_) = pointer_button.pointer_id.pointer_kind {
-                    let container_rectangle = world_box.padding_rectangle();
-
-                    let in_scroll_bar = world_scroll_thumb.contains(&pointer_button.state.logical_point());
-
-                    if container_rectangle.contains(&pointer_button.state.logical_point()) && !in_scroll_bar {
-                        state.scroll_click = Some(Point::new(
-                            pointer_button.state.logical_point().x,
-                            pointer_button.state.logical_point().y,
-                        ));
-                        result.set_pointer_capture = true;
-                        pointer_button.stop_propagation();
-                        pointer_button.prevent_default();
-                    }
-                } else if world_scroll_thumb.contains(&pointer_button.state.logical_point()) {
-                    state.scroll_click = Some(Point::new(
-                        pointer_button.state.logical_point().x,
-                        pointer_button.state.logical_point().y,
-                    ));
-
-                    pointer_button.stop_propagation();
-                    pointer_button.prevent_default();
-
-                    result.set_pointer_capture = true;
-                } else if world_scroll_track.contains(&pointer_button.state.logical_point()) {
-                    let offset_y = pointer_button.state.logical_point().y as f32 - world_scroll_track.y();
-
-                    let percent = offset_y / world_scroll_track.height();
-                    let scroll_y = percent * layout.max_scroll_y;
-
-                    let new_scroll_y = scroll_y.clamp(0.0, layout.max_scroll_y);
-                    if new_scroll_y != state.scroll_y() {
-                        state.set_scroll_y(new_scroll_y);
-                        result.scroll_changed = true;
-                    }
-
-                    pointer_button.stop_propagation();
-                    pointer_button.prevent_default();
-                }
-            }
-            EventKind::PointerUp(pointer_button) if state.scroll_click.is_some() => {
-                state.scroll_click = None;
-                pointer_button.stop_propagation();
-                pointer_button.prevent_default();
-
-                result.release_pointer_capture = true;
-            }
-            EventKind::PointerMoved(pointer_motion) => {
-                if let Some(click) = state.scroll_click {
-                    // Todo: Translate scroll wheel pixel to scroll position for diff.
-                    let pointer_position = pointer_motion.current.logical_point();
-                    let delta = (pointer_position.y - click.y) as f32;
-
-                    let max_scroll_y = layout.max_scroll_y;
-
-                    let click_y_offset = layout.computed_scroll_track.height() - layout.computed_scroll_thumb.height();
-                    if click_y_offset <= 0.0 {
-                        return result;
-                    }
-                    let mut delta = max_scroll_y * (delta / (click_y_offset));
-
-                    // DEVICE(TOUCH): Reverse the direction on touch based input devices.
-                    if let PointerKind::Touch(_) | PointerKind::TabletTool(TabletToolKind::Finger) = pointer_motion.pointer_id.pointer_kind {
-                        delta = -delta;
-                    }
-
-                    let current_scroll_y = state.scroll_y();
-                    let new_scroll_y = (current_scroll_y + delta).clamp(0.0, max_scroll_y);
-                    if new_scroll_y != current_scroll_y {
-                        state.set_scroll_y(new_scroll_y);
-                        result.scroll_changed = true;
-                    }
-
-                    state.scroll_click = Some(Point::new(click.x, pointer_position.y));
-                    pointer_motion.stop_propagation();
-                    pointer_motion.prevent_default();
-                }
-            }
-            EventKind::KeyDown(keyboard_event)
-                if keyboard_event.state == ElementState::Pressed
-                    && !keyboard_event.modifiers.control_key()
-                    && !keyboard_event.modifiers.alt_key()
-                    && !keyboard_event.modifiers.meta_key()
-                    && layout.max_scroll_y > 0.0 =>
-            {
-                let current_scroll_y = state.scroll_y();
-                let target_scroll_y = match keyboard_event.code {
-                    KeyCode::ArrowUp => Some(current_scroll_y - line_step),
-                    KeyCode::ArrowDown => Some(current_scroll_y + line_step),
-                    KeyCode::PageUp => Some(current_scroll_y - page_height),
-                    KeyCode::PageDown => Some(current_scroll_y + page_height),
-                    KeyCode::Home => Some(0.0),
-                    KeyCode::End => Some(layout.max_scroll_y),
-                    _ => None,
-                };
-
-                if let Some(target_scroll_y) = target_scroll_y {
-                    keyboard_event.stop_propagation();
-                    keyboard_event.prevent_default();
-
-                    let new_scroll_y = target_scroll_y.clamp(0.0, layout.max_scroll_y);
-                    if new_scroll_y != current_scroll_y {
-                        state.set_scroll_y(new_scroll_y);
-                        result.scroll_changed = true;
-                    }
-                }
-            }
-            _ => {}
-        }
-    };
-
-    if result.scroll_changed {
-        update_scroll_thumb_position(layout);
-        layout.scroll_state.mark_old();
-    }
-
-    result
 }
 
 pub(crate) fn handle_accessibility_scroll_event(element: &mut dyn ElementInternals, event: &AccessEvent) {
@@ -572,13 +576,13 @@ fn scroll_into_view(element: &mut dyn ElementInternals) -> bool {
             return false;
         };
 
-        let (next_ancestor, current, target_scroll) = {
+        let (next_ancestor, target_scroll) = {
             let ancestor = ancestor_rc.borrow();
             let data = ancestor.element_data();
             let next_ancestor = data.parent.clone();
 
             if !data.is_scrollable() {
-                (next_ancestor, 0.0, None)
+                (next_ancestor, None)
             } else {
                 let viewport = data.layout.world_box().padding_rectangle();
                 let current = data.layout.scroll_state.scroll_y();
@@ -589,14 +593,11 @@ fn scroll_into_view(element: &mut dyn ElementInternals) -> bool {
                 } else {
                     0.0
                 };
-                (next_ancestor, current, Some(current + delta))
+                (next_ancestor, Some(current + delta))
             }
         };
 
         if let Some(target_scroll) = target_scroll {
-            if target_scroll == current {
-                return false;
-            }
             let changed = scroll_to(ancestor_rc.borrow_mut().element_data_mut(), target_scroll);
             if changed {
                 ancestor_rc.borrow().request_window_redraw();

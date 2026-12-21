@@ -15,6 +15,9 @@ where
 
     let (access_tree, access_key, access_scale_factor, source_children, node_id) = {
         let mut new_data_binding = new_element.borrow_mut();
+        if let Some(layout) = new_data_binding.scroll_layout_mut() {
+            layout.scroll_state.cancel_scroll();
+        }
         let new_data = new_data_binding.element_data_mut();
         new_data.internal_id = create_unique_element_id();
         new_data.me = Rc::downgrade(&new_element);

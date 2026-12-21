@@ -138,6 +138,7 @@ impl ElementInternals for CollapsibleInner {
     }
 
     fn on_removed_from_window(&mut self) {
+        self.element_data.layout.scroll_state.cancel_scroll();
         for child in &self.element_data.children {
             let mut child = child.inner.borrow_mut();
             child.element_data_mut().window = None;

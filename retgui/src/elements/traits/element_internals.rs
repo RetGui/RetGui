@@ -22,6 +22,7 @@ use crate::events::{PointerId};
 use crate::events::pointer_capture::PointerCapture;
 use crate::events::{CheckboxToggledHandler, ClickHandler, CustomHandler, DropdownItemSelectedHandler, EventCallback, EventCallbackKind, EventKind, EventListenerOptions, FocusEvent, FocusHandler, KeyboardInputHandler, PointerCaptureHandler, PointerEnterHandler, PointerEventHandler, PointerLeaveHandler, PointerUpdateHandler, RadioValueChangedHandler, ScrollHandler, SliderValueChangedHandler, TextInputChangedHandler, TextInputSubmittedHandler, ToggleHandler, UnfocusEvent, UnfocusHandler};
 use crate::layout::GummyTree;
+use crate::layout::layout::Layout;
 use crate::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, Style, StyleVariant, TextAlign, TextStyle, Underline, Unit};
 use crate::text::text_context::TextContext;
 use crate::theme::scope;
@@ -617,6 +618,11 @@ pub trait ElementInternals: ElementData + Any + Drop {
         self.element_data().layout.scroll_state
     }
 
+    fn scroll_layout_mut(&mut self) -> Option<&mut Layout> {
+        let data = self.element_data_mut();
+        data.is_scrollable().then_some(&mut data.layout)
+    }
+
     /// Returns the element's [`ElementBox`].
     fn get_computed_box_transformed(&self) -> ElementBox {
         self.element_data().layout.world_box()
@@ -678,6 +684,9 @@ pub trait ElementInternals: ElementData + Any + Drop {
 
     /// Called when an element is removed from a window's subtree.
     fn on_removed_from_window(&mut self) {
+        if let Some(layout) = self.scroll_layout_mut() {
+            layout.scroll_state.cancel_scroll();
+        }
         for child in &self.element_data().children {
             let mut child_borrow = child.inner.borrow_mut();
             child_borrow.element_data_mut().window = None;
@@ -1447,9 +1456,12 @@ pub trait ElementInternals: ElementData + Any + Drop {
         let mut animations = std::mem::take(&mut self.element_data_mut().animations);
         for animation in &mut animations {
             animation.tick(delta);
-            animation.apply_styles(&mut |style| self.set_style_variant(style));
+            if animation.key_frames.len() >= 2 {
+                animation.apply_styles(&mut |style| self.set_style_variant(style));
+            }
         }
         self.element_data_mut().animations = animations;
+        crate::elements::scrollable::update_scroll(self, false);
     }
 
     /// Schedules an element for animation updates.

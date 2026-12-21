@@ -25,7 +25,7 @@ use crate::app::{GUMMY_TREE, queue_event};
 use crate::elements::dropdown::item::DropdownItemInner;
 use crate::elements::element_data::ElementData as ElementDataStruct;
 use crate::elements::internal_helpers::push_child;
-use crate::elements::scrollable::{apply_scroll_layout, draw_scrollbar, handle_scroll_logic_advance, set_scroll_y};
+use crate::elements::scrollable::{ScrollState, apply_scroll_layout, draw_scrollbar, handle_scroll_logic_internal, set_scroll_y};
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementData, ElementInternals};
 use crate::events::{DropdownItemSelectedEvent, DropdownToggledEvent, Event, EventKind, PointerButton, PointerId};
@@ -349,7 +349,7 @@ impl ElementInternals for DropdownInner {
         }
 
         let pointer_id = event.pointer_id();
-        let is_scrolling = self.floating_window.layout.scroll_state.scroll_click.is_some();
+        let is_scrolling = self.floating_window.layout.scroll_state.is_dragging();
         if let EventKind::PointerUp(pb) = event
             && !is_scrolling
         {
@@ -384,19 +384,15 @@ impl ElementInternals for DropdownInner {
             }
         }
 
-        // Handle updating the scroll state.
-        // TODO: The dropdown scroll logic needs refactoring.
-        let floating_window = &mut self.floating_window;
-        let line_step = floating_window.layout.scroll_state.line_step(None);
-        let result = handle_scroll_logic_advance(&floating_window.style, &mut floating_window.layout, line_step, event);
-        if result.scroll_changed {
-            self.request_window_redraw();
-        }
-        if result.set_pointer_capture {
-            self.set_pointer_capture(result.pointer_id.unwrap())
-        } else if result.release_pointer_capture {
-            self.release_pointer_capture(result.pointer_id.unwrap());
-        }
+        handle_scroll_logic_internal(self, event, false);
+    }
+
+    fn scroll_layout_mut(&mut self) -> Option<&mut Layout> {
+        (!self.is_floating_window_hidden).then_some(&mut self.floating_window.layout)
+    }
+
+    fn get_scroll_state(&self) -> ScrollState {
+        self.floating_window.layout.scroll_state
     }
 
     fn push(&mut self, child: DynElement) {
@@ -773,6 +769,7 @@ impl DropdownInner {
     fn scroll_item_into_view(&mut self, item: &DropdownItemInner) -> bool {
         let item_box = item.element_data().layout.local_box_in_parent().border_rectangle();
         let layout = &mut self.floating_window.layout;
+        layout.scroll_state.stop_motion();
         let viewport = layout.local_box().padding_rectangle();
         let current_scroll_y = layout.scroll_state.scroll_y();
         let visible_top = viewport.top() + current_scroll_y;
@@ -914,6 +911,7 @@ impl DropdownInner {
     }
 
     fn close_menu(&mut self) {
+        self.floating_window.layout.scroll_state.cancel_scroll();
         self.is_floating_window_hidden = true;
         self.queue_dropdown_toggled(false);
         self.request_window_redraw();
@@ -943,9 +941,7 @@ impl DropdownInner {
             }
 
             if should_hide_window {
-                self.is_floating_window_hidden = true;
-                self.queue_dropdown_toggled(false);
-                self.request_window_redraw();
+                self.close_menu();
             }
         }
     }

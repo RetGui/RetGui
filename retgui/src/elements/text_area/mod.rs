@@ -450,6 +450,7 @@ impl ElementInternals for TextAreaInner {
         self.element_data.animations = animations;
 
         self.state.update_cursor_blink(self.is_focused());
+        scrollable::update_scroll(self, self.state.cursor_blink_active());
     }
 }
 
@@ -554,6 +555,10 @@ impl TextAreaInner {
     /// Stops the cursor blink animation.
     fn stop_cursor_blink(&mut self) {
         self.state.stop_cursor_blink();
+        if self.element_data.layout.scroll_state.is_moving() {
+            self.request_window_redraw();
+            return;
+        }
 
         let had_animations = !self.element_data.animations.is_empty();
         self.element_data
