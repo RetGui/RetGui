@@ -21,7 +21,7 @@ use crate::app::queue_event;
 use crate::elements::element_data::ElementData;
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, DynElement, Element, ElementInternals};
-use crate::events::{Event, EventKind, SliderValueChangedEvent};
+use crate::events::{Event, EventKind, PointerButton, SliderValueChangedEvent};
 use crate::layout::GummyTree;
 use crate::palette;
 use crate::style::Unit;
@@ -552,19 +552,19 @@ impl ElementInternals for SliderInner {
                     key.prevent_default();
                 }
             }
-            EventKind::PointerUp(pointer_button_update) => {
+            EventKind::PointerUp(button) if button.button == Some(PointerButton::Left) && self.dragging => {
                 self.focus();
                 self.dragging = false;
-                self.release_pointer_capture(pointer_button_update.pointer_id);
+                self.release_pointer_capture(button.pointer_id);
 
-                let value = self.compute_slider_value(&pointer_button_update.state.logical_point());
+                let value = self.compute_slider_value(&button.state.logical_point());
                 self.update_value_from_event(value);
             }
-            EventKind::PointerDown(pointer_button_update) => {
+            EventKind::PointerDown(button) if button.button == Some(PointerButton::Left) => {
                 self.dragging = true;
-                self.set_pointer_capture(pointer_button_update.pointer_id);
+                self.set_pointer_capture(button.pointer_id);
 
-                let value = self.compute_slider_value(&pointer_button_update.state.logical_point());
+                let value = self.compute_slider_value(&button.state.logical_point());
                 self.update_value_from_event(value);
             }
             EventKind::PointerMoved(pointer_update) => {

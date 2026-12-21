@@ -329,11 +329,11 @@ impl ElementInternals for DropdownInner {
         }
 
         // Take focus if clicked.
-        if let EventKind::PointerDown(pointer_button) = event {
+        if let EventKind::PointerDown(pointer_button) = event
+            && pointer_button.button == Some(PointerButton::Left)
+        {
             self.focus();
-            if pointer_button.button == Some(PointerButton::Left) {
-                pointer_button.stop_propagation();
-            }
+            pointer_button.stop_propagation();
         }
 
         if self.handle_keyboard_input(event) {
@@ -348,9 +348,9 @@ impl ElementInternals for DropdownInner {
             self.request_window_redraw();
         }
 
-        let pointer_id = event.pointer_id();
         let is_scrolling = self.floating_window.layout.scroll_state.is_dragging();
         if let EventKind::PointerUp(pb) = event
+            && pb.button == Some(PointerButton::Left)
             && !is_scrolling
         {
             let pointer_position = pb.state.logical_point();
@@ -372,12 +372,11 @@ impl ElementInternals for DropdownInner {
                 .world_scroll_track()
                 .contains(&pointer_position);
 
-            let pointer_id = pointer_id.unwrap();
             if is_pointer_in_select_box {
-                self.toggle_menu(&pointer_id);
+                self.toggle_menu(&pb.pointer_id);
             } else if !self.is_floating_window_hidden {
                 if is_pointer_in_window {
-                    self.handle_child_click(&pointer_position, is_pointer_in_scrollbar, &pointer_id);
+                    self.handle_child_click(&pointer_position, is_pointer_in_scrollbar, &pb.pointer_id);
                 } else {
                     self.close_menu();
                 }

@@ -473,7 +473,9 @@ pub(super) fn handle_scroll_logic_internal(
                 button.stop_propagation();
             }
         }
-        EventKind::PointerUp(button) if drag_pointer == Some(button.pointer_id) => {
+        EventKind::PointerUp(button)
+            if button.button == Some(PointerButton::Left) && drag_pointer == Some(button.pointer_id) =>
+        {
             layout.scroll_state.physics.release(current, max);
             if layout.scroll_state.is_moving() {
                 start_scroll(element);

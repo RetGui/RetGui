@@ -124,9 +124,10 @@ impl PointerCapture {
         message: &EventKind,
         text_context: &mut TextContext,
         pointer_id: &PointerId,
+        buttons_still_pressed: bool,
     ) -> bool {
         // EventDispatcher handles the pointercancel case separately on winit's PointerLeft.
-        if matches!(message, EventKind::PointerUp(_)) {
+        if matches!(message, EventKind::PointerUp(_)) && !buttons_still_pressed {
             self.release(pointer_id, text_context)
         } else if message.is_system_pointer_event() {
             self.process_pending_pointer_capture(text_context, pointer_id)

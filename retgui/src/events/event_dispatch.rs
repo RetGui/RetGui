@@ -333,9 +333,13 @@ impl EventDispatcher {
         if event_kind.is_system_pointer_event()
             && let Some(pointer_id) = event_kind.pointer_id()
         {
-            let did_pointer_capture_change = pointer_capture
-                .borrow_mut()
-                .maybe_handle_implicit_pointer_capture_release(event_kind, text_context, &pointer_id);
+            let buttons_still_pressed = self.active_pointer_targets.keys().any(|(id, _)| *id == pointer_id);
+            let did_pointer_capture_change = pointer_capture.borrow_mut().maybe_handle_implicit_pointer_capture_release(
+                event_kind,
+                text_context,
+                &pointer_id,
+                buttons_still_pressed,
+            );
 
             if did_pointer_capture_change {
                 let captured = pointer_capture.borrow().find_pointer_capture_target(event_kind, &pointer_id);

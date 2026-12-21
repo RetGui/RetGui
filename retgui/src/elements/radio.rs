@@ -190,7 +190,7 @@ impl ElementInternals for RadioInner {
 
     fn on_event(&mut self, event: &mut EventKind, _text_context: &mut TextContext) {
         scrollable::handle_scroll_logic(self, event);
-        if let EventKind::PointerUp(_) = event {
+        if let EventKind::Click(_) = event {
             self.focus();
             self.set_value();
         } else if self.is_focused()
