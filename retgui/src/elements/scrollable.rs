@@ -424,7 +424,12 @@ pub(super) fn handle_scroll_logic_internal(
         EventKind::PointerScroll(wheel) => {
             wheel.stop_propagation();
             wheel.prevent_default();
-            let delta = -scroll_delta_y_in_logical_pixels(wheel.delta, wheel.state.scale_factor, line_step);
+            let delta = -scroll_delta_y_in_logical_pixels(
+                wheel.delta,
+                wheel.state.scale_factor,
+                line_step,
+                layout.computed_scroll_track.height(),
+            );
             if !delta.is_finite() || delta == 0.0 || drag_pointer.is_some() {
                 return;
             }
@@ -613,9 +618,9 @@ fn scroll_into_view(element: &mut dyn ElementInternals) -> bool {
     false
 }
 
-fn scroll_delta_y_in_logical_pixels(delta: ScrollDelta, scale_factor: f64, logical_line_height: f32) -> f32 {
+fn scroll_delta_y_in_logical_pixels(delta: ScrollDelta, scale_factor: f64, line_height: f32, page_height: f32) -> f32 {
     match delta {
-        ScrollDelta::LineDelta(_x, y) => y * logical_line_height,
+        ScrollDelta::LineDelta(_, y) => y * crate::platform::wheel_line_height(line_height, page_height),
         ScrollDelta::PixelDelta(physical) => (physical.y / scale_factor) as f32,
         _ => 0.0,
     }

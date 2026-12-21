@@ -60,6 +60,35 @@ pub(crate) fn double_click_interval() -> Duration {
     }
 }
 
+/// Logical pixels per line reported by winit for a vertical wheel event.
+#[cfg(windows)]
+pub(crate) fn wheel_line_height(line_height: f32, page_height: f32) -> f32 {
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_GETWHEELSCROLLLINES, SystemParametersInfoW};
+
+    const WHEEL_PAGESCROLL: u32 = u32::MAX;
+    let mut lines = 0u32;
+    // SAFETY: SPI_GETWHEELSCROLLLINES writes one UINT to the supplied pointer.
+    let result = unsafe {
+        SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, Some((&raw mut lines).cast()), Default::default())
+    };
+    if result.is_err() {
+        return line_height;
+    }
+
+    // winit already scales LineDelta by the user's line count. In page mode
+    // its Win32 backend reports three lines per notch instead.
+    match lines {
+        0 => 0.0,
+        WHEEL_PAGESCROLL => page_height / 3.0,
+        _ => line_height.min(page_height / lines as f32),
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn wheel_line_height(line_height: f32, _page_height: f32) -> f32 {
+    line_height
+}
+
 /// Maximum movement on each axis, in logical pixels.
 pub(crate) fn double_click_tolerance(scale_factor: f64) -> (f64, f64) {
     #[cfg(windows)]
