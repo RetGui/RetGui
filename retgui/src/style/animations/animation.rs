@@ -18,6 +18,9 @@ pub struct Animation {
     pub current_duration: Duration,
     /// The duration of the animation.
     pub duration: Duration,
+    /// How often this animation requests a redraw. Zero requests every frame.
+    /// `None` lets other events drive redraws without scheduling one.
+    pub refresh_interval: Option<Duration>,
     /// The function used to interpolate the style values between keyframes.
     pub timing_function: TimingFunction,
     /// How many times the animation repeats.
@@ -40,6 +43,7 @@ impl Animation {
             key_frames: SmallVec::new(),
             current_duration: Duration::ZERO,
             duration,
+            refresh_interval: Some(Duration::ZERO),
             timing_function,
             completed_loops: 0,
             repeat,
@@ -62,6 +66,30 @@ impl Animation {
     pub fn duration(mut self, duration: Duration) -> Self {
         self.duration = duration;
         self
+    }
+
+    pub fn refresh_interval(mut self, interval: Duration) -> Self {
+        self.refresh_interval = Some(interval);
+        self
+    }
+
+    pub(crate) fn next_refresh(&self) -> Option<Duration> {
+        let interval = self.refresh_interval?;
+        if self.is_finished() {
+            return None;
+        }
+        if interval.is_zero() {
+            return Some(Duration::ZERO);
+        }
+
+        let duration = self.duration.as_nanos();
+        let elapsed = duration * u128::from(self.completed_loops) + self.current_duration.as_nanos();
+        let mut delay = interval.as_nanos() - elapsed % interval.as_nanos();
+        if let Repeat::Fixed(count) = self.repeat {
+            let remaining = (duration * u128::from(count)).saturating_sub(elapsed);
+            delay = delay.min(remaining);
+        }
+        Some(Duration::from_nanos_u128(delay))
     }
 
     /// Advances an active animation.

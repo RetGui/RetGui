@@ -385,6 +385,7 @@ pub(super) fn update_scroll(element: &mut (impl ElementInternals + ?Sized), curs
             notify_scroll(element.element_data_mut());
         }
         if moving {
+            element.element_data_mut().animations[timer].refresh_interval = Some(Duration::ZERO);
             return;
         }
     }

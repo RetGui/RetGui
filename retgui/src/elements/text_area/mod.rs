@@ -443,13 +443,14 @@ impl ElementInternals for TextAreaInner {
         let mut animations = std::mem::take(&mut self.element_data.animations);
         for animation in &mut animations {
             animation.tick(delta);
-            if animation.key_frames.len() >= 2 {
+            if animation.key_frames.is_empty() {
+                self.state.update_cursor_blink(self.is_focused(), animation);
+            } else if animation.key_frames.len() >= 2 {
                 animation.apply_styles(&mut |style| self.set_style_variant(style));
             }
         }
         self.element_data.animations = animations;
 
-        self.state.update_cursor_blink(self.is_focused());
         scrollable::update_scroll(self, self.state.cursor_blink_active());
     }
 }

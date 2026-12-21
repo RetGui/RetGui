@@ -74,6 +74,24 @@ pub struct Window {
 /// Zoom increment/decrement amount.
 const ZOOM_DELTA: f64 = 0.01;
 
+#[cfg(not(target_arch = "wasm32"))]
+type AnimationTimer = retgui_runtime::sync::oneshot::Sender<()>;
+
+#[cfg(target_arch = "wasm32")]
+struct AnimationTimer {
+    id: i32,
+    _callback: wasm_bindgen::closure::Closure<dyn FnMut()>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Drop for AnimationTimer {
+    fn drop(&mut self) {
+        if let Some(window) = web_sys::window() {
+            window.clear_timeout_with_handle(self.id);
+        }
+    }
+}
+
 #[cfg(feature = "video")]
 struct FullscreenContent {
     element: Weak<RefCell<dyn ElementInternals>>,
@@ -123,6 +141,8 @@ pub struct WindowInternal {
     pub(crate) ime_composing: Rc<Cell<bool>>,
     /// The last time a frame was drawn.
     last_frame_time: Instant,
+    /// Dropping the timer cancels the pending redraw.
+    animation_timer: Option<AnimationTimer>,
     /// Sends messages to the renderer thread.
     #[cfg(not(target_arch = "wasm32"))]
     sender: UnboundedSender<RenderMessage>,
@@ -480,26 +500,63 @@ impl WindowInternal {
             window.animation_delta()
         };
 
-        let has_active_animations = Self::animation_tick(window, delta);
+        let next_refresh = Self::animation_tick(window, delta);
+        let next_frame = next_refresh
+            .filter(|delay| !delay.is_zero())
+            .and_then(|delay| Instant::now().checked_add(delay));
         app.update_resources();
 
         let mut window = window.borrow_mut();
         window.render_frame(app);
-        if has_active_animations && window.winit_window().is_some() {
-            window.request_redraw();
+        if window.winit_window.is_some() {
+            window.animation_timer = next_frame.and_then(|deadline| window.wake_at(deadline));
+            if next_refresh == Some(Duration::ZERO) {
+                window.request_redraw();
+            }
         }
         window.redraw_scheduled.set(false);
         window.schedule_redraw();
     }
 
-    /// Advances animations belonging to the window being redrawn and returns
-    /// whether that window still has active animations.
-    fn animation_tick(window: &RefCell<Self>, delta: Duration) -> bool {
-        let mut has_active_animations = {
+    fn wake_at(&self, deadline: Instant) -> Option<AnimationTimer> {
+        let window = self.element_data.window.clone()?;
+        let redraw = move || {
+            if let Some(window) = window.upgrade() {
+                window.borrow().request_redraw();
+            }
+        };
+
+        cfg_select! {
+            target_arch = "wasm32" => {
+                let callback = wasm_bindgen::closure::Closure::new(redraw);
+                let delay = deadline.saturating_duration_since(Instant::now());
+                let milliseconds = delay.as_nanos().div_ceil(1_000_000).min(i32::MAX as u128) as i32;
+                let id = web_sys::window()?
+                    .set_timeout_with_callback_and_timeout_and_arguments_0(callback.as_ref().unchecked_ref(), milliseconds)
+                    .ok()?;
+                Some(AnimationTimer { id, _callback: callback })
+            }
+            _ => {
+                let (cancel, cancelled) = retgui_runtime::sync::oneshot::channel();
+                retgui_runtime::RetGuiRuntime::spawn_local(async move {
+                    // Only the timeout redraws. Dropping the sender completes the receiver first.
+                    if retgui_runtime::time::timeout_at(deadline.into(), cancelled).await.is_err() {
+                        redraw();
+                    }
+                });
+                Some(cancel)
+            }
+        }
+    }
+
+    /// Advance this window's animations and find the earliest requested refresh.
+    fn animation_tick(window: &RefCell<Self>, delta: Duration) -> Option<Duration> {
+        let mut next_refresh = None;
+        {
             let mut window = window.borrow_mut();
             let sample_root = !window.element_data.animations.is_empty() && should_sample_animations(&*window);
-            tick_element_animations(&mut *window, delta, sample_root)
-        };
+            tick_element_animations(&mut *window, delta, sample_root, &mut next_refresh);
+        }
 
         let window = std::ptr::from_ref(window);
         let count = ANIMATIONS.with_borrow_mut(|(elements, ticks)| {
@@ -523,20 +580,22 @@ impl WindowInternal {
                 .is_some_and(|owner| owner.as_ptr() == window);
             if belongs_to_window {
                 let sample = should_sample_animations(&*animating);
-                has_active_animations |= tick_element_animations(&mut *animating, delta, sample);
+                tick_element_animations(&mut *animating, delta, sample, &mut next_refresh);
             }
         }
 
         ANIMATIONS.with_borrow_mut(|(elements, ticks)| {
-            has_active_animations |= elements[count..].iter().any(|(owner, element)| {
+            if elements[count..].iter().any(|(owner, element)| {
                 owner.as_ptr() == window && element.strong_count() > 0
-            });
+            }) {
+                next_refresh = Some(Duration::ZERO);
+            }
             *ticks -= 1;
             if *ticks == 0 {
                 elements.retain(|(owner, element)| owner.strong_count() > 0 && element.strong_count() > 0);
             }
         });
-        has_active_animations
+        next_refresh
     }
 
     /// Creates a window.
@@ -575,6 +634,7 @@ impl WindowInternal {
                 modifiers: Default::default(),
                 ime_composing: Rc::default(),
                 last_frame_time: Instant::now(),
+                animation_timer: None,
                 #[cfg(not(target_arch = "wasm32"))]
                 sender,
                 #[cfg(not(target_arch = "wasm32"))]
@@ -1285,6 +1345,7 @@ impl WindowInternal {
     }
 
     pub fn close_internal(&mut self) {
+        self.animation_timer = None;
         cfg_select! {
             not(target_arch = "wasm32") => {
                 self.sender.send(RenderMessage::Close).ok();
@@ -1423,15 +1484,23 @@ fn collect_tab_navigation_elements(
     }
 }
 
-fn tick_element_animations(element: &mut dyn ElementInternals, delta: Duration, sample: bool) -> bool {
+fn tick_element_animations(
+    element: &mut dyn ElementInternals,
+    delta: Duration,
+    sample: bool,
+    next_refresh: &mut Option<Duration>,
+) {
     if sample {
         element.animation_tick(delta);
-        element.element_data().animations.iter().any(|animation| !animation.is_finished())
+        for animation in &element.element_data().animations {
+            if let Some(delay) = animation.next_refresh() {
+                *next_refresh = Some(next_refresh.map_or(delay, |previous| previous.min(delay)));
+            }
+        }
     } else {
         for animation in &mut element.element_data_mut().animations {
             animation.tick(delta);
         }
-        false
     }
 }
 

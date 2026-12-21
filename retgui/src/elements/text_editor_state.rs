@@ -339,7 +339,7 @@ impl TextEditorState {
         self.blink_interval = interval.filter(|duration| !duration.is_zero());
         self.reset_blink();
         self.blink_interval
-            .map(|interval| Animation::new(interval, Repeat::Forever, TimingFunction::Linear))
+            .map(|interval| Animation::new(interval, Repeat::Forever, TimingFunction::Linear).refresh_interval(interval))
     }
 
     fn reset_blink(&mut self) {
@@ -360,16 +360,20 @@ impl TextEditorState {
         self.blink_interval.is_some()
     }
 
-    pub(super) fn update_cursor_blink(&mut self, focused: bool) {
-        self.update_cursor_blink_at(focused, Instant::now());
+    pub(super) fn update_cursor_blink(&mut self, focused: bool, timer: &mut Animation) {
+        self.update_cursor_blink_at(focused, timer, Instant::now());
     }
 
-    fn update_cursor_blink_at(&mut self, focused: bool, now: Instant) {
+    fn update_cursor_blink_at(&mut self, focused: bool, timer: &mut Animation, now: Instant) {
         if !focused || !self.editor.raw_selection().is_collapsed() {
             self.blink_start = None;
+            timer.refresh_interval = None;
         } else if let Some(interval) = self.blink_interval {
             let elapsed = now.duration_since(*self.blink_start.get_or_insert(now));
             self.cursor_visible = (elapsed.as_nanos() / interval.as_nanos()).is_multiple_of(2);
+            timer.duration = interval;
+            timer.current_duration = Duration::from_nanos_u128(elapsed.as_nanos() % interval.as_nanos());
+            timer.refresh_interval = Some(interval);
         }
     }
 
