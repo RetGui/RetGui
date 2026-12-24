@@ -144,10 +144,6 @@ features = [
     "Element",
 ]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tempfile]
-version = "3.27.0"
-optional = true
-
 [dependencies.retgui_primitives]
 path = "../primitives"
 default-features = false
@@ -168,10 +164,9 @@ path = "../resource_manager"
 default-features = false
 version = "0.1.1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.maudio]
-git = "https://github.com/someotherself/maudio.git"
-rev = "e787d754e96dd1d548e2c79c37a40dfc213995df"
-optional = true
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))'.dependencies]
+maudio = { git = "https://github.com/someotherself/maudio.git", rev = "e787d754e96dd1d548e2c79c37a40dfc213995df", optional = true }
+tempfile = { version = "3.27.0", optional = true }
 
 [[test]]
 name = "animation"

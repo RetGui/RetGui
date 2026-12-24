@@ -95,7 +95,6 @@ impl Slider {
         slider.update_accessibility_range();
     }
 
-    #[cfg(any(feature = "audio", feature = "video"))]
     pub(crate) fn set_media_duration(&self, duration: f64) {
         let mut slider = self.inner.borrow_mut();
         let data = &slider.element_data;
@@ -107,7 +106,6 @@ impl Slider {
         slider.set_max(duration);
     }
 
-    #[cfg(any(feature = "audio", feature = "video"))]
     pub(crate) fn set_playback_position(&self, position: f64) {
         let mut slider = self.inner.borrow_mut();
         let position = position.clamp(slider.min, slider.max);

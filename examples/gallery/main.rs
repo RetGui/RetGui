@@ -1,14 +1,12 @@
 use std::cell::RefCell;
-#[cfg(feature = "audio")]
 use std::path::Path;
 use std::rc::Rc;
 use std::time::Duration;
 
-#[cfg(feature = "audio")]
-use retgui::elements::Audio;
 use retgui::elements::{
-    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown, DropdownItem,
-    DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg, Window,
+    AsElement, Audio, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
+    DropdownItem, DynElement, Element, Image, Radio, RadioGroup, Slider, SliderDirection, Text, TextArea, TextInput,
+    TinyVg, Video, Window,
 };
 use retgui::events::{ClickTrigger, Event};
 use retgui::geometry::Point;
@@ -33,23 +31,8 @@ use util::setup_logging;
 
 mod theming;
 
-#[cfg(all(
-    feature = "video",
-    any(
-        target_arch = "wasm32",
-        all(
-            target_pointer_width = "64",
-            any(target_arch = "x86_64", target_arch = "aarch64"),
-            any(
-                all(target_os = "windows", target_env = "msvc"),
-                all(target_os = "linux", target_env = "gnu"),
-                target_os = "macos"
-            )
-        )
-    )
-))]
-pub fn video() -> retgui::elements::Video {
-    let video = retgui::elements::Video::from_url(
+pub fn video() -> Video {
+    let video = Video::from_url(
         "https://cdn.jsdelivr.net/gh/bower-media-samples/big-buck-bunny-1080p-30s@bbe70105f55cf103c25b92fe061a2ab28e9dd23a/video.mp4",
     );
     video.set_thumbnail(Some(ResourceId::StaticBytes(include_bytes!(
@@ -802,7 +785,6 @@ pub fn checkbox() -> Container {
         )
 }
 
-#[cfg(feature = "audio")]
 pub fn audio() -> Audio {
     #[cfg(target_arch = "wasm32")]
     let path = "examples/gallery/assets/1-11. Mice on Venus.mp3";
@@ -862,23 +844,7 @@ fn gallery_examples(studio: &ThemingDemo) -> Vec<GalleryExample> {
     vec![
         GalleryExample::new("Theming", studio.showcase()),
         GalleryExample::new("Animations", animations()),
-        #[cfg(feature = "audio")]
         GalleryExample::titled("Audio", audio()),
-        #[cfg(all(
-            feature = "video",
-            any(
-                target_arch = "wasm32",
-                all(
-                    target_pointer_width = "64",
-                    any(target_arch = "x86_64", target_arch = "aarch64"),
-                    any(
-                        all(target_os = "windows", target_env = "msvc"),
-                        all(target_os = "linux", target_env = "gnu"),
-                        target_os = "macos"
-                    )
-                )
-            )
-        ))]
         GalleryExample::titled("Video", video()),
         GalleryExample::titled("Calendar", Calendar::new().start_year(1950)),
         GalleryExample::new("Text Input", text_input()),

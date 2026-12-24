@@ -1,17 +1,18 @@
-#[cfg(feature = "audio")]
 use std::path::Path;
 
 use retgui::ResourceId;
-#[cfg(feature = "audio")]
-use retgui::elements::Audio;
 #[cfg(feature = "code_highlighting")]
 use retgui::elements::CodeEditor;
 use retgui::elements::{
-    AsElement, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
-    DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Window,
+    AsElement, Audio, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
+    DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Video, Window,
 };
 
 use crate::Builder;
+
+pub fn audio(path: &Path) -> Builder<Audio> {
+    Builder::new(Audio::new(path))
+}
 
 pub fn button() -> Builder<Button> {
     Builder::new(Button::new())
@@ -116,13 +117,12 @@ pub fn tiny_vg(resource_id: ResourceId) -> Builder<TinyVg> {
     Builder::new(TinyVg::new(resource_id))
 }
 
-pub fn window(title: &str) -> Builder<Window> {
-    Builder::new(Window::new(title))
+pub fn video(path: &Path) -> Builder<Video> {
+    Builder::new(Video::new(path))
 }
 
-#[cfg(feature = "audio")]
-pub fn audio(path: &Path) -> Builder<Audio> {
-    Builder::new(Audio::new(path))
+pub fn window(title: &str) -> Builder<Window> {
+    Builder::new(Window::new(title))
 }
 
 #[cfg(feature = "code_highlighting")]

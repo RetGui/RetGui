@@ -1,6 +1,7 @@
-#[cfg(feature = "audio")]
-use retgui::elements::Audio;
-use retgui::elements::{AsElement, Calendar, Collapsible, Dropdown, Element, Image, Radio, Slider, SliderDirection, Text, TextArea, TextInput, TinyVg};
+use retgui::elements::{
+    AsElement, Audio, Calendar, Collapsible, Dropdown, Element, Image, Radio, Slider, SliderDirection, Text, TextArea,
+    TextInput, TinyVg, Video,
+};
 use retgui::events::CalendarDateSelectedEvent;
 use retgui::text::RangedStyles;
 use retgui::{Brush, Color, Gradient, ResourceId};
@@ -179,15 +180,21 @@ pub trait CalendarBuilder: ElementBuilder<Element = Calendar> {
 }
 impl<B: ElementBuilder<Element = Calendar>> CalendarBuilder for B {}
 
-#[cfg(feature = "audio")]
 pub trait AudioBuilder: ElementBuilder<Element = Audio> {
     fn controls(self, controls: bool) -> Self {
         self.element().set_controls(controls);
         self
     }
 }
-#[cfg(feature = "audio")]
 impl<B: ElementBuilder<Element = Audio>> AudioBuilder for B {}
+
+pub trait VideoBuilder: ElementBuilder<Element = Video> {
+    fn controls(self, controls: bool) -> Self {
+        self.element().set_controls(controls);
+        self
+    }
+}
+impl<B: ElementBuilder<Element = Video>> VideoBuilder for B {}
 
 pub trait RadioBuilder: ElementBuilder<Element = Radio> {
     fn hide_radio(self) -> Self {

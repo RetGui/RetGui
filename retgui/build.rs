@@ -1,5 +1,6 @@
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rustc-check-cfg=cfg(retgui_gstreamer)");
 
     #[cfg(feature = "video")]
     static_gstreamer::build();
@@ -52,6 +53,7 @@ mod static_gstreamer {
         let root = target_dir.join("gstreamer-sdk").join(version);
         let (prefix, pkgconf) = prepare_sdk(&root, version, host, triplet);
         link(&prefix, &pkgconf, triplet, audio);
+        println!("cargo:rustc-cfg=retgui_gstreamer");
     }
 
     fn prepare_sdk(root: &Path, version: &str, host: &str, triplet: &str) -> (PathBuf, PathBuf) {

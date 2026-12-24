@@ -21,15 +21,20 @@ use crate::style::{AlignItems, Display, Unit};
 use crate::text::text_context::TextContext;
 use crate::{Color, fit_content, pct, rgb};
 
-#[cfg(not(target_arch = "wasm32"))]
-mod native;
-#[cfg(target_arch = "wasm32")]
-mod web;
-
-#[cfg(not(target_arch = "wasm32"))]
-use native::Player;
-#[cfg(target_arch = "wasm32")]
-use web::Player;
+cfg_select! {
+    any(not(feature = "audio"), target_os = "android", target_os = "ios") => {
+        mod unavailable;
+        use unavailable::Player;
+    }
+    target_arch = "wasm32" => {
+        mod web;
+        use web::Player;
+    }
+    _ => {
+        mod native;
+        use native::Player;
+    }
+}
 
 // StaticBytes resource IDs compare by address. Keep a single instance of each icon.
 static PLAY: ResourceId = ResourceId::StaticBytes(include_bytes!("../../../assets/play.tvg"));
@@ -216,6 +221,7 @@ impl AudioInner {
         volume_track.set_accessibility_label("Volume");
         volume_track.set_value(100.0);
         let duration = Text::new("");
+        duration.set_flex_shrink(0.0);
         duration.set_line_height(0.5);
         duration.set_color(Color::WHITE);
         duration.set_selectable(false);

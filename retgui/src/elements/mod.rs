@@ -1,20 +1,3 @@
-#[cfg(all(
-    feature = "video",
-    any(
-        target_arch = "wasm32",
-        all(
-            target_pointer_width = "64",
-            any(target_arch = "x86_64", target_arch = "aarch64"),
-            any(
-                all(target_os = "windows", target_env = "msvc"),
-                all(target_os = "linux", target_env = "gnu"),
-                target_os = "macos"
-            )
-        )
-    )
-))]
-pub use video::Video;
-#[cfg(feature = "audio")]
 pub use crate::elements::audio::Audio;
 pub use crate::elements::button::Button;
 pub use crate::elements::calendar::Calendar;
@@ -39,6 +22,7 @@ pub use crate::elements::text_area::{TextArea, TextAreaInner};
 pub use crate::elements::text_input::{TextInput, TextInputInner};
 pub use crate::elements::tinyvg::TinyVg;
 pub use crate::elements::traits::{AsElement, Element, ElementData, ElementInternals};
+pub use crate::elements::video::Video;
 pub use crate::elements::window::Window;
 
 pub(crate) use crate::elements::element_id_map::ElementIdMap;
@@ -51,7 +35,6 @@ pub(crate) use crate::elements::window::WindowInternal;
 pub(crate) mod internal_helpers;
 pub(crate) mod scrollable;
 
-#[cfg(feature = "audio")]
 mod audio;
 pub mod button;
 mod calendar;
@@ -79,20 +62,5 @@ mod text_editor_state;
 mod text_input;
 mod tinyvg;
 mod traits;
-mod window;
-#[cfg(all(
-    feature = "video",
-    any(
-        target_arch = "wasm32",
-        all(
-            target_pointer_width = "64",
-            any(target_arch = "x86_64", target_arch = "aarch64"),
-            any(
-                all(target_os = "windows", target_env = "msvc"),
-                all(target_os = "linux", target_env = "gnu"),
-                target_os = "macos"
-            )
-        )
-    )
-))]
 mod video;
+mod window;

@@ -23,20 +23,28 @@ use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, Container, DynElement, Element, ElementInternals, Slider, Text, TinyVg};
 use crate::events::{ClickTrigger, Event, EventKind, Key, KeyboardEvent, NamedKey};
 use crate::layout::GummyTree;
-use crate::style::{AlignItems, Display, FlexDirection, JustifyContent, Position, Unit};
+#[cfg(feature = "video")]
+use crate::style::Position;
+use crate::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
 use crate::text::text_context::TextContext;
-use crate::{Brush, Color, pct, rgb};
+use crate::{Brush, Color, pct, px, rgb, rgba};
 
-#[cfg(not(target_arch = "wasm32"))]
-mod native;
-#[cfg(target_arch = "wasm32")]
-mod web;
-#[cfg(not(target_arch = "wasm32"))]
-use native::Player;
-#[cfg(not(target_arch = "wasm32"))]
-use retgui_runtime::time::sleep;
-#[cfg(target_arch = "wasm32")]
-use web::{Player, sleep};
+cfg_select! {
+    retgui_gstreamer => {
+        mod native;
+        use native::Player;
+        use retgui_runtime::time::sleep;
+    }
+    all(feature = "video", target_arch = "wasm32") => {
+        mod web;
+        use web::{Player, sleep};
+    }
+    _ => {
+        mod unavailable;
+        use unavailable::Player;
+        use retgui_runtime::time::sleep;
+    }
+}
 
 const CONTROLS_HEIGHT: f32 = 36.0;
 const CONTROLS_TIMEOUT: Duration = Duration::from_secs(5);
@@ -93,15 +101,18 @@ struct VideoInner {
 #[derive(Clone)]
 enum VideoSource {
     File(PathBuf),
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(retgui_gstreamer)]
     Temporary(Rc<tempfile::TempPath>),
-    #[cfg(all(not(target_arch = "wasm32"), feature = "http_client"))]
+    #[cfg(all(retgui_gstreamer, feature = "http_client"))]
     Url(String),
+    #[cfg(not(all(retgui_gstreamer, feature = "http_client")))]
+    Unavailable(&'static str),
 }
 
 #[derive(Clone)]
 struct Controls {
     bar: Container,
+    error_overlay: Container,
     button: Button,
     icon: TinyVg,
     track: Slider,
@@ -115,18 +126,28 @@ impl Video {
         Self::from_source(VideoSource::File(path.to_owned()))
     }
 
-    #[cfg(any(target_arch = "wasm32", feature = "http_client"))]
     pub fn from_url(url: &str) -> Self {
-        #[cfg(target_arch = "wasm32")]
-        return Self::new(Path::new(url));
-        #[cfg(not(target_arch = "wasm32"))]
-        Self::from_source(VideoSource::Url(url.to_owned()))
+        cfg_select! {
+            target_arch = "wasm32" => Self::new(Path::new(url)),
+            all(retgui_gstreamer, feature = "http_client") => Self::from_source(VideoSource::Url(url.to_owned())),
+            _ => {
+                let _ = url;
+                Self::from_source(VideoSource::Unavailable("Video URL playback is unavailable in this build"))
+            }
+        }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn from_bytes(bytes: &[u8]) -> std::io::Result<Self> {
-        let path = write_temp_video(bytes)?;
-        Ok(Self::from_source(VideoSource::Temporary(Rc::new(path))))
+        cfg_select! {
+            retgui_gstreamer => {
+                let path = write_temp_video(bytes)?;
+                Ok(Self::from_source(VideoSource::Temporary(Rc::new(path))))
+            }
+            _ => {
+                let _ = bytes;
+                Ok(Self::from_source(VideoSource::Unavailable("Playing video from bytes is unavailable in this build")))
+            }
+        }
     }
 
     fn from_source(source: VideoSource) -> Self {
@@ -216,7 +237,10 @@ impl Video {
     }
 
     pub fn set_frame_rate(&self, frames_per_second: Option<f64>) {
-        self.inner.borrow_mut().frame_rate = frames_per_second.filter(|rate| rate.is_finite() && *rate > 0.0);
+        let mut video = self.inner.borrow_mut();
+        if !video.is_unavailable() {
+            video.frame_rate = frames_per_second.filter(|rate| rate.is_finite() && *rate > 0.0);
+        }
     }
 
     pub fn seek(&self, seconds: f64) {
@@ -234,6 +258,19 @@ impl Video {
 
 impl Controls {
     fn new(owner: &Weak<RefCell<VideoInner>>) -> Self {
+        let error = Text::new("Video unavailable");
+        error.set_accessibility_role(issho::Role::Status);
+        error.set_selectable(false);
+        error.set_color(Color::WHITE);
+        error.set_background_color(rgba(0, 0, 0, 204));
+        error.set_border_radius_all((6.0, 6.0));
+        error.set_padding(px(8), px(12), px(8), px(12));
+        let error_overlay = Container::row();
+        error_overlay.set_flex_grow(1.0);
+        error_overlay.set_align_items(AlignItems::Center);
+        error_overlay.set_justify_content(JustifyContent::Center);
+        error_overlay.push_child(error);
+
         let bar = Container::row();
         bar.set_height(Unit::Px(CONTROLS_HEIGHT));
         bar.set_align_items(AlignItems::Center);
@@ -314,6 +351,7 @@ impl Controls {
         bar.push_child(fullscreen.clone());
         Self {
             bar,
+            error_overlay,
             button,
             icon,
             track,
@@ -334,8 +372,12 @@ fn control_icon(id: ResourceId) -> TinyVg {
 }
 
 impl VideoInner {
+    fn is_unavailable(&self) -> bool {
+        self.player.is_none() && self.error.is_some()
+    }
+
     fn start_loading(&mut self) {
-        #[cfg(all(not(target_arch = "wasm32"), feature = "http_client"))]
+        #[cfg(all(retgui_gstreamer, feature = "http_client"))]
         if let VideoSource::Url(url) = &self.source {
             let url = ResourceId::Url(url.clone());
             let owner = self.me.clone();
@@ -369,7 +411,14 @@ impl VideoInner {
         self.start_updates();
     }
 
+    #[cfg(not(feature = "video"))]
+    fn toggle_fullscreen(&mut self) {}
+
+    #[cfg(feature = "video")]
     fn toggle_fullscreen(&mut self) {
+        if !self.fullscreen && self.is_unavailable() {
+            return;
+        }
         let Some(window) = self.data.window.as_ref().and_then(Weak::upgrade) else {
             return;
         };
@@ -386,7 +435,8 @@ impl VideoInner {
     }
 
     fn handle_shortcut(&mut self, key: &mut KeyboardEvent) {
-        if !key.state.is_pressed()
+        if (!self.fullscreen && self.is_unavailable())
+            || !key.state.is_pressed()
             || key.is_composing
             || key.modifiers.control_key()
             || key.modifiers.alt_key()
@@ -483,7 +533,7 @@ impl VideoInner {
     }
 
     fn set_volume(&mut self, volume: f64) {
-        if !volume.is_finite() {
+        if self.is_unavailable() || !volume.is_finite() {
             return;
         }
         let volume = volume.clamp(0.0, 1.0);
@@ -506,14 +556,18 @@ impl VideoInner {
 
     fn attach_controls(&mut self) {
         self.sync_controls_visibility();
-        if self.error.is_some() {
-            self.controls.time.set_accessibility_hidden(false);
-            self.controls.time.set_text("Video unavailable");
-        }
+        self.controls.error_overlay.set_display(if self.error.is_some() {
+            Display::Flex
+        } else {
+            Display::None
+        });
+        let overlay = self.controls.error_overlay.as_dyn_element();
+        push_child_to_element(self, overlay.inner);
         let bar = self.controls.bar.as_dyn_element();
         push_child_to_element(self, bar.inner);
     }
 
+    #[cfg(feature = "video")]
     fn set_fullscreen(&mut self, fullscreen: bool) {
         self.fullscreen = fullscreen;
         let bar = &self.controls.bar;
@@ -586,7 +640,7 @@ impl VideoInner {
 
     fn set_playing(&mut self, playing: bool) {
         let Some(player) = &self.player else {
-            #[cfg(all(not(target_arch = "wasm32"), feature = "http_client"))]
+            #[cfg(all(retgui_gstreamer, feature = "http_client"))]
             if matches!(self.source, VideoSource::Url(_)) && self.error.is_none() {
                 self.show_playing(playing);
             }
@@ -598,12 +652,7 @@ impl VideoInner {
             self.request_window_redraw();
         }
         if playing && self.error.take().is_some() {
-            self.controls.time.set_accessibility_hidden(true);
-            self.controls.time.set_text(&format!(
-                "{} / {}",
-                time_label(self.position),
-                time_label(self.duration)
-            ));
+            self.controls.error_overlay.set_display(Display::None);
         }
         self.show_playing(playing);
         self.start_updates();
@@ -679,8 +728,14 @@ impl VideoInner {
 
     fn show_error(&mut self, error: String) {
         self.error = Some(error);
-        self.controls.time.set_accessibility_hidden(false);
-        self.controls.time.set_text("Video unavailable");
+        self.show_thumbnail = true;
+        self.controls.error_overlay.set_display(Display::Flex);
+        self.controls.time.set_accessibility_hidden(true);
+        self.controls.time.set_text(&format!(
+            "{} / {}",
+            time_label(self.position),
+            time_label(self.duration)
+        ));
         self.show_playing(false);
         self.request_window_redraw();
     }
@@ -742,7 +797,7 @@ impl Drop for VideoInner {
     fn drop(&mut self) {
         ElementInternals::drop(self);
         // Close the decoder before the last owner removes a downloaded file.
-        drop(self.player.take());
+        self.player = None;
     }
 }
 
@@ -765,7 +820,7 @@ impl ElementInternals for VideoInner {
     }
 
     fn is_keyboard_focusable(&self) -> bool {
-        true
+        self.fullscreen || !self.is_unavailable()
     }
 
     fn apply_layout(&mut self, tree: &mut GummyTree, z_index: &mut u32, _: &mut TextContext, scale: f64) {
@@ -816,8 +871,11 @@ impl ElementInternals for VideoInner {
                 );
                 if let Some((id, _)) = thumbnail {
                     render_list.draw_image(rect.scale(scale), id.clone());
-                } else if let Some(frame) = &self.frame {
-                    render_list.draw_image_frame(rect.scale(scale), frame);
+                } else {
+                    #[cfg(feature = "video")]
+                    if let Some(frame) = &self.frame {
+                        render_list.draw_image_frame(rect.scale(scale), frame);
+                    }
                 }
             }
         }
@@ -848,10 +906,12 @@ impl VideoSource {
     fn open(&self) -> (Option<Player>, Option<String>) {
         let path = match self {
             Self::File(path) => path.as_path(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(retgui_gstreamer)]
             Self::Temporary(path) => path.as_ref().as_ref(),
-            #[cfg(all(not(target_arch = "wasm32"), feature = "http_client"))]
+            #[cfg(all(retgui_gstreamer, feature = "http_client"))]
             Self::Url(_) => return (None, None),
+            #[cfg(not(all(retgui_gstreamer, feature = "http_client")))]
+            Self::Unavailable(message) => return (None, Some((*message).to_owned())),
         };
         match Player::open(path) {
             Ok(player) => (Some(player), None),
@@ -860,7 +920,7 @@ impl VideoSource {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(retgui_gstreamer)]
 fn write_temp_video(bytes: &[u8]) -> std::io::Result<tempfile::TempPath> {
     use std::io::Write;
 
@@ -869,7 +929,7 @@ fn write_temp_video(bytes: &[u8]) -> std::io::Result<tempfile::TempPath> {
     Ok(file.into_temp_path())
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "http_client"))]
+#[cfg(all(retgui_gstreamer, feature = "http_client"))]
 async fn download_video(url: ResourceId) -> Result<tempfile::TempPath, String> {
     let bytes = retgui_runtime::time::timeout(Duration::from_secs(45), url.fetch_data_from_resource_id())
         .await
@@ -883,4 +943,88 @@ async fn download_video(url: ResourceId) -> Result<tempfile::TempPath, String> {
 
 fn finite_time(time: f64) -> f64 {
     if time.is_finite() { time.max(0.0) } else { 0.0 }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::RendererType;
+    use crate::drivers::headless::run;
+    use crate::elements::Window;
+    use crate::geometry::Size;
+
+    #[cfg(not(retgui_gstreamer))]
+    #[test]
+    fn unavailable_sources_never_start_playback() {
+        for video in [
+            Video::new(Path::new("clip.mp4")),
+            Video::from_url("https://example.invalid/clip.mp4"),
+            Video::from_bytes(b"clip").unwrap(),
+        ] {
+            video.set_thumbnail(Some(ResourceId::DUMMY));
+            let video = video.play();
+            assert!(!video.is_playing());
+            video.seek(10.0);
+            video.set_volume(0.5);
+            video.set_frame_rate(Some(30.0));
+            let video = video.pause().toggle();
+            assert!(!video.is_playing());
+            assert!(video.error().is_some());
+            let inner = video.inner.borrow();
+            assert!(!inner.updating);
+            assert!(inner.show_thumbnail);
+            assert_eq!(inner.thumbnail, Some(ResourceId::DUMMY));
+            assert!(inner.controls.error_overlay.with(|overlay| overlay.is_visible()));
+        }
+    }
+
+    #[cfg(not(all(retgui_gstreamer, feature = "http_client")))]
+    #[test]
+    fn unavailable_video_centers_the_error_above_the_controls() {
+        run("Unavailable video", |test| {
+            let window = Window::new_with_renderer("Unavailable video", RendererType::Blank);
+            let video = Video::from_url("https://example.invalid/clip.mp4");
+            let controls = video.inner.borrow().controls.clone();
+            window.push_child(&video);
+            test.open(&window, Size::new(480.0, 306.0));
+
+            test.click(&controls.button);
+            test.click(&controls.fullscreen);
+            assert!(!video.is_playing());
+            assert!(!video.inner.borrow().fullscreen);
+            let label = controls.error_overlay.get_first_child().unwrap();
+            assert_eq!(label.get_accessibility_role(), issho::Role::Status);
+            let label = label.get_computed_box_transformed().border_rectangle();
+            let bar = controls.bar.get_computed_box_transformed().border_rectangle();
+            assert!(label.width() > 0.0 && label.height() > 0.0);
+            assert!((label.x() + label.width() / 2.0 - 240.0).abs() <= 1.0);
+            assert!((label.y() + label.height() / 2.0 - bar.y() / 2.0).abs() <= 1.0);
+            assert_eq!(bar.height(), CONTROLS_HEIGHT);
+
+            video.set_controls(false);
+            test.drive();
+            assert!(!controls.bar.with(|bar| bar.is_visible()));
+            assert!(controls.error_overlay.with(|overlay| overlay.is_visible()));
+        });
+    }
+
+    #[cfg(retgui_gstreamer)]
+    #[test]
+    fn fullscreen_can_exit_after_a_load_error() {
+        run("Video error", |test| {
+            let window = Window::new_with_renderer("Video error", RendererType::Blank);
+            let video = Video::from_bytes(include_bytes!("../../../tests/assets/video-smoke.mp4")).unwrap();
+            window.push_child(&video);
+            test.open(&window, Size::new(480.0, 306.0));
+            let mut inner = video.inner.borrow_mut();
+            assert!(!inner.controls.error_overlay.with(|overlay| overlay.is_visible()));
+            inner.toggle_fullscreen();
+            assert!(inner.fullscreen);
+            inner.player = None;
+            inner.show_error("Could not load video".to_owned());
+            assert!(inner.controls.error_overlay.with(|overlay| overlay.is_visible()));
+            inner.toggle_fullscreen();
+            assert!(!inner.fullscreen);
+        });
+    }
 }
