@@ -52,6 +52,7 @@ mod element_id_map;
 mod image;
 #[cfg(feature = "markdown")]
 mod markdown;
+#[expect(dead_code, reason = "Nav and NavItem are still under development.")]
 mod nav;
 mod radio;
 mod radiogroup;

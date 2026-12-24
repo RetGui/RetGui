@@ -26,12 +26,12 @@ use crate::text::text_context::TextContext;
 ///
 /// If overflow is set to scroll, it will become scrollable.
 #[derive(Clone)]
-pub struct Nav {
-    pub(crate) inner: Rc<RefCell<NavInner>>,
+struct Nav {
+    inner: Rc<RefCell<NavInner>>,
 }
 
 #[derive(Clone)]
-pub(crate) struct NavInner {
+struct NavInner {
     element_data: ElementData,
 }
 
@@ -105,17 +105,17 @@ impl ElementInternals for NavInner {
 
 impl Nav {
     /// Creates an empty block nav.
-    pub fn new() -> Self {
+    fn new() -> Self {
         Self::with_layout(None)
     }
 
     /// Creates a flex nav that arranges children horizontally.
-    pub fn row() -> Self {
+    fn row() -> Self {
         Self::with_layout(Some(FlexDirection::Row))
     }
 
     /// Creates a flex nav that arranges children vertically.
-    pub fn column() -> Self {
+    fn column() -> Self {
         Self::with_layout(Some(FlexDirection::Column))
     }
 

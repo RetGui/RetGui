@@ -20,34 +20,34 @@ use crate::style::{Display, FlexDirection};
 use crate::text::text_context::TextContext;
 
 /// Stacks children vertically using [block layout](Display::Block) by default.
-/// Use [`Nav::row`] or [`Nav::column`] for flex alignment and gaps.
+/// Use [`NavItem::row`] or [`NavItem::column`] for flex alignment and gaps.
 ///
 /// If overflow is set to scroll, it will become scrollable.
 #[derive(Clone)]
-pub struct NavIterm {
-    pub(crate) inner: Rc<RefCell<NavItermInner>>,
+struct NavItem {
+    inner: Rc<RefCell<NavItemInner>>,
 }
 
 #[derive(Clone)]
-pub(crate) struct NavItermInner {
+struct NavItemInner {
     element_data: ElementData,
 }
 
-impl Default for NavIterm {
+impl Default for NavItem {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Element for NavIterm {}
+impl Element for NavItem {}
 
-impl Drop for NavItermInner {
+impl Drop for NavItemInner {
     fn drop(&mut self) {
         ElementInternals::drop(self)
     }
 }
 
-impl AsElement for NavIterm {
+impl AsElement for NavItem {
     fn with<R>(&self, callback: impl FnOnce(&dyn ElementInternals) -> R) -> R {
         callback(&*self.inner.borrow())
     }
@@ -57,7 +57,7 @@ impl AsElement for NavIterm {
     }
 }
 
-impl crate::elements::ElementData for NavItermInner {
+impl crate::elements::ElementData for NavItemInner {
     fn element_data(&self) -> &ElementData {
         &self.element_data
     }
@@ -67,7 +67,7 @@ impl crate::elements::ElementData for NavItermInner {
     }
 }
 
-impl ElementInternals for NavItermInner {
+impl ElementInternals for NavItemInner {
     fn deep_clone(&self) -> DynElement {
         DynElement::new(clone_element::<Self, _>(self, |_, _| None))
     }
@@ -101,24 +101,24 @@ impl ElementInternals for NavItermInner {
     }
 }
 
-impl NavIterm {
+impl NavItem {
     /// Creates an empty block nav.
-    pub fn new() -> Self {
+    fn new() -> Self {
         Self::with_layout(None)
     }
 
     /// Creates a flex nav that arranges children horizontally.
-    pub fn row() -> Self {
+    fn row() -> Self {
         Self::with_layout(Some(FlexDirection::Row))
     }
 
     /// Creates a flex nav that arranges children vertically.
-    pub fn column() -> Self {
+    fn column() -> Self {
         Self::with_layout(Some(FlexDirection::Column))
     }
 
     fn with_layout(flex_direction: Option<FlexDirection>) -> Self {
-        let inner = Rc::new_cyclic(|me: &Weak<RefCell<NavItermInner>>| {
+        let inner = Rc::new_cyclic(|me: &Weak<RefCell<NavItemInner>>| {
             let mut element_data = ElementData::new(me.clone(), true);
             if let Some(direction) = flex_direction {
                 element_data.style.set_display(Display::Flex);
@@ -127,7 +127,7 @@ impl NavIterm {
                 element_data.style.set_display(Display::Block);
             }
             element_data.create_layout_node(None);
-            RefCell::new(NavItermInner { element_data })
+            RefCell::new(NavItemInner { element_data })
         });
         Self { inner }
     }
