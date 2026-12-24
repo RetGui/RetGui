@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use kurbo::Affine;
 
-use retgui_resource_manager::ResourceManager;
-use retgui_resource_manager::image::ImageResource;
-use retgui_resource_manager::resource::Resource;
-use retgui_resource_manager::resource_type::ResourceType;
+use rude_resource_manager::ResourceManager;
+use rude_resource_manager::image::ImageResource;
+use rude_resource_manager::resource::Resource;
+use rude_resource_manager::resource_type::ResourceType;
 
 use vello_common::draw::FillDraw;
 use vello_common::paint::{ImageSource, TextureRegion};
@@ -22,7 +22,7 @@ use crate::render_command::DrawImageCmd;
 use crate::render_command::DrawImageFrameCmd;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
 use crate::vello_gpu::render_context::DeviceHandle;
-use retgui_primitives::geometry::Rectangle;
+use rude_primitives::geometry::Rectangle;
 
 pub(crate) fn upload_image(
     cmd: &DrawImageCmd,
@@ -90,7 +90,7 @@ fn upload_texture(
     let texture = device_handle.device.create_texture_with_data(
         &device_handle.queue,
         &wgpu::TextureDescriptor {
-            label: Some("RetGui image"),
+            label: Some("Rude image"),
             size: wgpu::Extent3d {
                 width,
                 height,

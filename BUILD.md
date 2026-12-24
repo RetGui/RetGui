@@ -1,4 +1,4 @@
-# Building RetGui
+# Building Rude
 
 ## Video on desktop
 
@@ -17,7 +17,7 @@ sudo apt install libnsl-dev
 
 ### Offline builds
 
-Set `RETGUI_GSTREAMER_SDK` to the directory containing the GStreamer SDK archive
+Set `RUDE_GSTREAMER_SDK` to the directory containing the GStreamer SDK archive
 for your target and the pkgconf archive for your build host. Use this option to
 build with locally prepared archives before the corresponding SDK release is published.
 
@@ -25,5 +25,5 @@ build with locally prepared archives before the corresponding SDK release is pub
 
 The [Prebuild static GStreamer SDK workflow](.github/workflows/gstreamer-sdk.yml)
 builds and tests the archives and can publish them as GitHub Release assets.
-The release tag is recorded in [sdk-version](retgui/build-support/sdk-version).
-Publish that release before shipping a RetGui version that references it.
+The release tag is recorded in [sdk-version](rude/build-support/sdk-version).
+Publish that release before shipping a Rude version that references it.

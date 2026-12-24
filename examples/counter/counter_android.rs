@@ -1,8 +1,8 @@
 #![cfg(target_os = "android")]
-use retgui::retgui_set_android_app;
-use retgui::winit::platform::android::activity::AndroidApp;
+use rude::rude_set_android_app;
+use rude::winit::platform::android::activity::AndroidApp;
 
-use retgui_builder::{CalendarBuilder, DropdownBuilder, ElementBuilder, ImageBuilder, RadioBuilder, SliderBuilder, TextBuilder, TextInputBuilder, TinyVgBuilder};
+use rude_builder::{CalendarBuilder, DropdownBuilder, ElementBuilder, ImageBuilder, RadioBuilder, SliderBuilder, TextBuilder, TextInputBuilder, TinyVgBuilder};
 
 use crate::counter::main;
 
@@ -11,6 +11,6 @@ mod counter;
 
 #[unsafe(no_mangle)]
 pub unsafe fn android_main(app: AndroidApp) {
-    retgui_set_android_app(app);
+    rude_set_android_app(app);
     main();
 }

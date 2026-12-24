@@ -1,7 +1,7 @@
-use retgui::elements::{Checkbox, CheckboxGroup, Container, Text};
-use retgui::style::FlexDirection;
-use retgui::{fit_content, px};
-use retgui_builder::{Component, ElementBuilder, TextBuilder};
+use rude::elements::{Checkbox, CheckboxGroup, Container, Text};
+use rude::style::FlexDirection;
+use rude::{fit_content, px};
+use rude_builder::{Component, ElementBuilder, TextBuilder};
 
 use super::title;
 

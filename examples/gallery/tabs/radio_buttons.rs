@@ -1,11 +1,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use retgui::elements::{Container, Element, Image, Radio, RadioGroup, Text};
-use retgui::style::{Display, FlexDirection, JustifyContent};
-use retgui::theme::ColorRole;
-use retgui::{ResourceId, fit_content, pct, px, rgba};
-use retgui_builder::{Component, ElementBuilder, ImageBuilder, RadioBuilder};
+use rude::elements::{Container, Element, Image, Radio, RadioGroup, Text};
+use rude::style::{Display, FlexDirection, JustifyContent};
+use rude::theme::ColorRole;
+use rude::{ResourceId, fit_content, pct, px, rgba};
+use rude_builder::{Component, ElementBuilder, ImageBuilder, RadioBuilder};
 
 use super::title;
 

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use retgui_resource_manager::image::ImageResource;
+use rude_resource_manager::image::ImageResource;
 
 pub struct ImageAdapter {
     image: Arc<ImageResource>,

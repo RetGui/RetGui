@@ -1,8 +1,8 @@
-use retgui::elements::{Container, Text};
-use retgui::geometry::Point;
-use retgui::style::FontWeight;
-use retgui::{Color, ColorStop, Gradient, Role, px};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::{Container, Text};
+use rude::geometry::Point;
+use rude::style::FontWeight;
+use rude::{Color, ColorStop, Gradient, Role, px};
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

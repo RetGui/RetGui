@@ -1,9 +1,9 @@
-use retgui::elements::{Button, Container, Text};
-use retgui::events::Event;
-use retgui::style::Position;
-use retgui::theme::ColorRole;
-use retgui::{Role, auto, px};
-use retgui_builder::{Component, ElementBuilder, TextBuilder};
+use rude::elements::{Button, Container, Text};
+use rude::events::Event;
+use rude::style::Position;
+use rude::theme::ColorRole;
+use rude::{Role, auto, px};
+use rude_builder::{Component, ElementBuilder, TextBuilder};
 
 use super::title;
 
@@ -76,10 +76,10 @@ impl Component<Container> for OverlayDemo {
 #[test]
 fn switching_tabs_preserves_overlay_status() {
     use super::{GalleryExample, text::TextDemo};
-    use retgui::RendererType;
-    use retgui::drivers::headless::run;
-    use retgui::elements::{Element, Window};
-    use retgui::geometry::Size;
+    use rude::RendererType;
+    use rude::drivers::headless::run;
+    use rude::elements::{Element, Window};
+    use rude::geometry::Size;
 
     run("Gallery tabs", |test| {
         let overlay = OverlayDemo::new();

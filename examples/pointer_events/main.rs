@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
-use retgui::elements::{AsElement, Container, Element, Text, Window};
-use retgui::events::{Event, PointerEnterEvent, PointerLeaveEvent};
-use retgui::style::{AlignItems, Display, JustifyContent, Overflow, Position, Unit};
-use retgui::{Color, fit_content, pct};
+use rude::elements::{AsElement, Container, Element, Text, Window};
+use rude::events::{Event, PointerEnterEvent, PointerLeaveEvent};
+use rude::style::{AlignItems, Display, JustifyContent, Overflow, Position, Unit};
+use rude::{Color, fit_content, pct};
 
-use retgui_builder::ElementBuilder;
+use rude_builder::ElementBuilder;
 
 fn title(txt: &str) -> Text {
     Text::new(txt)
@@ -162,7 +162,7 @@ fn main() {
         .height(pct(100))
         .push(pointer_events());
 
-    use retgui::RetGuiOptions;
+    use rude::RudeOptions;
     //util::setup_logging();
-    retgui::retgui_main(RetGuiOptions::basic("Pointer Events"));
+    rude::rude_main(RudeOptions::basic("Pointer Events"));
 }

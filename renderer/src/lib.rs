@@ -28,7 +28,7 @@ pub use render_list::{RenderLayer, RenderList};
 
 pub use renderer_type::RendererType;
 
-pub use retgui_primitives::brush::Brush;
+pub use rude_primitives::brush::Brush;
 
 pub use screenshot::Screenshot;
 

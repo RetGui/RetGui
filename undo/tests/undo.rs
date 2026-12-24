@@ -1,4 +1,4 @@
-use retgui_undo::{Command, UndoManager};
+use rude_undo::{Command, UndoManager};
 
 #[derive(Debug, PartialEq)]
 enum TextCommand {

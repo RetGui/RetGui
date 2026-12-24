@@ -3,10 +3,10 @@ pub use crate::screenshot::Screenshot;
 use std::any::Any;
 use std::sync::Arc;
 
-use retgui_primitives::Color;
-use retgui_primitives::geometry::Rectangle;
+use rude_primitives::Color;
+use rude_primitives::geometry::Rectangle;
 
-use retgui_resource_manager::ResourceManager;
+use rude_resource_manager::ResourceManager;
 
 use crate::render_list::RenderList;
 

@@ -1,4 +1,4 @@
-use retgui_primitives::geometry::Rectangle;
+use rude_primitives::geometry::Rectangle;
 
 use crate::RenderLayer;
 

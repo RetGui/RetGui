@@ -1,10 +1,10 @@
-use retgui::elements::{Button, Container, Text, Window};
-use retgui::events::Event;
-use retgui::style::{AlignItems, JustifyContent};
-use retgui::theme::{ColorRole, MaterialTheme, TypographyRole};
-use retgui::{RetGuiOptions, pct, px, retgui_main};
+use rude::elements::{Button, Container, Text, Window};
+use rude::events::Event;
+use rude::style::{AlignItems, JustifyContent};
+use rude::theme::{ColorRole, MaterialTheme, TypographyRole};
+use rude::{RudeOptions, pct, px, rude_main};
 
-use retgui_builder::{Component, ElementBuilder, TextBuilder};
+use rude_builder::{Component, ElementBuilder, TextBuilder};
 
 struct Counter {
     count: i64,
@@ -75,5 +75,5 @@ impl Component<Container> for Counter {
 pub fn main() {
     MaterialTheme::follow_system(MaterialTheme::light(), MaterialTheme::dark());
     Window::new("Counter").push(Counter::new());
-    retgui_main(RetGuiOptions::basic("Counter"));
+    rude_main(RudeOptions::basic("Counter"));
 }

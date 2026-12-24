@@ -1,7 +1,7 @@
-use retgui::elements::{Container, Element, Slider, Text};
-use retgui::px;
-use retgui::style::FontWeight;
-use retgui_builder::{Component, ElementBuilder, SliderBuilder};
+use rude::elements::{Container, Element, Slider, Text};
+use rude::px;
+use rude::style::FontWeight;
+use rude_builder::{Component, ElementBuilder, SliderBuilder};
 
 use super::title;
 

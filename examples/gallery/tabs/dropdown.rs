@@ -1,6 +1,6 @@
-use retgui::elements::{Container, Dropdown, DropdownItem, Text};
-use retgui::px;
-use retgui_builder::{Component, DropdownBuilder, ElementBuilder};
+use rude::elements::{Container, Dropdown, DropdownItem, Text};
+use rude::px;
+use rude_builder::{Component, DropdownBuilder, ElementBuilder};
 
 use super::title;
 

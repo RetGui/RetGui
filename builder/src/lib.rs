@@ -12,7 +12,7 @@ pub use elements::{
     TextAreaBuilder, TextBuilder, TextInputBuilder, TinyVgBuilder, VideoBuilder,
 };
 
-use retgui::elements::Element;
+use rude::elements::Element;
 
 mod component;
 mod constructors;
@@ -63,12 +63,12 @@ impl<E: Element> ElementBuilder for E {
     }
 }
 
-impl<E: Element> retgui::elements::AsElement for Builder<E> {
-    fn with<R>(&self, callback: impl FnOnce(&dyn retgui::elements::ElementInternals) -> R) -> R {
+impl<E: Element> rude::elements::AsElement for Builder<E> {
+    fn with<R>(&self, callback: impl FnOnce(&dyn rude::elements::ElementInternals) -> R) -> R {
         self.element.with(callback)
     }
 
-    fn with_mut<R>(&self, callback: impl FnOnce(&mut dyn retgui::elements::ElementInternals) -> R) -> R {
+    fn with_mut<R>(&self, callback: impl FnOnce(&mut dyn rude::elements::ElementInternals) -> R) -> R {
         self.element.with_mut(callback)
     }
 }

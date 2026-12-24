@@ -1,8 +1,8 @@
-use retgui::elements::{Container, Element, Text, Window};
-use retgui::style::{AlignItems, JustifyContent};
-use retgui::{Color, RetGuiOptions, pct, px, retgui_main, rgb};
+use rude::elements::{Container, Element, Text, Window};
+use rude::style::{AlignItems, JustifyContent};
+use rude::{Color, RudeOptions, pct, px, rude_main, rgb};
 
-use retgui_builder::{ElementBuilder, TextBuilder};
+use rude_builder::{ElementBuilder, TextBuilder};
 
 use util::setup_logging;
 
@@ -52,5 +52,5 @@ pub fn main() {
         .height(pct(100))
         .push(custom_event());
 
-    retgui_main(RetGuiOptions::basic("Custom Event"));
+    rude_main(RudeOptions::basic("Custom Event"));
 }

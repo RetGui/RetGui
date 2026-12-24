@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use retgui::ResourceId;
+use rude::ResourceId;
 #[cfg(feature = "code_highlighting")]
-use retgui::elements::CodeEditor;
-use retgui::elements::{
+use rude::elements::CodeEditor;
+use rude::elements::{
     AsElement, Audio, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
     DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Video, Window,
 };
@@ -132,10 +132,10 @@ pub fn code_editor(code: &str, extension: &str, theme: &str) -> Builder<CodeEdit
 
 #[cfg(test)]
 mod tests {
-    use retgui::drivers::headless::run;
-    use retgui::elements::{Element, Window};
-    use retgui::geometry::{Point, Size};
-    use retgui::{RendererType, px};
+    use rude::drivers::headless::run;
+    use rude::elements::{Element, Window};
+    use rude::geometry::{Point, Size};
+    use rude::{RendererType, px};
 
     use crate::{ElementBuilder, column, container, row};
 

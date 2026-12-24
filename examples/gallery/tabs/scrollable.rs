@@ -1,8 +1,8 @@
-use retgui::elements::{Button, Container, Element, Text};
-use retgui::style::Overflow;
-use retgui::theme::ColorRole;
-use retgui::{Role, px};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::{Button, Container, Element, Text};
+use rude::style::Overflow;
+use rude::theme::ColorRole;
+use rude::{Role, px};
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

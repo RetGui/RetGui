@@ -1,0 +1,72 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use rude::drivers::headless::run;
+use rude::elements::{Container, Text, Window};
+use rude::events::{Event, PointerButton};
+use rude::geometry::Size;
+use rude::style::{AlignItems, Display, FlexDirection, JustifyContent};
+use rude::{Color, RendererType, pct, px, rgb};
+
+use rude_builder::{ElementBuilder, TextBuilder};
+
+fn create_button(label: &str, base_color: Color, delta: i64, state: Rc<RefCell<i64>>, count_text: Text) -> Container {
+    let border_color = rgb(0, 0, 0);
+    Container::row()
+        .border_width(px(1), px(2), px(3), px(4))
+        .border_color(border_color, border_color, border_color, border_color)
+        .border_radius((10.0, 10.0), (10.0, 10.0), (10.0, 10.0), (10.0, 10.0))
+        .padding(px(15), px(30), px(15), px(30))
+        .justify_content(JustifyContent::Center)
+        .background_color(base_color)
+        .on_pointer_button_up(move |event| {
+            if event.button == Some(PointerButton::Left) {
+                *state.borrow_mut() += delta;
+                count_text.clone().text(&format!("Count: {}", state.borrow()));
+                event.stop_propagation();
+            }
+        })
+        .push(Text::new(label).font_size(24.0).color(Color::WHITE).selectable(false))
+}
+
+#[cfg(test)]
+mod test_utils;
+
+#[test]
+fn counter() {
+    run("counter_test", |test| {
+        let count = Rc::new(RefCell::new(0));
+        let count_text = Text::new(&format!("Count: {}", count.borrow()));
+        let add_button = create_button("+", rgb(76, 175, 80), 1, count.clone(), count_text.clone());
+
+        let window = Window::new_with_renderer("Counter", RendererType::VelloCPU)
+            .display(Display::Flex)
+            .flex_direction(FlexDirection::Column)
+            .justify_content(JustifyContent::Center)
+            .align_items(AlignItems::Center)
+            .width(pct(100))
+            .height(pct(100))
+            .gap(px(20), px(20))
+            .push(&count_text)
+            .push({
+                Container::row()
+                    .gap(px(20), px(20))
+                    .push(create_button(
+                        "-",
+                        rgb(244, 67, 54),
+                        -1,
+                        count.clone(),
+                        count_text.clone(),
+                    ))
+                    .push(&add_button)
+            });
+
+        test.open(&window, Size::new(800.0, 600.0));
+        for _ in 0..3 {
+            test.click(&add_button);
+        }
+
+        assert_eq!(*count.borrow(), 3);
+        test_utils::check_snapshot(test_utils::screenshot_rgb(test, &window), "counter.png");
+    });
+}

@@ -1,7 +1,7 @@
-use retgui::elements::Container;
-use retgui::style::BoxShadow;
-use retgui::{Color, Role, px, rgba};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::Container;
+use rude::style::BoxShadow;
+use rude::{Color, Role, px, rgba};
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

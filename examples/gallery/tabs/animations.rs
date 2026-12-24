@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use retgui::elements::Text;
-use retgui::geometry::Point;
-use retgui::style::{Animation, KeyFrame, Repeat, StyleVariant, TimingFunction};
-use retgui::{Brush, Color, ColorStop, Gradient};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::Text;
+use rude::geometry::Point;
+use rude::style::{Animation, KeyFrame, Repeat, StyleVariant, TimingFunction};
+use rude::{Brush, Color, ColorStop, Gradient};
+use rude_builder::{Component, ElementBuilder};
 
 pub(super) struct AnimationsDemo;
 

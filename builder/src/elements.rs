@@ -1,10 +1,10 @@
-use retgui::elements::{
+use rude::elements::{
     AsElement, Audio, Calendar, Collapsible, Dropdown, Element, Image, Radio, Slider, SliderDirection, Text, TextArea,
     TextInput, TinyVg, Video,
 };
-use retgui::events::CalendarDateSelectedEvent;
-use retgui::text::RangedStyles;
-use retgui::{Brush, Color, Gradient, ResourceId};
+use rude::events::CalendarDateSelectedEvent;
+use rude::text::RangedStyles;
+use rude::{Brush, Color, Gradient, ResourceId};
 
 use crate::{ElementBuilder, IntoElement};
 use crate::component::event_handler;

@@ -12,19 +12,19 @@ thread_local! {
     static LOCAL_TASK_WAKER: RefCell<Option<Waker>> = const { RefCell::new(None) };
 }
 
-pub struct RetGuiRuntime {
+pub struct RudeRuntime {
     #[cfg(not(target_arch = "wasm32"))]
     tokio_runtime: runtime::Runtime,
 }
 
 #[derive(Clone)]
-pub struct RetGuiRuntimeHandle {
+pub struct RudeRuntimeHandle {
     #[cfg(not(target_arch = "wasm32"))]
     tokio_runtime: runtime::Handle,
 }
 
 #[allow(clippy::derivable_impls)]
-impl Default for RetGuiRuntime {
+impl Default for RudeRuntime {
     fn default() -> Self {
         Self::new()
     }
@@ -37,7 +37,7 @@ impl Default for RetGuiRuntime {
 ///
 /// To create a GUI that works on all platforms only use the spawn function.
 /// For more advanced cases get the underlying runtime and downcast.
-impl RetGuiRuntime {
+impl RudeRuntime {
     pub fn new() -> Self {
         cfg_select! {
             target_arch = "wasm32" => Self {},
@@ -51,10 +51,10 @@ impl RetGuiRuntime {
         }
     }
 
-    pub fn handle(&self) -> RetGuiRuntimeHandle {
+    pub fn handle(&self) -> RudeRuntimeHandle {
         cfg_select! {
-            target_arch = "wasm32" => RetGuiRuntimeHandle {},
-            _ => RetGuiRuntimeHandle {
+            target_arch = "wasm32" => RudeRuntimeHandle {},
+            _ => RudeRuntimeHandle {
                 tokio_runtime: self.tokio_runtime.handle().clone(),
             },
         }
@@ -159,7 +159,7 @@ impl RetGuiRuntime {
     }
 }
 
-impl RetGuiRuntimeHandle {
+impl RudeRuntimeHandle {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn block_on_local<F: Future>(&self, future: F) -> F::Output {
         let output = LOCAL_SET.with(|local_set| self.tokio_runtime.block_on(local_set.run_until(future)));

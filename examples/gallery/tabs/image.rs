@@ -1,6 +1,6 @@
-use retgui::elements::{Container, Image};
-use retgui::{ResourceId, px};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::{Container, Image};
+use rude::{ResourceId, px};
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use retgui::elements::{Button, Container, DynElement, Element, Text, Window};
-use retgui::events::Event;
-use retgui::style::{AlignItems, Display, Overflow};
-use retgui::theme::{ColorRole, ShapeRole};
-use retgui::{RetGuiOptions, Role, pct, px, retgui_main};
-use retgui_builder::{ElementBuilder, TextBuilder};
+use rude::elements::{Button, Container, DynElement, Element, Text, Window};
+use rude::events::Event;
+use rude::style::{AlignItems, Display, Overflow};
+use rude::theme::{ColorRole, ShapeRole};
+use rude::{RudeOptions, Role, pct, px, rude_main};
+use rude_builder::{ElementBuilder, TextBuilder};
 use util::setup_logging;
 
 use tabs::{GalleryExample, ThemingDemo};
@@ -96,7 +96,7 @@ fn select_example(examples: &[GalleryExample], selected_index: usize) {
 
 fn gallery() -> Container {
     let studio = ThemingDemo::new();
-    gallery_layout(studio.header("RetGui Gallery"), tabs::examples(studio))
+    gallery_layout(studio.header("Rude Gallery"), tabs::examples(studio))
 }
 
 fn gallery_layout(header: Container, examples: Vec<GalleryExample>) -> Container {
@@ -156,5 +156,5 @@ pub fn main() {
         .height(pct(100))
         .push(gallery());
 
-    retgui_main(RetGuiOptions::basic("Gallery"));
+    rude_main(RudeOptions::basic("Gallery"));
 }

@@ -8,12 +8,12 @@ name = "gallery"
 path = "main.rs"
 
 [features]
-audio = ["retgui/audio"]
-video = ["retgui/video"]
+audio = ["rude/audio"]
+video = ["rude/video"]
 default = ["audio", "video"]
 
 [dependencies]
-retgui_builder = { path = "../../builder" }
+rude_builder = { path = "../../builder" }
 serde = { version = "1", features = ["derive"] }
 util = { path = "../util" }
 
@@ -22,8 +22,8 @@ workspace = true
 default-features = false
 features = ["json"]
 
-[dependencies.retgui]
-path = "../../retgui"
+[dependencies.rude]
+path = "../../rude"
 default-features = false
 features = [
     "http_client",

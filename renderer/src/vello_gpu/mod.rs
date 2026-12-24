@@ -9,10 +9,10 @@ use kurbo::Stroke;
 
 use peniko::kurbo::Shape;
 
-use retgui_primitives::Color;
-use retgui_primitives::geometry::{Rectangle, TOLERANCE};
+use rude_primitives::Color;
+use rude_primitives::geometry::{Rectangle, TOLERANCE};
 
-use retgui_resource_manager::ResourceManager;
+use rude_resource_manager::ResourceManager;
 
 use vello_common::draw::{FillDraw, Layer, StrokeDraw};
 use vello_common::reset::ResetOptions;

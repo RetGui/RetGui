@@ -1,8 +1,8 @@
-use retgui::elements::{Button, Container, Text};
-use retgui::events::Event;
-use retgui::theme::ColorRole;
-use retgui::{RetGuiRuntime, Role, fit_content, px};
-use retgui_builder::{Component, ElementBuilder, TextBuilder};
+use rude::elements::{Button, Container, Text};
+use rude::events::Event;
+use rude::theme::ColorRole;
+use rude::{RudeRuntime, Role, fit_content, px};
+use rude_builder::{Component, ElementBuilder, TextBuilder};
 use serde::Deserialize;
 
 use super::title;
@@ -53,7 +53,7 @@ impl Component<Container> for AsyncWeatherDemo {
     fn update(&mut self, _: RefreshWeather) {
         self.status.set_text("Loading...");
         let status = self.status.clone();
-        RetGuiRuntime::spawn_local(async move {
+        RudeRuntime::spawn_local(async move {
             let message = match fetch_amsterdam_weather().await {
                 Ok(weather) => format!(
                     "{}\n{:.1} °C (feels like {:.1} °C)\nHumidity: {}%\nWind: {:.1} km/h\nUpdated: {}",

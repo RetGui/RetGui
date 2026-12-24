@@ -1,14 +1,14 @@
 use std::rc::Rc;
 
-use retgui::Color;
-use retgui::Gradient;
-use retgui::LiveSetting;
-use retgui::Role;
-use retgui::elements::Element;
-use retgui::elements::{AsElement, ScrollOptions};
-use retgui::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
-use retgui::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
-use retgui::theme::{ColorRole, ShapeRole, TypographyRole};
+use rude::Color;
+use rude::Gradient;
+use rude::LiveSetting;
+use rude::Role;
+use rude::elements::Element;
+use rude::elements::{AsElement, ScrollOptions};
+use rude::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
+use rude::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
+use rude::theme::{ColorRole, ShapeRole, TypographyRole};
 
 use crate::component::{IntoElement, event_handler};
 

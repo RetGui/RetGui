@@ -1,16 +1,16 @@
 [package]
-name = "retgui_builder"
+name = "rude_builder"
 version = "0.1.1"
 edition.workspace = true
 license-file = "../LICENSE"
-homepage = "https://retguigui.com/"
-repository = "https://github.com/RetGui/retgui"
+homepage = "https://rudegui.com/"
+repository = "https://github.com/Rude/Rude"
 
 [features]
 default = []
-audio = ["retgui/audio"]
-video = ["retgui/video"]
-code_highlighting = ["retgui/code_highlighting"]
+audio = ["rude/audio"]
+video = ["rude/video"]
+code_highlighting = ["rude/code_highlighting"]
 
 [dependencies]
-retgui = { path = "../retgui", version = "0.1.1", default-features = false }
+rude = { path = "../rude", version = "0.1.1", default-features = false }

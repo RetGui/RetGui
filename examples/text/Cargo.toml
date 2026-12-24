@@ -9,10 +9,10 @@ name = "text"
 path = "main.rs"
 
 [dependencies]
-retgui_builder = { path = "../../builder" }
+rude_builder = { path = "../../builder" }
 util = { path = "../util" }
 
-[dependencies.retgui]
-path = "../../retgui"
+[dependencies.rude]
+path = "../../rude"
 default-features = false
 features = ["system_fonts", "clipboard", "vello_gpu_renderer"]

@@ -12,11 +12,11 @@ use image::{draw_image, upload_image};
 use peniko::Color;
 use peniko::kurbo::{Affine, Shape};
 
-use retgui_primitives::NonNegativeF32;
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Rectangle, TOLERANCE};
+use rude_primitives::NonNegativeF32;
+use rude_primitives::brush::Brush;
+use rude_primitives::geometry::{Rectangle, TOLERANCE};
 
-use retgui_resource_manager::ResourceManager as RetGuiResourceManager;
+use rude_resource_manager::ResourceManager as RudeResourceManager;
 
 use softbuffer::Buffer;
 
@@ -223,7 +223,7 @@ impl Renderer for VelloCpuRenderer {
         self.clear_color = color;
     }
 
-    fn prepare(&mut self, render_list: &mut RenderList, resource_manager: Arc<RetGuiResourceManager>, window: Rectangle) {
+    fn prepare(&mut self, render_list: &mut RenderList, resource_manager: Arc<RudeResourceManager>, window: Rectangle) {
         self.resources_seen.clear();
 
         // Clear the bg color.

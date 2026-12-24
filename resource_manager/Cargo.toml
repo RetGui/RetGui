@@ -1,17 +1,17 @@
 [package]
-name = "retgui_resource_manager"
+name = "rude_resource_manager"
 version = "0.1.1"
 edition.workspace = true
 
 [features]
 http_client = ["dep:reqwest"]
 
-[dependencies.retgui_logging]
+[dependencies.rude_logging]
 path = "../logger"
 default-features = false
 version = "0.1.0"
 
-[dependencies.retgui_runtime]
+[dependencies.rude_runtime]
 path = "../runtime"
 default-features = false
 version = "0.1.1"

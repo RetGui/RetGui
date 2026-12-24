@@ -1,11 +1,11 @@
 [package]
-name = "retgui_logging"
+name = "rude_logging"
 version = "0.1.0"
 edition = "2024"
 license-file = "LICENSE"
-description = "A logging library for the RetGui project, providing structured logging and tracing capabilities."
-homepage = "https://retguigui.com/"
-repository = "https://github.com/RetGui/retgui"
+description = "A logging library for the Rude project, providing structured logging and tracing capabilities."
+homepage = "https://rudegui.com/"
+repository = "https://github.com/Rude/Rude"
 
 [dependencies]
 

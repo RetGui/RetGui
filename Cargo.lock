@@ -699,8 +699,8 @@ dependencies = [
 name = "counter"
 version = "0.1.0"
 dependencies = [
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
 ]
 
 [[package]]
@@ -799,8 +799,8 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 name = "custom_event"
 version = "0.1.0"
 dependencies = [
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
  "util",
 ]
 
@@ -1286,8 +1286,8 @@ name = "gallery"
 version = "0.1.0"
 dependencies = [
  "reqwest",
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
  "serde",
  "util",
 ]
@@ -1419,7 +1419,7 @@ dependencies = [
 [[package]]
 name = "gummy"
 version = "0.12.1"
-source = "git+https://github.com/RetGui/gummy?rev=7e886034ab05fd0c4bc6eb84e7c5543b484f7a96#7e886034ab05fd0c4bc6eb84e7c5543b484f7a96"
+source = "git+https://github.com/Rude/gummy?rev=7e886034ab05fd0c4bc6eb84e7c5543b484f7a96#7e886034ab05fd0c4bc6eb84e7c5543b484f7a96"
 dependencies = [
  "arrayvec",
  "grid",
@@ -1985,7 +1985,7 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 [[package]]
 name = "issho"
 version = "0.1.0"
-source = "git+https://github.com/RetGui/issho.git?rev=eb67c62d062cda17b959e03285130758455b8274#eb67c62d062cda17b959e03285130758455b8274"
+source = "git+https://github.com/Rude/issho.git?rev=eb67c62d062cda17b959e03285130758455b8274#eb67c62d062cda17b959e03285130758455b8274"
 dependencies = [
  "atspi-common",
  "hashbrown 0.17.1",
@@ -2158,8 +2158,8 @@ version = "0.1.0"
 dependencies = [
  "getrandom 0.4.3",
  "rand",
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
 ]
 
 [[package]]
@@ -2634,8 +2634,8 @@ dependencies = [
 name = "multiwindow"
 version = "0.1.0"
 dependencies = [
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
  "util",
 ]
 
@@ -3230,8 +3230,8 @@ dependencies = [
 name = "pointer_events"
 version = "0.1.0"
 dependencies = [
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
 ]
 
 [[package]]
@@ -3640,124 +3640,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "retgui"
-version = "0.1.1"
-dependencies = [
- "cc",
- "gummy",
- "image",
- "issho",
- "jiff",
- "js-sys",
- "libloading 0.9.1",
- "maudio",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "parley",
- "peniko",
- "pkg-config",
- "pulldown-cmark",
- "retgui_builder",
- "retgui_calendar",
- "retgui_logging",
- "retgui_primitives",
- "retgui_renderer",
- "retgui_resource_manager",
- "retgui_runtime",
- "retgui_undo",
- "rustc-hash 2.1.3",
- "smallvec",
- "smol_str",
- "syntect",
- "tempfile",
- "tinyvg-rs",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "windows",
- "winit",
-]
-
-[[package]]
-name = "retgui_builder"
-version = "0.1.1"
-dependencies = [
- "retgui",
-]
-
-[[package]]
-name = "retgui_calendar"
-version = "0.1.0"
-dependencies = [
- "icu_calendar",
- "icu_datetime",
- "icu_locale_core",
- "jiff",
- "sys-locale",
- "windows",
-]
-
-[[package]]
-name = "retgui_logging"
-version = "0.1.0"
-dependencies = [
- "tracing",
-]
-
-[[package]]
-name = "retgui_primitives"
-version = "0.1.1"
-dependencies = [
- "dpi 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "kurbo",
- "peniko",
- "smallvec",
-]
-
-[[package]]
-name = "retgui_renderer"
-version = "0.1.1"
-dependencies = [
- "dispatch2",
- "glifo",
- "peniko",
- "retgui_primitives",
- "retgui_resource_manager",
- "softbuffer",
- "vello_common",
- "vello_cpu",
- "vello_gpu",
- "wgpu",
- "winit",
-]
-
-[[package]]
-name = "retgui_resource_manager"
-version = "0.1.1"
-dependencies = [
- "image",
- "jiff",
- "reqwest",
- "retgui_logging",
- "retgui_runtime",
- "tinyvg-rs",
-]
-
-[[package]]
-name = "retgui_runtime"
-version = "0.1.1"
-dependencies = [
- "tokio",
- "wasm-bindgen-futures",
-]
-
-[[package]]
-name = "retgui_undo"
-version = "0.1.1"
-
-[[package]]
 name = "rgb"
 version = "0.8.53"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3788,6 +3670,124 @@ checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "rude"
+version = "0.1.1"
+dependencies = [
+ "cc",
+ "gummy",
+ "image",
+ "issho",
+ "jiff",
+ "js-sys",
+ "libloading 0.9.1",
+ "maudio",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "parley",
+ "peniko",
+ "pkg-config",
+ "pulldown-cmark",
+ "rude_builder",
+ "rude_calendar",
+ "rude_logging",
+ "rude_primitives",
+ "rude_renderer",
+ "rude_resource_manager",
+ "rude_runtime",
+ "rude_undo",
+ "rustc-hash 2.1.3",
+ "smallvec",
+ "smol_str",
+ "syntect",
+ "tempfile",
+ "tinyvg-rs",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "windows",
+ "winit",
+]
+
+[[package]]
+name = "rude_builder"
+version = "0.1.1"
+dependencies = [
+ "rude",
+]
+
+[[package]]
+name = "rude_calendar"
+version = "0.1.0"
+dependencies = [
+ "icu_calendar",
+ "icu_datetime",
+ "icu_locale_core",
+ "jiff",
+ "sys-locale",
+ "windows",
+]
+
+[[package]]
+name = "rude_logging"
+version = "0.1.0"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "rude_primitives"
+version = "0.1.1"
+dependencies = [
+ "dpi 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "kurbo",
+ "peniko",
+ "smallvec",
+]
+
+[[package]]
+name = "rude_renderer"
+version = "0.1.1"
+dependencies = [
+ "dispatch2",
+ "glifo",
+ "peniko",
+ "rude_primitives",
+ "rude_resource_manager",
+ "softbuffer",
+ "vello_common",
+ "vello_cpu",
+ "vello_gpu",
+ "wgpu",
+ "winit",
+]
+
+[[package]]
+name = "rude_resource_manager"
+version = "0.1.1"
+dependencies = [
+ "image",
+ "jiff",
+ "reqwest",
+ "rude_logging",
+ "rude_runtime",
+ "tinyvg-rs",
+]
+
+[[package]]
+name = "rude_runtime"
+version = "0.1.1"
+dependencies = [
+ "tokio",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "rude_undo"
+version = "0.1.1"
 
 [[package]]
 name = "rustc-hash"
@@ -4424,8 +4424,8 @@ dependencies = [
 name = "text"
 version = "0.1.0"
 dependencies = [
- "retgui",
- "retgui_builder",
+ "rude",
+ "rude_builder",
  "util",
 ]
 

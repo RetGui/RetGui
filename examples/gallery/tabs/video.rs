@@ -1,6 +1,6 @@
-use retgui::ResourceId;
-use retgui::elements::{Element, Video};
-use retgui_builder::Component;
+use rude::ResourceId;
+use rude::elements::{Element, Video};
+use rude_builder::Component;
 
 pub(super) struct VideoDemo;
 

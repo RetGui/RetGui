@@ -2,7 +2,7 @@ use std::any::Any;
 
 use image::EncodableLayout;
 
-use retgui_logging::info;
+use rude_logging::info;
 
 use tinyvg_rs::TinyVg;
 

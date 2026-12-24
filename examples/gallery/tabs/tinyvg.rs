@@ -1,6 +1,6 @@
-use retgui::elements::{Container, TinyVg};
-use retgui::{ResourceId, px};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::{Container, TinyVg};
+use rude::{ResourceId, px};
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

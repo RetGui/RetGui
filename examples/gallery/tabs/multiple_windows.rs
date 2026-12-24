@@ -1,8 +1,8 @@
-use retgui::elements::{Button, Container, Text, Window};
-use retgui::px;
-use retgui::style::FontWeight;
-use retgui::theme::ColorRole;
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::{Button, Container, Text, Window};
+use rude::px;
+use rude::style::FontWeight;
+use rude::theme::ColorRole;
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

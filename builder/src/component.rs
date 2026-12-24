@@ -2,7 +2,7 @@ use std::any::{Any, TypeId, type_name};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use retgui::elements::AsElement;
+use rude::elements::AsElement;
 
 pub trait IntoElement<Root: AsElement, const IS_COMPONENT: bool> {
     fn into_element(self) -> Root;

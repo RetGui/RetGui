@@ -1,7 +1,7 @@
 use peniko::kurbo::{Affine, Line};
 
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::Rectangle;
+use rude_primitives::brush::Brush;
+use rude_primitives::geometry::Rectangle;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TextScroll {

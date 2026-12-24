@@ -9,8 +9,8 @@ name = "pointer_events"
 path = "main.rs"
 
 [dependencies]
-retgui_builder = { path = "../../builder" }
-[dependencies.retgui]
-path = "../../retgui"
+rude_builder = { path = "../../builder" }
+[dependencies.rude]
+path = "../../rude"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]

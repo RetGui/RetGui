@@ -1,8 +1,8 @@
-use retgui::Color;
-use retgui::elements::{Container, Text};
-use retgui::style::{FontStyle, FontWeight, TextAlign};
-use retgui::theme::ColorRole;
-use retgui_builder::{Component, ElementBuilder};
+use rude::Color;
+use rude::elements::{Container, Text};
+use rude::style::{FontStyle, FontWeight, TextAlign};
+use rude::theme::ColorRole;
+use rude_builder::{Component, ElementBuilder};
 
 use super::title;
 

@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use retgui_primitives::Color;
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Vec2};
+use rude_primitives::Color;
+use rude_primitives::brush::Brush;
+use rude_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Vec2};
 
-use retgui_resource_manager::ResourceId;
+use rude_resource_manager::ResourceId;
 #[cfg(feature = "video")]
-use retgui_resource_manager::image::ImageResource;
+use rude_resource_manager::image::ImageResource;
 
 use crate::text_renderer_data::{TextRender, TextScroll};
 

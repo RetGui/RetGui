@@ -1,9 +1,9 @@
 pub(super) use theming::ThemingDemo;
 
-use retgui::elements::{AsElement, Container, Text};
-use retgui::style::Overflow;
-use retgui::{pct, px};
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::{AsElement, Container, Text};
+use rude::style::Overflow;
+use rude::{pct, px};
+use rude_builder::{Component, ElementBuilder};
 
 mod animations;
 mod async_weather;

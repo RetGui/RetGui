@@ -1,13 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use retgui::elements::{Button, Checkbox, Container, Dropdown, DropdownItem, Element, Slider, Text, TextInput, Window};
-use retgui::style::{AlignItems, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow};
-use retgui::theme::{
+use rude::elements::{Button, Checkbox, Container, Dropdown, DropdownItem, Element, Slider, Text, TextInput, Window};
+use rude::style::{AlignItems, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow};
+use rude::theme::{
     ColorRole, ColorScheme, MaterialTheme, RoundedCornerShape, ShapeRole, Shapes, Typography, TypographyRole,
 };
-use retgui::{Color, max_content, pct, px, rgb};
-use retgui_builder::{Component, DropdownBuilder, ElementBuilder, SliderBuilder, TextBuilder};
+use rude::{Color, max_content, pct, px, rgb};
+use rude_builder::{Component, DropdownBuilder, ElementBuilder, SliderBuilder, TextBuilder};
 
 #[derive(Clone)]
 pub(crate) struct ThemingDemo {

@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use retgui::elements::Audio;
-use retgui_builder::{Component, ElementBuilder};
+use rude::elements::Audio;
+use rude_builder::{Component, ElementBuilder};
 
 pub(super) struct AudioDemo;
 

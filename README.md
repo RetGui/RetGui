@@ -1,4 +1,4 @@
-<p align="center"><img src="./images/retgui_logo.svg" alt="The RetGui logo" width="40%"></p>
+<p align="center"><img src="./images/rude_logo.svg" alt="The Rude logo" width="40%"></p>
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Unlicense-blue.svg" alt="License: Unlicense"></a>
@@ -6,29 +6,29 @@
 </p>
 
 ## Introduction
-RetGui is a Rust library for creating desktop user interfaces.
+Rude is a Rust library for creating desktop user interfaces.
 
 ## Installation
 Add the following to your `Cargo.toml`:
 ```toml
-[dependencies.retgui]
-git = "https://github.com/RetGui/RetGui"
+[dependencies.rude]
+git = "https://github.com/Rude/Rude"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]
 
-[dependencies.retgui_builder]
-git = "https://github.com/RetGui/RetGui"
+[dependencies.rude_builder]
+git = "https://github.com/Rude/Rude"
 ```
 
 ## Example
 
 ```rust
-use retgui::elements::{Button, Container, Text, Window};
-use retgui::events::Event;
-use retgui::style::{AlignItems, JustifyContent};
-use retgui::{RetGuiOptions, pct, px, retgui_main, rgb};
+use rude::elements::{Button, Container, Text, Window};
+use rude::events::Event;
+use rude::style::{AlignItems, JustifyContent};
+use rude::{RudeOptions, pct, px, rude_main, rgb};
 
-use retgui_builder::{Component, ElementBuilder, TextBuilder};
+use rude_builder::{Component, ElementBuilder, TextBuilder};
 
 struct Counter {
     count: i64,
@@ -99,7 +99,7 @@ impl Component<Container> for Counter {
 
 pub fn main() {
     Window::new("Counter").push(Counter::new());
-    retgui_main(RetGuiOptions::basic("Counter"));
+    rude_main(RudeOptions::basic("Counter"));
 }
 ```
 
@@ -133,13 +133,13 @@ pub fn main() {
 Run `cargo run -p gallery` to open the widget gallery.
 
 <p>
-  <img src="./images/gallery.png" alt="The RetGui gallery example." width="40%">
-  <img src="./images/counter.png" alt="The RetGui counter example." width="40%">
+  <img src="./images/gallery.png" alt="The Rude gallery example." width="40%">
+  <img src="./images/counter.png" alt="The Rude counter example." width="40%">
 </p>
 
 ## FAQ
 ### 1. Are Android, iOS, and the Web Supported? 
-RetGui can run on those platforms, but they are not officially supported. We would like to support those platforms, but it requires a lot of platform integration. Please use SwiftUI, Jetpack Compose, Flutter, and etc.
+Rude can run on those platforms, but they are not officially supported. We would like to support those platforms, but it requires a lot of platform integration. Please use SwiftUI, Jetpack Compose, Flutter, and etc.
 
 ### 2. Why do I have to clone an `Element` into a separate variable before using it in a callback?
 `Element` is `Clone`, but not `Copy`, so it requires a clone. Luckily, there is a Rust project goal for improving the ergonomics, so that an explicit clone is not required:

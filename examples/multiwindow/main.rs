@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use retgui::elements::{Container, Text, Window};
-use retgui::events::Event;
-use retgui::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
-use retgui::{Color, rgb};
+use rude::elements::{Container, Text, Window};
+use rude::events::Event;
+use rude::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
+use rude::{Color, rgb};
 
-use retgui_builder::{ElementBuilder, TextBuilder};
+use rude_builder::{ElementBuilder, TextBuilder};
 
 #[derive(Default, Clone, Copy)]
 pub struct Counter {
@@ -90,7 +90,7 @@ pub fn counter() -> Window {
 fn main() {
     let _counter1 = counter();
 
-    use retgui::RetGuiOptions;
+    use rude::RudeOptions;
     util::setup_logging();
-    retgui::retgui_main(RetGuiOptions::basic("Counter"));
+    rude::rude_main(RudeOptions::basic("Counter"));
 }

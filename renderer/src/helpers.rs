@@ -4,9 +4,9 @@ use peniko::color::ColorSpaceTag;
 use peniko::kurbo::{Affine, BezPath, Shape, Stroke};
 use peniko::{BlendMode, Color, Compose, Fill, InterpolationAlphaSpace, Mix};
 
-use retgui_primitives::NonNegativeF32;
-use retgui_primitives::geometry::{Point, Rectangle, TOLERANCE};
-use retgui_primitives::gradient::{Extend, GradientKind, HueDirection};
+use rude_primitives::NonNegativeF32;
+use rude_primitives::geometry::{Point, Rectangle, TOLERANCE};
+use rude_primitives::gradient::{Extend, GradientKind, HueDirection};
 
 use vello_common::draw::{FillDraw, Layer, StrokeDraw};
 use vello_common::filter_effects::{Filter, FilterFunction};

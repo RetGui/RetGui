@@ -1,6 +1,6 @@
-use retgui::elements::{Container, Slider, SliderDirection, Text};
-use retgui::{Color, px};
-use retgui_builder::{Component, ElementBuilder, SliderBuilder};
+use rude::elements::{Container, Slider, SliderDirection, Text};
+use rude::{Color, px};
+use rude_builder::{Component, ElementBuilder, SliderBuilder};
 
 use super::title;
 

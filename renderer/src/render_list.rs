@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use retgui_primitives::brush::Brush;
-use retgui_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
+use rude_primitives::brush::Brush;
+use rude_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
 
-use retgui_resource_manager::ResourceId;
+use rude_resource_manager::ResourceId;
 #[cfg(feature = "video")]
-use retgui_resource_manager::image::ImageResource;
+use rude_resource_manager::image::ImageResource;
 
 #[cfg(feature = "video")]
 use crate::render_command::DrawImageFrameCmd;

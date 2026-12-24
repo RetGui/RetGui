@@ -1,5 +1,5 @@
 [package]
-name = "retgui_renderer"
+name = "rude_renderer"
 version = "0.1.1"
 edition.workspace = true
 
@@ -61,13 +61,13 @@ optional = true
 [dependencies.peniko]
 workspace = true
 
-[dependencies.retgui_primitives]
+[dependencies.rude_primitives]
 path = "../primitives"
 default-features = false
 version = "0.1.1"
 
 
-[dependencies.retgui_resource_manager]
+[dependencies.rude_resource_manager]
 path = "../resource_manager"
 default-features = false
 version = "0.1.1"

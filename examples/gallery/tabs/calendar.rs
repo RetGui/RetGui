@@ -1,5 +1,5 @@
-use retgui::elements::Calendar;
-use retgui_builder::{CalendarBuilder, Component};
+use rude::elements::Calendar;
+use rude_builder::{CalendarBuilder, Component};
 
 pub(super) struct CalendarDemo;
 
