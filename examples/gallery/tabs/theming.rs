@@ -7,16 +7,81 @@ use retgui::theme::{
     ColorRole, ColorScheme, MaterialTheme, RoundedCornerShape, ShapeRole, Shapes, Typography, TypographyRole,
 };
 use retgui::{Color, max_content, pct, px, rgb};
-use retgui_builder::{DropdownBuilder, ElementBuilder, SliderBuilder, TextBuilder};
+use retgui_builder::{Component, DropdownBuilder, ElementBuilder, SliderBuilder, TextBuilder};
 
 #[derive(Clone)]
-pub(super) struct ThemingDemo {
+pub(crate) struct ThemingDemo {
     settings: Rc<Cell<Settings>>,
     appearance: Text,
 }
 
+pub(crate) enum ThemeMessage {
+    OpenCompanion,
+    Palette(usize),
+    TypeScale(usize),
+    Corners(usize),
+    UseSystemAppearance,
+}
+
+impl Component<Container> for ThemingDemo {
+    type Message = ThemeMessage;
+
+    fn view(&self) -> Container {
+        let hero = column(12)
+            .padding_all(px(24))
+            .shape_role(ShapeRole::ExtraLarge)
+            .background_role(ColorRole::PrimaryContainer)
+            .push(Text::h1("Theming").typography_role(TypographyRole::DisplaySmall))
+            .push(Text::new(
+                "Edit the global theme and compare it across two open windows.",
+            ))
+            .push(accent_strip())
+            .push(action("Open companion window").on_click(|_| ThemeMessage::OpenCompanion));
+        column(24)
+            .width(pct(100))
+            .min_width(px(0))
+            .push(hero)
+            .push(self.controls())
+            .push(field_note())
+            .push(colors())
+            .push(typography())
+            .push(shapes())
+    }
+
+    fn update(&mut self, message: Self::Message) {
+        match message {
+            ThemeMessage::OpenCompanion => {
+                let panel = column(16)
+                    .width(pct(100))
+                    .flex_grow(1.0)
+                    .flex_shrink(1.0)
+                    .min_height(px(0))
+                    .padding_all(px(24))
+                    .overflow(Overflow::Clip, Overflow::Scroll)
+                    .push(field_note());
+                Window::new("Theme - Companion")
+                    .display(Display::Flex)
+                    .flex_direction(FlexDirection::Column)
+                    .push(self.header("Companion preview"))
+                    .push(panel);
+            }
+            ThemeMessage::Palette(index) => self.edit(|s| s.palette = Palette::OPTIONS[index].1),
+            ThemeMessage::TypeScale(index) => self.edit(|s| {
+                s.type_scale = [TypeScale::Standard, TypeScale::LargePrint, TypeScale::Editorial][index];
+            }),
+            ThemeMessage::Corners(index) => self.edit(|s| {
+                s.corners = [Corners::Material, Corners::Square, Corners::Asymmetric][index];
+            }),
+            ThemeMessage::UseSystemAppearance => {
+                self.edit(|s| s.dark = None);
+                self.appearance.set_text("Following system appearance");
+            }
+        }
+    }
+}
+
 impl ThemingDemo {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let settings = Settings::default();
         settings.apply();
         Self {
@@ -26,7 +91,7 @@ impl ThemingDemo {
     }
 
     /// Mount this above the scrolling content so the theme switch is always reachable.
-    pub(super) fn header(&self, title: &str) -> Container {
+    pub(crate) fn header(&self, title: &str) -> Container {
         let studio = self.clone();
         let switch = Button::new()
             .id("theme-switch")
@@ -73,48 +138,7 @@ impl ThemingDemo {
         settings.apply();
     }
 
-    pub(super) fn showcase(&self) -> Container {
-        let studio = self.clone();
-        let hero = column(12)
-            .padding_all(px(24))
-            .shape_role(ShapeRole::ExtraLarge)
-            .background_role(ColorRole::PrimaryContainer)
-            .push(Text::h1("Theming").typography_role(TypographyRole::DisplaySmall))
-            .push(Text::new(
-                "Edit the global theme and compare it across two open windows.",
-            ))
-            .push(accent_strip())
-            .push(action("Open companion window").on_click(move |_| {
-                let panel = column(16)
-                    .width(pct(100))
-                    .flex_grow(1.0)
-                    .flex_shrink(1.0)
-                    .min_height(px(0))
-                    .padding_all(px(24))
-                    .overflow(Overflow::Clip, Overflow::Scroll)
-                    .push(field_note());
-                Window::new("Theme - Companion")
-                    .display(Display::Flex)
-                    .flex_direction(FlexDirection::Column)
-                    .push(studio.header("Companion preview"))
-                    .push(panel);
-            }));
-        column(24)
-            .width(pct(100))
-            .min_width(px(0))
-            .push(hero)
-            .push(self.controls())
-            .push(field_note())
-            .push(colors())
-            .push(typography())
-            .push(shapes())
-    }
-
     fn controls(&self) -> Container {
-        let palette = self.clone();
-        let typography = self.clone();
-        let shapes = self.clone();
-        let system = self.clone();
         column(12)
             .push(Text::h2("Theme settings"))
             .push(
@@ -122,20 +146,18 @@ impl ThemingDemo {
                     .push(picker(
                         "Palette",
                         &Palette::OPTIONS.map(|(name, _)| name),
-                        move |index| palette.edit(|s| s.palette = Palette::OPTIONS[index].1),
+                        ThemeMessage::Palette,
                     ))
                     .push(picker(
                         "Type scale",
                         &["Standard", "Large print", "Editorial"],
-                        move |index| {
-                            typography.edit(|s| {
-                                s.type_scale = [TypeScale::Standard, TypeScale::LargePrint, TypeScale::Editorial][index]
-                            });
-                        },
+                        ThemeMessage::TypeScale,
                     ))
-                    .push(picker("Corners", &["Material", "Square", "Asymmetric"], move |index| {
-                        shapes.edit(|s| s.corners = [Corners::Material, Corners::Square, Corners::Asymmetric][index]);
-                    })),
+                    .push(picker(
+                        "Corners",
+                        &["Material", "Square", "Asymmetric"],
+                        ThemeMessage::Corners,
+                    )),
             )
             .push(
                 wrapping_row(12)
@@ -143,10 +165,7 @@ impl ThemingDemo {
                     .push(
                         action("Use system appearance")
                             .background_role(ColorRole::SecondaryContainer)
-                            .on_click(move |_| {
-                                system.edit(|s| s.dark = None);
-                                system.appearance.set_text("Following system appearance");
-                            }),
+                            .on_click(|_| ThemeMessage::UseSystemAppearance),
                     )
                     .push(&self.appearance),
             )
@@ -190,7 +209,7 @@ fn accent_strip() -> Container {
     strip
 }
 
-fn picker(label: &str, choices: &[&str], choose: impl Fn(usize) + 'static) -> Container {
+fn picker(label: &str, choices: &[&str], choose: fn(usize) -> ThemeMessage) -> Container {
     let title = Text::new(label).typography_role(TypographyRole::LabelLarge);
     let menu = Dropdown::new()
         .width(px(160))
