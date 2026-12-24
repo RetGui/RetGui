@@ -52,7 +52,7 @@ impl Hash for PointerId {
 }
 
 impl PointerId {
-    pub(crate) fn new(device_id: Option<DeviceId>, pointer_kind: PointerKind, primary: bool) -> Self {
+    pub fn new(device_id: Option<DeviceId>, pointer_kind: PointerKind, primary: bool) -> Self {
         Self {
             device_id,
             pointer_kind,

@@ -510,13 +510,13 @@ impl TextAreaInner {
         let _ = window.request_ime_update(ImeRequest::Update(request_data));
     }
 
-    fn ime_cursor_area(&self) -> Rectangle {
+    pub fn ime_cursor_area(&self) -> Rectangle {
         let fallback = self.get_computed_box_transformed().content_rectangle();
         self.state
             .ime_cursor_area(fallback, self.element_data.scroll().scroll_y())
     }
 
-    fn ime_request_data(&self, cursor_area: Rectangle) -> ImeRequestData {
+    pub fn ime_request_data(&self, cursor_area: Rectangle) -> ImeRequestData {
         ImeRequestData::default()
             .with_hint_and_purpose(ImeHint::NONE, ImePurpose::Normal)
             .with_cursor_area(
