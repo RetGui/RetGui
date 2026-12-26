@@ -36,6 +36,21 @@ pub struct Checkbox {
     pub(crate) inner: Rc<RefCell<CheckboxInner>>,
 }
 
+/// Holds a non-owning reference to a [`Checkbox`] element.
+#[derive(Clone, Debug)]
+pub struct WeakCheckbox {
+    inner: Weak<RefCell<CheckboxInner>>,
+}
+
+impl WeakCheckbox {
+    /// Attempts to upgrade to a [`Checkbox`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Checkbox> {
+        self.inner.upgrade().map(|inner| Checkbox { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct CheckboxInner {
     element_data: ElementData,
@@ -209,6 +224,13 @@ impl ElementInternals for CheckboxInner {
 }
 
 impl Checkbox {
+    /// Creates a new [`WeakCheckbox`] reference to this element.
+    pub fn downgrade(&self) -> WeakCheckbox {
+        WeakCheckbox {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(label: &str, checked: bool) -> Self {
         let size = NonNegativeF32::new(16.0).unwrap();
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CheckboxInner>>| {

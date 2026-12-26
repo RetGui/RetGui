@@ -28,6 +28,21 @@ pub struct Container {
     pub(crate) inner: Rc<RefCell<ContainerInner>>,
 }
 
+/// Holds a non-owning reference to a [`Container`] element.
+#[derive(Clone, Debug)]
+pub struct WeakContainer {
+    inner: Weak<RefCell<ContainerInner>>,
+}
+
+impl WeakContainer {
+    /// Attempts to upgrade to a [`Container`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Container> {
+        self.inner.upgrade().map(|inner| Container { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct ContainerInner {
     element_data: ElementData,
@@ -102,6 +117,13 @@ impl ElementInternals for ContainerInner {
 }
 
 impl Container {
+    /// Creates a new [`WeakContainer`] reference to this element.
+    pub fn downgrade(&self) -> WeakContainer {
+        WeakContainer {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// Creates an empty block container.
     pub fn new() -> Self {
         Self::with_layout(None)

@@ -24,6 +24,21 @@ pub struct Image {
     pub(crate) inner: Rc<RefCell<ImageInner>>,
 }
 
+/// Holds a non-owning reference to an [`Image`] element.
+#[derive(Clone, Debug)]
+pub struct WeakImage {
+    inner: Weak<RefCell<ImageInner>>,
+}
+
+impl WeakImage {
+    /// Attempts to upgrade to an [`Image`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Image> {
+        self.inner.upgrade().map(|inner| Image { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct ImageInner {
     is_image_dirty: bool,
@@ -94,6 +109,13 @@ impl ElementInternals for ImageInner {
 }
 
 impl Image {
+    /// Creates a new [`WeakImage`] reference to this element.
+    pub fn downgrade(&self) -> WeakImage {
+        WeakImage {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// Creates a new image element with the given resource id.
     ///
     /// If the resource is not yet loaded, it will be loaded asynchronously.

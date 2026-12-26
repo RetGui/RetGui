@@ -24,12 +24,34 @@ pub struct DropdownItem {
     inner: Rc<RefCell<DropdownItemInner>>,
 }
 
+/// Holds a non-owning reference to a [`DropdownItem`] element.
+#[derive(Clone, Debug)]
+pub struct WeakDropdownItem {
+    inner: Weak<RefCell<DropdownItemInner>>,
+}
+
+impl WeakDropdownItem {
+    /// Attempts to upgrade to a [`DropdownItem`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<DropdownItem> {
+        self.inner.upgrade().map(|inner| DropdownItem { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct DropdownItemInner {
     element_data: ElementData,
 }
 
 impl DropdownItem {
+    /// Creates a new [`WeakDropdownItem`] reference to this element.
+    pub fn downgrade(&self) -> WeakDropdownItem {
+        WeakDropdownItem {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(content: impl AsElement) -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<DropdownItemInner>>| {
             RefCell::new(DropdownItemInner {

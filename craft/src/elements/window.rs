@@ -72,6 +72,21 @@ pub struct Window {
     pub(crate) inner: Rc<RefCell<WindowInternal>>,
 }
 
+/// Holds a non-owning reference to a [`Window`] element.
+#[derive(Clone, Debug)]
+pub struct WeakWindow {
+    inner: Weak<RefCell<WindowInternal>>,
+}
+
+impl WeakWindow {
+    /// Attempts to upgrade to a [`Window`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Window> {
+        self.inner.upgrade().map(|inner| Window { inner })
+    }
+}
+
 /// Zoom increment/decrement amount.
 const ZOOM_DELTA: f64 = 0.01;
 
@@ -253,6 +268,12 @@ impl ElementInternals for WindowInternal {
 }
 
 impl Window {
+    /// Creates a new [`WeakWindow`] reference to this element.
+    pub fn downgrade(&self) -> WeakWindow {
+        WeakWindow {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
 
     /// Create a window with a custom winit window and renderer.
     pub fn new_advanced<F>(window_fn: F, renderer_type: RendererType) -> Self

@@ -1,6 +1,6 @@
 //! An element to select a single item from a collapsable vertical list of options.
 
-pub use item::DropdownItem;
+pub use item::{DropdownItem, WeakDropdownItem};
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -62,6 +62,21 @@ mod item;
 #[derive(Clone)]
 pub struct Dropdown {
     pub(crate) inner: Rc<RefCell<DropdownInner>>,
+}
+
+/// Holds a non-owning reference to a [`Dropdown`] element.
+#[derive(Clone, Debug)]
+pub struct WeakDropdown {
+    inner: Weak<RefCell<DropdownInner>>,
+}
+
+impl WeakDropdown {
+    /// Attempts to upgrade to a [`Dropdown`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Dropdown> {
+        self.inner.upgrade().map(|inner| Dropdown { inner })
+    }
 }
 
 #[derive(Clone)]
@@ -514,6 +529,13 @@ impl Shape {
 }
 
 impl Dropdown {
+    /// Creates a new [`WeakDropdown`] reference to this element.
+    pub fn downgrade(&self) -> WeakDropdown {
+        WeakDropdown {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new() -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<DropdownInner>>| {
             RefCell::new(DropdownInner {

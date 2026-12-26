@@ -46,6 +46,13 @@ pub trait ElementBuilder: Sized {
         self
     }
 
+    fn extend<Root: AsElement, const IS_COMPONENT: bool>(
+        self,
+        children: impl IntoIterator<Item = impl IntoElement<Root, IS_COMPONENT>>,
+    ) -> Self {
+        children.into_iter().fold(self, Self::push)
+    }
+
     fn on_event(self, callback: EventCallbackKind, options: EventListenerOptions) -> Self {
         self.element().add_event_listener(callback, options);
         self

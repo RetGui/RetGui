@@ -27,6 +27,21 @@ pub struct RadioGroup {
     pub(crate) inner: Rc<RefCell<RadioGroupInner>>,
 }
 
+/// Holds a non-owning reference to a [`RadioGroup`] element.
+#[derive(Clone, Debug)]
+pub struct WeakRadioGroup {
+    inner: Weak<RefCell<RadioGroupInner>>,
+}
+
+impl WeakRadioGroup {
+    /// Attempts to upgrade to a [`RadioGroup`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<RadioGroup> {
+        self.inner.upgrade().map(|inner| RadioGroup { inner })
+    }
+}
+
 /// Stores one or more elements.
 ///
 /// If overflow is set to scroll, it will become scrollable.
@@ -159,6 +174,13 @@ impl RadioGroupInner {
 }
 
 impl RadioGroup {
+    /// Creates a new [`WeakRadioGroup`] reference to this element.
+    pub fn downgrade(&self) -> WeakRadioGroup {
+        WeakRadioGroup {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(label: &str) -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<RadioGroupInner>>| {
             RefCell::new(RadioGroupInner {

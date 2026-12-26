@@ -32,6 +32,21 @@ pub struct Calendar {
     pub(crate) inner: Rc<RefCell<CalendarInner>>,
 }
 
+/// Holds a non-owning reference to a [`Calendar`] element.
+#[derive(Clone, Debug)]
+pub struct WeakCalendar {
+    inner: Weak<RefCell<CalendarInner>>,
+}
+
+impl WeakCalendar {
+    /// Attempts to upgrade to a [`Calendar`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Calendar> {
+        self.inner.upgrade().map(|inner| Calendar { inner })
+    }
+}
+
 /// A calendar.
 #[derive(Clone)]
 pub(crate) struct CalendarInner {
@@ -203,6 +218,13 @@ impl ElementInternals for CalendarInner {
 }
 
 impl Calendar {
+    /// Creates a new [`WeakCalendar`] reference to this element.
+    pub fn downgrade(&self) -> WeakCalendar {
+        WeakCalendar {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new() -> Self {
         let locale = get_locale_or_default();
         let first_day = first_day_of_week(&locale);

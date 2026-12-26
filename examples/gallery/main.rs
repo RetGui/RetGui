@@ -1,12 +1,9 @@
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use craft::elements::{Button, Container, DynElement, Element, Text, Window};
 use craft::events::Event;
 use craft::style::{AlignItems, Display, Overflow};
 use craft::theme::{ColorRole, ShapeRole};
-use craft::{CraftOptions, Role, pct, px, craft_main};
-use craft_builder::{ElementBuilder, TextBuilder};
+use craft::{CraftOptions, Role, craft_main, pct, px};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 use util::setup_logging;
 
 use tabs::{GalleryExample, ThemingDemo};
@@ -14,48 +11,82 @@ use tabs::{GalleryExample, ThemingDemo};
 mod tabs;
 
 #[derive(Clone)]
-struct NavigationSelection {
-    active: Rc<RefCell<DynElement>>,
+struct Tab {
+    button: Button,
+    section: Container,
 }
 
-impl NavigationSelection {
-    fn new(active: DynElement) -> Self {
+impl Tab {
+    fn new(example: GalleryExample) -> Self {
+        let button = Button::new()
+            .accessibility_label(example.label)
+            .display(Display::Flex)
+            .align_items(AlignItems::Center)
+            .width(pct(100))
+            .min_height(px(38.0))
+            .padding_horizontal(px(14.0))
+            .border_width_all(px(0.0))
+            .shape_role(ShapeRole::Small)
+            .push(Text::new(example.label).selectable(false));
         Self {
-            active: Rc::new(RefCell::new(active)),
+            button,
+            section: example.section,
         }
     }
 
-    fn select(&self, target: DynElement) {
-        let previous = self.active.replace(target.clone());
-        style_navigation_button(previous, false);
-        style_navigation_button(target, true);
+    fn set_selected(&self, selected: bool) {
+        self.button.set_background_role(if selected {
+            ColorRole::SecondaryContainer
+        } else {
+            ColorRole::SurfaceContainerLow
+        });
+        self.section
+            .set_display(if selected { Display::Flex } else { Display::None });
     }
 }
 
-fn navigation_background(selected: bool) -> ColorRole {
-    if selected {
-        ColorRole::SecondaryContainer
-    } else {
-        ColorRole::SurfaceContainerLow
+struct Navigation {
+    tabs: Vec<Tab>,
+    active: Tab,
+}
+
+impl Component<Container> for Navigation {
+    type Message = Option<DynElement>;
+
+    fn view(&self) -> Container {
+        // Listen on the sidebar so the buttons held by this component don't own its callback.
+        let sidebar = sidebar().on_click(|event| {
+            let sidebar = event.current_target();
+            let mut target = event.target();
+            // A click on a label starts at the text inside the button.
+            while target != sidebar {
+                let parent = target.get_parent().ok()?;
+                if parent == sidebar {
+                    event.stop_propagation();
+                    return Some(target);
+                }
+                target = parent;
+            }
+            None
+        });
+        for tab in &self.tabs {
+            tab.set_selected(tab.button.as_dyn_element() == self.active.button);
+            sidebar.push_child(&tab.button);
+        }
+        sidebar
     }
-}
 
-fn style_navigation_button(button: impl Element, selected: bool) {
-    button.set_background_role(navigation_background(selected));
-}
-
-fn navigation_button(label: &str, selected: bool) -> Button {
-    Button::new()
-        .accessibility_label(label)
-        .display(Display::Flex)
-        .align_items(AlignItems::Center)
-        .width(pct(100))
-        .min_height(px(38.0))
-        .padding_horizontal(px(14.0))
-        .border_width_all(px(0.0))
-        .shape_role(ShapeRole::Small)
-        .background_role(navigation_background(selected))
-        .push(Text::new(label).selectable(false))
+    fn update(&mut self, button: Self::Message) {
+        let Some(button) = button else { return };
+        if button == self.active.button {
+            return;
+        }
+        if let Some(tab) = self.tabs.iter().find(|tab| button == tab.button) {
+            self.active.set_selected(false);
+            tab.set_selected(true);
+            self.active = tab.clone();
+        }
+    }
 }
 
 fn sidebar() -> Container {
@@ -70,28 +101,8 @@ fn sidebar() -> Container {
         .row_gap(px(3.0))
         .border_width(px(0.0), px(1.0), px(0.0), px(0.0))
         .border_role(ColorRole::OutlineVariant)
-        .background_role(navigation_background(false))
+        .background_role(ColorRole::SurfaceContainerLow)
         .overflow(Overflow::Clip, Overflow::Scroll)
-}
-
-fn content_pane() -> Container {
-    Container::column()
-        .accessibility_role(Role::Main)
-        .flex_grow(1.0)
-        .min_width(px(0))
-        .width(pct(100))
-        .height(pct(100))
-        .overflow(Overflow::Clip, Overflow::Clip)
-}
-
-fn select_example(examples: &[GalleryExample], selected_index: usize) {
-    for (index, example) in examples.iter().enumerate() {
-        example.section.clone().display(if index == selected_index {
-            Display::Flex
-        } else {
-            Display::None
-        });
-    }
 }
 
 fn gallery() -> Container {
@@ -100,36 +111,19 @@ fn gallery() -> Container {
 }
 
 fn gallery_layout(header: Container, examples: Vec<GalleryExample>) -> Container {
-    let examples = Rc::new(examples);
-    let sidebar = sidebar();
-    let content = content_pane();
-    let buttons = examples
-        .iter()
-        .enumerate()
-        .map(|(index, example)| navigation_button(example.label, index == 0))
-        .collect::<Vec<_>>();
-    let selection = NavigationSelection::new(
-        buttons
-            .first()
-            .expect("the gallery must contain at least one example")
-            .as_dyn_element(),
-    );
-
-    select_example(&examples, 0);
-
-    for (index, (example, button)) in examples.iter().zip(buttons).enumerate() {
-        let examples = examples.clone();
-        let selection = selection.clone();
-
-        button.clone().on_click(move |event| {
-            select_example(&examples, index);
-            selection.select(event.current_target());
-            event.stop_propagation();
-        });
-
-        sidebar.clone().push(button);
-        content.clone().push(example.section.clone());
-    }
+    let tabs: Vec<_> = examples.into_iter().map(Tab::new).collect();
+    let active = tabs
+        .first()
+        .expect("the gallery must contain at least one example")
+        .clone();
+    let content = Container::column()
+        .accessibility_role(Role::Main)
+        .flex_grow(1.0)
+        .min_width(px(0))
+        .width(pct(100))
+        .height(pct(100))
+        .overflow(Overflow::Clip, Overflow::Clip)
+        .extend(tabs.iter().map(|tab| &tab.section));
 
     Container::column()
         .width(pct(100))
@@ -141,7 +135,7 @@ fn gallery_layout(header: Container, examples: Vec<GalleryExample>) -> Container
                 .flex_grow(1.0)
                 .min_height(px(0))
                 .overflow(Overflow::Clip, Overflow::Clip)
-                .push(sidebar)
+                .push(Navigation { tabs, active })
                 .push(content),
         )
 }

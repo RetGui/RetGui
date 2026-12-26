@@ -73,6 +73,21 @@ pub struct Video {
     inner: Rc<RefCell<VideoInner>>,
 }
 
+/// Holds a non-owning reference to a [`Video`] element.
+#[derive(Clone, Debug)]
+pub struct WeakVideo {
+    inner: Weak<RefCell<VideoInner>>,
+}
+
+impl WeakVideo {
+    /// Attempts to upgrade to a [`Video`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Video> {
+        self.inner.upgrade().map(|inner| Video { inner })
+    }
+}
+
 struct VideoInner {
     data: ElementData,
     me: Weak<RefCell<VideoInner>>,
@@ -122,6 +137,13 @@ struct Controls {
 }
 
 impl Video {
+    /// Creates a new [`WeakVideo`] reference to this element.
+    pub fn downgrade(&self) -> WeakVideo {
+        WeakVideo {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(path: &Path) -> Self {
         Self::from_source(VideoSource::File(path.to_owned()))
     }

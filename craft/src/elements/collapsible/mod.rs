@@ -31,6 +31,21 @@ pub struct Collapsible {
     pub(crate) inner: Rc<RefCell<CollapsibleInner>>,
 }
 
+/// Holds a non-owning reference to a [`Collapsible`] element.
+#[derive(Clone, Debug)]
+pub struct WeakCollapsible {
+    inner: Weak<RefCell<CollapsibleInner>>,
+}
+
+impl WeakCollapsible {
+    /// Attempts to upgrade to a [`Collapsible`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Collapsible> {
+        self.inner.upgrade().map(|inner| Collapsible { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct CollapsibleInner {
     element_data: ElementData,
@@ -170,6 +185,13 @@ impl ElementInternals for CollapsibleInner {
 }
 
 impl Collapsible {
+    /// Creates a new [`WeakCollapsible`] reference to this element.
+    pub fn downgrade(&self) -> WeakCollapsible {
+        WeakCollapsible {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// Creates an empty, initially collapsed container.
     pub fn new() -> Self {
         Self {
