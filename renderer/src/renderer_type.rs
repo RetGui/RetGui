@@ -1,7 +1,7 @@
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
 
-use winit::window::Window;
+use winit_core::window::Window;
 
 use crate::blank_renderer::BlankRenderer;
 use crate::renderer::Renderer;
@@ -10,7 +10,7 @@ use crate::vello_cpu::VelloCpuRenderer;
 #[cfg(feature = "vello_gpu_renderer")]
 use crate::vello_gpu::VelloGpuRenderer;
 
-/// An enumeration of the available renderer types for Rude.
+/// An enumeration of the available renderer types for Craft.
 ///
 /// Depending on compile-time features, different renderers can be enabled.
 /// When the `vello_gpu_renderer` feature is enabled, the [`VelloGPU`](RendererType::VelloGPU)

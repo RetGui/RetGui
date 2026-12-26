@@ -19,13 +19,13 @@ impl Actions for ActionsImpl {
             .arg("test")
             .args([
                 "-p",
-                "rude",
+                "craft_gui",
                 "--tests",
                 "--no-default-features",
                 "--features",
                 "integration_tests",
             ])
-            .env("rude_TEST", "generate-all")
+            .env("CRAFT_TEST", "generate-all")
             .status()?;
         Ok(())
     }
@@ -35,7 +35,7 @@ fn main() -> kompari::Result<()> {
     let tests_path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
-        .join("rude")
+        .join("craft")
         .join("tests");
 
     let snapshots_path = tests_path.join("snapshots");

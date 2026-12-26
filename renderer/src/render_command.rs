@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use rude_primitives::Color;
-use rude_primitives::brush::Brush;
-use rude_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Vec2};
+use craft_primitives::Color;
+use craft_primitives::brush::Brush;
+use craft_primitives::geometry::{Affine, BezPath, Circle, Rectangle, Vec2};
 
-use rude_resource_manager::ResourceId;
+use craft_resource_manager::ResourceId;
 #[cfg(feature = "video")]
-use rude_resource_manager::image::ImageResource;
+use craft_resource_manager::image::ImageResource;
 
 use crate::text_renderer_data::{TextRender, TextScroll};
 

@@ -1,7 +1,7 @@
-use rude::elements::{Checkbox, CheckboxGroup, Container, Text};
-use rude::style::FlexDirection;
-use rude::{fit_content, px};
-use rude_builder::{Component, ElementBuilder, TextBuilder};
+use craft::elements::{Checkbox, CheckboxGroup, Container, Text};
+use craft::style::FlexDirection;
+use craft::{fit_content, px};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 
 use super::title;
 

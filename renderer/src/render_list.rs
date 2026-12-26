@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use rude_primitives::brush::Brush;
-use rude_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
+use craft_primitives::brush::Brush;
+use craft_primitives::geometry::{Affine, BezPath, Circle, Point, Rectangle, Shape};
 
-use rude_resource_manager::ResourceId;
+use craft_resource_manager::ResourceId;
 #[cfg(feature = "video")]
-use rude_resource_manager::image::ImageResource;
+use craft_resource_manager::image::ImageResource;
 
 #[cfg(feature = "video")]
 use crate::render_command::DrawImageFrameCmd;

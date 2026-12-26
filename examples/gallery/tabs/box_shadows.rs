@@ -1,7 +1,7 @@
-use rude::elements::Container;
-use rude::style::BoxShadow;
-use rude::{Color, Role, px, rgba};
-use rude_builder::{Component, ElementBuilder};
+use craft::elements::Container;
+use craft::style::BoxShadow;
+use craft::{Color, Role, px, rgba};
+use craft_builder::{Component, ElementBuilder};
 
 use super::title;
 

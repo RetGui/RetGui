@@ -1,7 +1,10 @@
 [package]
-name = "rude_calendar"
-version = "0.1.0"
+name = "craft_calendar"
+version = "0.2.0"
 edition.workspace = true
+description = "Localized dates and calendar formatting for the Craft GUI framework."
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 sys-locale = "0.3.2"

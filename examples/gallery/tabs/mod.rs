@@ -1,9 +1,9 @@
 pub(super) use theming::ThemingDemo;
 
-use rude::elements::{AsElement, Container, Text};
-use rude::style::Overflow;
-use rude::{pct, px};
-use rude_builder::{Component, ElementBuilder};
+use craft::elements::{AsElement, Container, Text};
+use craft::style::Overflow;
+use craft::{pct, px};
+use craft_builder::{Component, ElementBuilder};
 
 mod animations;
 mod async_weather;

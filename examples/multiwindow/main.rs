@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rude::elements::{Container, Text, Window};
-use rude::events::Event;
-use rude::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
-use rude::{Color, rgb};
+use craft::elements::{Container, Text, Window};
+use craft::events::Event;
+use craft::style::{AlignItems, Display, FlexDirection, JustifyContent, Unit};
+use craft::{Color, rgb};
 
-use rude_builder::{ElementBuilder, TextBuilder};
+use craft_builder::{ElementBuilder, TextBuilder};
 
 #[derive(Default, Clone, Copy)]
 pub struct Counter {
@@ -90,7 +90,7 @@ pub fn counter() -> Window {
 fn main() {
     let _counter1 = counter();
 
-    use rude::RudeOptions;
+    use craft::CraftOptions;
     util::setup_logging();
-    rude::rude_main(RudeOptions::basic("Counter"));
+    craft::craft_main(CraftOptions::basic("Counter"));
 }

@@ -2,7 +2,7 @@ use std::any::{Any, TypeId, type_name};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rude::elements::AsElement;
+use craft::elements::AsElement;
 
 pub trait IntoElement<Root: AsElement, const IS_COMPONENT: bool> {
     fn into_element(self) -> Root;

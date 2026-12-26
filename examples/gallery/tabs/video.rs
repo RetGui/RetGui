@@ -1,6 +1,6 @@
-use rude::ResourceId;
-use rude::elements::{Element, Video};
-use rude_builder::Component;
+use craft::ResourceId;
+use craft::elements::{Element, Video};
+use craft_builder::Component;
 
 pub(super) struct VideoDemo;
 

@@ -1,10 +1,10 @@
-use rude::elements::{Button, Container, Text, Window};
-use rude::events::Event;
-use rude::style::{AlignItems, JustifyContent};
-use rude::theme::{ColorRole, MaterialTheme, TypographyRole};
-use rude::{RudeOptions, pct, px, rude_main};
+use craft::elements::{Button, Container, Text, Window};
+use craft::events::Event;
+use craft::style::{AlignItems, JustifyContent};
+use craft::theme::{ColorRole, MaterialTheme, TypographyRole};
+use craft::{CraftOptions, pct, px, craft_main};
 
-use rude_builder::{Component, ElementBuilder, TextBuilder};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 
 struct Counter {
     count: i64,
@@ -75,5 +75,5 @@ impl Component<Container> for Counter {
 pub fn main() {
     MaterialTheme::follow_system(MaterialTheme::light(), MaterialTheme::dark());
     Window::new("Counter").push(Counter::new());
-    rude_main(RudeOptions::basic("Counter"));
+    craft_main(CraftOptions::basic("Counter"));
 }

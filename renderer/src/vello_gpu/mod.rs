@@ -1,33 +1,33 @@
 pub mod image;
-mod render_context;
 mod presentation;
+mod render_context;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use kurbo::Stroke;
+use craft_primitives::Color;
+use craft_primitives::geometry::Rectangle;
 
-use peniko::kurbo::Shape;
+use craft_resource_manager::ResourceManager;
 
-use rude_primitives::Color;
-use rude_primitives::geometry::{Rectangle, TOLERANCE};
-
-use rude_resource_manager::ResourceManager;
-
-use vello_common::draw::{FillDraw, Layer, StrokeDraw};
+use vello_common::TextureId;
 use vello_common::reset::ResetOptions;
-use vello_common::{TextureId, kurbo, peniko};
 
-use vello_gpu::{ClearSettings, RenderOptions, RenderTarget, Renderer as VelloRenderer, Resources, Scene, TargetInit, TextureBindings};
+use vello_gpu::{
+    ClearSettings, RenderOptions, RenderTarget, Renderer as VelloRenderer, Resources, Scene, TargetInit,
+    TextureBindings,
+};
 
 use wgpu::{CurrentSurfaceTexture, TextureFormat};
 
-use winit::window::Window;
+use winit_core::window::Window;
 
 use crate::RenderCommand;
-use crate::helpers::{brush_to_paint, draw_box_shadow, draw_text, fill_glyphs};
+use crate::helpers::{
+    draw_box_shadow, draw_circle, draw_circle_outline, draw_filled_bez_path, draw_rect, draw_rect_outline,
+    draw_stroked_bez_path, draw_text, fill_glyphs, push_layer,
+};
 use crate::redraw::request_redraw;
-use crate::render_command::{DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd};
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
@@ -78,7 +78,6 @@ pub struct VelloGpuRenderer {
     #[cfg(feature = "video")]
     frame_textures: Vec<TextureId>,
     presentation: presentation::WindowPresentation,
-
 }
 
 impl Renderer for VelloGpuRenderer {
@@ -173,32 +172,15 @@ impl Renderer for VelloGpuRenderer {
                         self.frame_textures.push(id);
                     }
                 }
-                RenderCommand::DrawText(cmd) => draw_text(
-                    &mut self.scene,
-                    cmd,
-                    &window,
-                    draw_rect,
-                    Scene::stroke,
-                    |scene, item, paint, transform| {
-                        let run = scene.glyph_run(resources, &item.font, paint, transform);
-                        fill_glyphs(run, item, cmd.use_glyph_cache).ok();
-                    },
-                ),
-                RenderCommand::PushLayer(cmd) => {
-                    push_layer(cmd, &mut self.scene);
-                }
-                RenderCommand::PopLayer => {
-                    pop_layer(&mut self.scene);
-                }
-                RenderCommand::FillBezPath(cmd) => {
-                    draw_filled_bez_path(cmd, &mut self.scene);
-                }
-                RenderCommand::StrokeBezPath(cmd) => {
-                    draw_stroked_bez_path(cmd, &mut self.scene);
-                }
-                RenderCommand::BoxShadowCmd(cmd) => {
-                    draw_box_shadow(&mut self.scene, cmd, Scene::push_layer, Scene::fill, Scene::pop_layer)
-                }
+                RenderCommand::DrawText(cmd) => draw_text(&mut self.scene, cmd, &window, |scene, item| {
+                    let run = scene.glyph_run(resources, &item.font);
+                    fill_glyphs(run, item, cmd.use_glyph_cache).ok();
+                }),
+                RenderCommand::PushLayer(cmd) => push_layer(&mut self.scene, cmd),
+                RenderCommand::PopLayer => self.scene.pop_layer(),
+                RenderCommand::FillBezPath(cmd) => draw_filled_bez_path(&mut self.scene, cmd),
+                RenderCommand::StrokeBezPath(cmd) => draw_stroked_bez_path(&mut self.scene, cmd),
+                RenderCommand::BoxShadowCmd(cmd) => draw_box_shadow(&mut self.scene, cmd),
             }
         }
 
@@ -391,51 +373,4 @@ fn present_mode_for_vsync(enabled: bool) -> wgpu::PresentMode {
     } else {
         wgpu::PresentMode::AutoNoVsync
     }
-}
-
-fn draw_circle(scene: &mut Scene, cmd: &DrawCircleCmd) {
-    let path = cmd.circle.to_kurbo().to_path(TOLERANCE);
-    let paint = brush_to_paint(cmd.circle.bounding_box(), &cmd.brush);
-    scene.fill(FillDraw::new(&path, &paint).with_transform(cmd.transform));
-}
-
-fn draw_rect(scene: &mut Scene, cmd: &DrawRectCmd) {
-    let paint = brush_to_paint(cmd.rect, &cmd.brush);
-    scene.fill(FillDraw::new(cmd.rect.to_kurbo(), &paint).with_transform(cmd.transform));
-}
-
-fn draw_circle_outline(scene: &mut Scene, cmd: &DrawCircleOutlineCmd) {
-    let path = cmd.circle.to_kurbo().to_path(TOLERANCE);
-    let stroke = Stroke::new(cmd.thickness as f64);
-    let paint = brush_to_paint(cmd.circle.bounding_box(), &cmd.outline_brush);
-    scene.stroke(StrokeDraw::new(&path, &stroke, &paint).with_transform(cmd.transform));
-}
-
-fn draw_rect_outline(scene: &mut Scene, cmd: &DrawRectOutlineCmd) {
-    let stroke = Stroke::new(cmd.thickness);
-    let paint = brush_to_paint(cmd.rect, &cmd.outline_brush);
-    scene.stroke(StrokeDraw::new(cmd.rect.to_kurbo(), &stroke, &paint).with_transform(cmd.transform));
-}
-
-fn push_layer(cmd: &PushLayerCmd, scene: &mut Scene) {
-    let layer = Layer::default();
-    match cmd {
-        PushLayerCmd::BezPath(path, transform) => scene.push_layer(layer.with_clip(path), *transform),
-        PushLayerCmd::Rect(rect, transform) => scene.push_layer(layer.with_clip(rect.to_kurbo()), *transform),
-    }
-}
-
-fn pop_layer(scene: &mut Scene) {
-    scene.pop_layer();
-}
-
-fn draw_filled_bez_path(cmd: &FillBezPathCmd, scene: &mut Scene) {
-    let paint = brush_to_paint(Rectangle::from_kurbo(cmd.path.bounding_box()), &cmd.brush);
-    scene.fill(FillDraw::new(&cmd.path, &paint).with_transform(cmd.transform));
-}
-
-fn draw_stroked_bez_path(cmd: &StrokeBezPathCmd, scene: &mut Scene) {
-    let stroke = Stroke::new(cmd.thickness);
-    let paint = brush_to_paint(Rectangle::from_kurbo(cmd.path.bounding_box()), &cmd.brush);
-    scene.stroke(StrokeDraw::new(&cmd.path, &stroke, &paint).with_transform(cmd.transform));
 }

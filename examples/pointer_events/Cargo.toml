@@ -9,8 +9,8 @@ name = "pointer_events"
 path = "main.rs"
 
 [dependencies]
-rude_builder = { path = "../../builder" }
-[dependencies.rude]
-path = "../../rude"
+craft_builder = { path = "../../builder" }
+[dependencies.craft_gui]
+path = "../../craft"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]

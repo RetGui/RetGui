@@ -1,4 +1,4 @@
-<p align="center"><img src="./images/rude_logo.svg" alt="The Rude logo" width="40%"></p>
+# Craft
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Unlicense-blue.svg" alt="License: Unlicense"></a>
@@ -6,29 +6,32 @@
 </p>
 
 ## Introduction
-Rude is a Rust library for creating desktop user interfaces.
+Craft is a retained-mode GUI library for building desktop applications in Rust.
 
 ## Installation
-Add the following to your `Cargo.toml`:
+Install the `craft_gui` package with `cargo add craft_gui`. In Rust, import the library as `craft`.
+
+For the counter example, add these dependencies to `Cargo.toml`.
+
 ```toml
-[dependencies.rude]
-git = "https://github.com/Rude/Rude"
+[dependencies.craft_gui]
+version = "0.2"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]
 
-[dependencies.rude_builder]
-git = "https://github.com/Rude/Rude"
+[dependencies.craft_builder]
+version = "0.2"
 ```
 
 ## Example
 
 ```rust
-use rude::elements::{Button, Container, Text, Window};
-use rude::events::Event;
-use rude::style::{AlignItems, JustifyContent};
-use rude::{RudeOptions, pct, px, rude_main, rgb};
+use craft::elements::{Button, Container, Text, Window};
+use craft::events::Event;
+use craft::style::{AlignItems, JustifyContent};
+use craft::{CraftOptions, craft_main, pct, px, rgb};
 
-use rude_builder::{Component, ElementBuilder, TextBuilder};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 
 struct Counter {
     count: i64,
@@ -99,7 +102,7 @@ impl Component<Container> for Counter {
 
 pub fn main() {
     Window::new("Counter").push(Counter::new());
-    rude_main(RudeOptions::basic("Counter"));
+    craft_main(CraftOptions::basic("Counter"));
 }
 ```
 
@@ -133,13 +136,13 @@ pub fn main() {
 Run `cargo run -p gallery` to open the widget gallery.
 
 <p>
-  <img src="./images/gallery.png" alt="The Rude gallery example." width="40%">
-  <img src="./images/counter.png" alt="The Rude counter example." width="40%">
+  <img src="./images/gallery.png" alt="The Craft widget gallery." width="40%">
+  <img src="./images/counter.png" alt="The Craft counter example." width="40%">
 </p>
 
 ## FAQ
 ### 1. Are Android, iOS, and the Web Supported? 
-Rude can run on those platforms, but they are not officially supported. We would like to support those platforms, but it requires a lot of platform integration. Please use SwiftUI, Jetpack Compose, Flutter, and etc.
+Craft can run on those platforms, but they are not officially supported. We would like to support those platforms, but it requires a lot of platform integration. Please use SwiftUI, Jetpack Compose, Flutter, and etc.
 
 ### 2. Why do I have to clone an `Element` into a separate variable before using it in a callback?
 `Element` is `Clone`, but not `Copy`, so it requires a clone. Luckily, there is a Rust project goal for improving the ergonomics, so that an explicit clone is not required:

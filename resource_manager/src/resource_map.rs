@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::Arc;
 
-use rude_runtime::sync::watch;
+use craft_runtime::sync::watch;
 
 pub(crate) struct ResourceMap<K, V> {
     resources: watch::Sender<HashMap<K, Arc<V>>>,

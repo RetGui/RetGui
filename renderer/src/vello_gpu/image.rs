@@ -2,12 +2,11 @@ use std::sync::Arc;
 
 use kurbo::Affine;
 
-use rude_resource_manager::ResourceManager;
-use rude_resource_manager::image::ImageResource;
-use rude_resource_manager::resource::Resource;
-use rude_resource_manager::resource_type::ResourceType;
+use craft_resource_manager::ResourceManager;
+use craft_resource_manager::image::ImageResource;
+use craft_resource_manager::resource::Resource;
+use craft_resource_manager::resource_type::ResourceType;
 
-use vello_common::draw::FillDraw;
 use vello_common::paint::{ImageSource, TextureRegion};
 use vello_common::peniko::ImageAlphaType;
 use vello_common::pixmap::{PixelMetadata, Pixmap};
@@ -22,7 +21,7 @@ use crate::render_command::DrawImageCmd;
 use crate::render_command::DrawImageFrameCmd;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
 use crate::vello_gpu::render_context::DeviceHandle;
-use rude_primitives::geometry::Rectangle;
+use craft_primitives::geometry::Rectangle;
 
 pub(crate) fn upload_image(
     cmd: &DrawImageCmd,
@@ -90,7 +89,7 @@ fn upload_texture(
     let texture = device_handle.device.create_texture_with_data(
         &device_handle.queue,
         &wgpu::TextureDescriptor {
-            label: Some("Rude image"),
+            label: Some("Craft image"),
             size: wgpu::Extent3d {
                 width,
                 height,
@@ -159,7 +158,10 @@ fn paint_image(scene: &mut Scene, rect: Rectangle, parent: Affine, image: &Image
     };
 
     let bounds = kurbo::Rect::new(0.0, 0.0, image.get_width() as f64, image.get_height() as f64);
-    scene.fill(FillDraw::new(bounds, &vello_image).with_transform(parent * transform));
+    scene.set_transform(parent * transform);
+    scene.reset_paint_transform();
+    scene.set_paint(vello_image);
+    scene.fill_rect(&bounds);
 }
 
 fn resource_to_image_resource(resource: &Resource) -> Option<&ImageResource> {

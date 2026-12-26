@@ -1,4 +1,4 @@
-use rude_undo::{Command, UndoManager};
+use craft_undo::{Command, UndoManager};
 
 #[derive(Debug, PartialEq)]
 enum TextCommand {

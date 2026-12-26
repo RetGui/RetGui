@@ -1,8 +1,8 @@
-use rude::elements::{Container, Element, Text, Window};
-use rude::style::{AlignItems, JustifyContent};
-use rude::{Color, RudeOptions, pct, px, rude_main, rgb};
+use craft::elements::{Container, Element, Text, Window};
+use craft::style::{AlignItems, JustifyContent};
+use craft::{Color, CraftOptions, pct, px, craft_main, rgb};
 
-use rude_builder::{ElementBuilder, TextBuilder};
+use craft_builder::{ElementBuilder, TextBuilder};
 
 use util::setup_logging;
 
@@ -52,5 +52,5 @@ pub fn main() {
         .height(pct(100))
         .push(custom_event());
 
-    rude_main(RudeOptions::basic("Custom Event"));
+    craft_main(CraftOptions::basic("Custom Event"));
 }

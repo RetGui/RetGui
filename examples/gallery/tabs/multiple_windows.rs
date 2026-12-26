@@ -1,8 +1,8 @@
-use rude::elements::{Button, Container, Text, Window};
-use rude::px;
-use rude::style::FontWeight;
-use rude::theme::ColorRole;
-use rude_builder::{Component, ElementBuilder};
+use craft::elements::{Button, Container, Text, Window};
+use craft::px;
+use craft::style::FontWeight;
+use craft::theme::ColorRole;
+use craft_builder::{Component, ElementBuilder};
 
 use super::title;
 

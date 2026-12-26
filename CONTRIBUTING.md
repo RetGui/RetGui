@@ -2,9 +2,9 @@
 
 ## Running Tests
 
-### Rude Integration Tests
+### Craft Integration Tests
 ```shell
-cargo test -p rude --tests --no-default-features --features integration_tests
+cargo test -p craft_gui --tests --no-default-features --features integration_tests
 ```
 
 ### Linter
@@ -18,7 +18,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 Pub use is first. Std imports should be first. Then alphabetically by create names.  Then crate imports. Then modules. Then pub modules. Then pub type allaises then type alliases. Then pub structs then structs. then trait impls. Then struct impls.
 
 ```rust
-pub use rude_primitives::Color;
+pub use craft_primitives::Color;
 
 use std::collections::VecDeque;
 use std::rc::Rc;

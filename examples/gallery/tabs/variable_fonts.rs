@@ -1,7 +1,7 @@
-use rude::elements::{Container, Element, Slider, Text};
-use rude::px;
-use rude::style::FontWeight;
-use rude_builder::{Component, ElementBuilder, SliderBuilder};
+use craft::elements::{Container, Element, Slider, Text};
+use craft::px;
+use craft::style::FontWeight;
+use craft_builder::{Component, ElementBuilder, SliderBuilder};
 
 use super::title;
 

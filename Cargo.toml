@@ -2,7 +2,7 @@
 resolver = "2"
 
 members = [
-    "rude",
+    "craft",
     "builder",
     "calendar",
     "logger",
@@ -25,6 +25,8 @@ members = [
 
 [workspace.package]
 edition = "2024"
+license = "Unlicense"
+repository = "https://github.com/craft-gui/craft"
 
 [profile.dev]
 opt-level = 1
@@ -100,7 +102,6 @@ default-features = false
 features = ["default", "js"]
 
 [workspace.dependencies.winit]
-git = "https://github.com/rust-windowing/winit"
-version = "0.31.0-beta.4"
+version = "=0.31.0-beta.5"
 default-features = false
 features = []

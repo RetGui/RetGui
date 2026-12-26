@@ -1,11 +1,11 @@
 use std::rc::Rc;
 
-use rude::elements::{AsElement, Container, Element, Text, Window};
-use rude::events::{Event, PointerEnterEvent, PointerLeaveEvent};
-use rude::style::{AlignItems, Display, JustifyContent, Overflow, Position, Unit};
-use rude::{Color, fit_content, pct};
+use craft::elements::{AsElement, Container, Element, Text, Window};
+use craft::events::{Event, PointerEnterEvent, PointerLeaveEvent};
+use craft::style::{AlignItems, Display, JustifyContent, Overflow, Position, Unit};
+use craft::{Color, fit_content, pct};
 
-use rude_builder::ElementBuilder;
+use craft_builder::ElementBuilder;
 
 fn title(txt: &str) -> Text {
     Text::new(txt)
@@ -162,7 +162,7 @@ fn main() {
         .height(pct(100))
         .push(pointer_events());
 
-    use rude::RudeOptions;
+    use craft::CraftOptions;
     //util::setup_logging();
-    rude::rude_main(RudeOptions::basic("Pointer Events"));
+    craft::craft_main(CraftOptions::basic("Pointer Events"));
 }

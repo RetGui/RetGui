@@ -1,6 +1,6 @@
-use rude::elements::{Container, TinyVg};
-use rude::{ResourceId, px};
-use rude_builder::{Component, ElementBuilder};
+use craft::elements::{Container, TinyVg};
+use craft::{ResourceId, px};
+use craft_builder::{Component, ElementBuilder};
 
 use super::title;
 

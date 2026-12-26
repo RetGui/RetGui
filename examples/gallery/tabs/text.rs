@@ -1,8 +1,8 @@
-use rude::Color;
-use rude::elements::{Container, Text};
-use rude::style::{FontStyle, FontWeight, TextAlign};
-use rude::theme::ColorRole;
-use rude_builder::{Component, ElementBuilder};
+use craft::Color;
+use craft::elements::{Container, Text};
+use craft::style::{FontStyle, FontWeight, TextAlign};
+use craft::theme::ColorRole;
+use craft_builder::{Component, ElementBuilder};
 
 use super::title;
 

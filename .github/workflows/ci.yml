@@ -34,10 +34,10 @@ jobs:
 
       - name: Test static video playback and fullscreen controls
         env:
-          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/rude-no-system-plugins
-          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/rude-no-extra-plugins
-          GST_REGISTRY: ${{ runner.temp }}/rude-video-registry.bin
-        run: cargo test -p rude --no-default-features --features video --lib elements::video::
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/craft-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/craft-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/craft-video-registry.bin
+        run: cargo test -p craft_gui --no-default-features --features video --lib elements::video::
 
   build-linux:
     runs-on: ubuntu-latest
@@ -50,7 +50,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE_VER }}
-      - name: Build Rude
+      - name: Build Craft
         run: cargo build --verbose
       - name: Build Counter Example
         run: cargo build --package counter
@@ -64,16 +64,16 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE_VER }}
-      - name: Build Rude
+      - name: Build Craft
         run: cargo build --verbose
       - name: Build Counter Example
         run: cargo build --package counter
       - name: Test static video playback and fullscreen controls
         env:
-          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/rude-no-system-plugins
-          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/rude-no-extra-plugins
-          GST_REGISTRY: ${{ runner.temp }}/rude-video-registry.bin
-        run: cargo test -p rude --no-default-features --features video --lib elements::video::
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/craft-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/craft-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/craft-video-registry.bin
+        run: cargo test -p craft_gui --no-default-features --features video --lib elements::video::
 
   build-windows:
     runs-on: windows-latest
@@ -89,10 +89,10 @@ jobs:
       - name: Test static video playback and fullscreen controls
         env:
           RUSTFLAGS: -C target-feature=+crt-static
-          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/rude-no-system-plugins
-          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/rude-no-extra-plugins
-          GST_REGISTRY: ${{ runner.temp }}/rude-video-registry.bin
-        run: cargo test -p rude --no-default-features --features video --lib elements::video::
+          GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/craft-no-system-plugins
+          GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/craft-no-extra-plugins
+          GST_REGISTRY: ${{ runner.temp }}/craft-video-registry.bin
+        run: cargo test -p craft_gui --no-default-features --features video --lib elements::video::
 
   build-android:
     runs-on: ubuntu-latest
@@ -156,14 +156,14 @@ jobs:
         with:
           toolchain: ${{ env.RUST_STABLE_VER }}
       - name: Build Unit Tests
-        run: cargo test --package rude --no-run
+        run: cargo test --package craft_gui --no-run
       - name: Run Unit Tests
-        run: cargo test --package rude --no-fail-fast --verbose
+        run: cargo test --package craft_gui --no-fail-fast --verbose
 
   integration-tests:
     runs-on: windows-latest
     env:
-      rude_TEST: generate-all
+      CRAFT_TEST: generate-all
 
     steps:
       - name: Checkout Repository
@@ -176,7 +176,7 @@ jobs:
 
       - name: Run Integration Tests
         run: |
-          cargo test -p rude --tests --no-default-features --features integration_tests
+          cargo test -p craft_gui --tests --no-default-features --features integration_tests
 
       - name: Generate Kompari report
         if: always()
@@ -189,8 +189,8 @@ jobs:
           name: kompari-report
           path: |
             report.html
-            rude/tests/current
-            rude/tests/snapshots
+            craft/tests/current
+            craft/tests/snapshots
 
   build-book:
     runs-on: ubuntu-latest

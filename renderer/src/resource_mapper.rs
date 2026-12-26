@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Values;
 
-use rude_resource_manager::{ResourceId as RudeResourceId, ResourceId};
+use craft_resource_manager::{ResourceId as CraftResourceId, ResourceId};
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct RendererResourceId(pub u64);
 
 pub struct ResourceMapper {
-    pub resources: HashMap<RudeResourceId, RendererResourceId>,
+    pub resources: HashMap<CraftResourceId, RendererResourceId>,
 }
 
 impl ResourceMapper {
@@ -17,12 +17,12 @@ impl ResourceMapper {
         }
     }
 
-    pub fn get(&self, resource_id: &RudeResourceId) -> Option<RendererResourceId> {
+    pub fn get(&self, resource_id: &CraftResourceId) -> Option<RendererResourceId> {
         self.resources.get(resource_id).cloned()
     }
 
-    pub fn add_mapping(&mut self, rude_resource_id: RudeResourceId, renderer_resource_id: RendererResourceId) {
-        self.resources.insert(rude_resource_id, renderer_resource_id);
+    pub fn add_mapping(&mut self, craft_resource_id: CraftResourceId, renderer_resource_id: RendererResourceId) {
+        self.resources.insert(craft_resource_id, renderer_resource_id);
     }
 
     pub fn get_all_renderer_resource_ids(&self) -> Values<'_, ResourceId, RendererResourceId> {

@@ -1,10 +1,10 @@
-use rude::elements::{
+use craft::elements::{
     AsElement, Audio, Calendar, Collapsible, Dropdown, Element, Image, Radio, Slider, SliderDirection, Text, TextArea,
     TextInput, TinyVg, Video,
 };
-use rude::events::CalendarDateSelectedEvent;
-use rude::text::RangedStyles;
-use rude::{Brush, Color, Gradient, ResourceId};
+use craft::events::CalendarDateSelectedEvent;
+use craft::text::RangedStyles;
+use craft::{Brush, Color, Gradient, ResourceId};
 
 use crate::{ElementBuilder, IntoElement};
 use crate::component::event_handler;

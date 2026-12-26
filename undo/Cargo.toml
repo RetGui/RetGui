@@ -1,7 +1,10 @@
 [package]
-name = "rude_undo"
-version = "0.1.1"
+name = "craft_undo"
+version = "0.2.0"
 edition.workspace = true
+description = "Command-based undo and redo for the Craft GUI framework."
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 

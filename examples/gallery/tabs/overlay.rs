@@ -1,9 +1,9 @@
-use rude::elements::{Button, Container, Text};
-use rude::events::Event;
-use rude::style::Position;
-use rude::theme::ColorRole;
-use rude::{Role, auto, px};
-use rude_builder::{Component, ElementBuilder, TextBuilder};
+use craft::elements::{Button, Container, Text};
+use craft::events::Event;
+use craft::style::Position;
+use craft::theme::ColorRole;
+use craft::{Role, auto, px};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 
 use super::title;
 
@@ -76,10 +76,10 @@ impl Component<Container> for OverlayDemo {
 #[test]
 fn switching_tabs_preserves_overlay_status() {
     use super::{GalleryExample, text::TextDemo};
-    use rude::RendererType;
-    use rude::drivers::headless::run;
-    use rude::elements::{Element, Window};
-    use rude::geometry::Size;
+    use craft::RendererType;
+    use craft::drivers::headless::run;
+    use craft::elements::{Element, Window};
+    use craft::geometry::Size;
 
     run("Gallery tabs", |test| {
         let overlay = OverlayDemo::new();

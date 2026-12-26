@@ -1,11 +1,10 @@
 [package]
-name = "rude_logging"
-version = "0.1.0"
+name = "craft_logging"
+version = "0.2.0"
 edition = "2024"
-license-file = "LICENSE"
-description = "A logging library for the Rude project, providing structured logging and tracing capabilities."
-homepage = "https://rudegui.com/"
-repository = "https://github.com/Rude/Rude"
+description = "A logging library for the Craft project, providing structured logging and tracing capabilities."
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 

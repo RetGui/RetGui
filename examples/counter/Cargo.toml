@@ -14,9 +14,9 @@ path = "counter_android.rs"
 crate-type = ["cdylib"]
 
 [dependencies]
-rude_builder = { path = "../../builder" }
+craft_builder = { path = "../../builder" }
 
-[dependencies.rude]
-path = "../../rude"
+[dependencies.craft_gui]
+path = "../../craft"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]

@@ -1,9 +1,9 @@
-use rude::elements::{Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Element, Text};
-use rude::events::{ClickTrigger, Event};
-use rude::style::{AlignItems, Display, FlexDirection, FontWeight, JustifyContent, TextAlign};
-use rude::theme::ColorRole;
-use rude::{pct, px, rgb};
-use rude_builder::{CollapsibleBuilder, Component, ElementBuilder, TextBuilder};
+use craft::elements::{Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Element, Text};
+use craft::events::{ClickTrigger, Event};
+use craft::style::{AlignItems, Display, FlexDirection, FontWeight, JustifyContent, TextAlign};
+use craft::theme::ColorRole;
+use craft::{pct, px, rgb};
+use craft_builder::{CollapsibleBuilder, Component, ElementBuilder, TextBuilder};
 
 pub(super) struct CollapsibleDemo;
 
@@ -47,7 +47,7 @@ fn external_title() -> Container {
         .push(Text::new("External title").font_weight(FontWeight::SEMIBOLD))
         .push(&title);
 
-    let code = Text::new("fn main() {\n    println!(\"Hello, Rude!\");\n}")
+    let code = Text::new("fn main() {\n    println!(\"Hello, Craft!\");\n}")
         .font_family("monospace")
         .font_size(15.0)
         .color(rgb(241, 245, 249))
@@ -71,7 +71,7 @@ fn external_title() -> Container {
                         .font_weight(FontWeight::SEMIBOLD)
                         .color(rgb(18, 85, 155)),
                 )
-                .push(Text::new("Hello, Rude!").font_family("monospace")),
+                .push(Text::new("Hello, Craft!").font_family("monospace")),
         )
         .on_toggle(move |event| {
             action.set_text(if event.collapsed() {

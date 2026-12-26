@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use rude_primitives::Color;
-use rude_primitives::geometry::Rectangle;
+use craft_primitives::Color;
+use craft_primitives::geometry::Rectangle;
 
-use rude_resource_manager::ResourceManager;
+use craft_resource_manager::ResourceManager;
 
 use crate::render_list::RenderList;
 use crate::renderer::Renderer;

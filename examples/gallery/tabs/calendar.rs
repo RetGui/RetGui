@@ -1,5 +1,5 @@
-use rude::elements::Calendar;
-use rude_builder::{CalendarBuilder, Component};
+use craft::elements::Calendar;
+use craft_builder::{CalendarBuilder, Component};
 
 pub(super) struct CalendarDemo;
 

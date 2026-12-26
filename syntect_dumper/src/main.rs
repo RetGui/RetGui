@@ -10,7 +10,9 @@ use syntect::parsing::{SyntaxDefinition, SyntaxSetBuilder};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let cargo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let syntax_dump_path = cargo_root.join("pack.dump");
+    let dump_dir = cargo_root.join("../craft/assets/syntect");
+    fs::create_dir_all(&dump_dir)?;
+    let syntax_dump_path = dump_dir.join("pack.dump");
     let theme_dir = cargo_root.join("themes");
 
     let syntax_sets = [
@@ -56,7 +58,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let theme_set = ThemeSet::load_from_folder(&theme_dir)?;
-    let theme_dump_path = cargo_root.join("theme_pack.dump");
+    let theme_dump_path = dump_dir.join("theme_pack.dump");
     dump_to_file(&theme_set, &theme_dump_path)?;
 
     println!("Syntax set and themes dumped successfully.");

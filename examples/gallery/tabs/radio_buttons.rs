@@ -1,11 +1,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rude::elements::{Container, Element, Image, Radio, RadioGroup, Text};
-use rude::style::{Display, FlexDirection, JustifyContent};
-use rude::theme::ColorRole;
-use rude::{ResourceId, fit_content, pct, px, rgba};
-use rude_builder::{Component, ElementBuilder, ImageBuilder, RadioBuilder};
+use craft::elements::{Container, Element, Image, Radio, RadioGroup, Text};
+use craft::style::{Display, FlexDirection, JustifyContent};
+use craft::theme::ColorRole;
+use craft::{ResourceId, fit_content, pct, px, rgba};
+use craft_builder::{Component, ElementBuilder, ImageBuilder, RadioBuilder};
 
 use super::title;
 

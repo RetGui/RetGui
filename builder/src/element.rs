@@ -1,14 +1,14 @@
 use std::rc::Rc;
 
-use rude::Color;
-use rude::Gradient;
-use rude::LiveSetting;
-use rude::Role;
-use rude::elements::Element;
-use rude::elements::{AsElement, ScrollOptions};
-use rude::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
-use rude::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
-use rude::theme::{ColorRole, ShapeRole, TypographyRole};
+use craft::Color;
+use craft::Gradient;
+use craft::LiveSetting;
+use craft::Role;
+use craft::elements::Element;
+use craft::elements::{AsElement, ScrollOptions};
+use craft::events::{CheckboxToggledEvent, ClickEvent, CustomEvent, DropdownItemSelectedEvent, EventCallbackKind, EventListenerOptions, FocusEvent, KeyboardEvent, PointerButtonEvent, PointerCaptureEvent, PointerEnterEvent, PointerLeaveEvent, PointerMovedEvent, RadioValueChangedEvent, ScrollEvent, SliderValueChangedEvent, TextInputChangedEvent, TextInputSubmittedEvent, ToggleEvent, UnfocusEvent};
+use craft::style::{AlignContent, AlignItems, AlignSelf, Animation, BoxShadow, BoxSizing, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow, Position, ScrollbarColor, TextAlign, Unit};
+use craft::theme::{ColorRole, ShapeRole, TypographyRole};
 
 use crate::component::{IntoElement, event_handler};
 

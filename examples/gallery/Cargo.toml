@@ -8,12 +8,12 @@ name = "gallery"
 path = "main.rs"
 
 [features]
-audio = ["rude/audio"]
-video = ["rude/video"]
+audio = ["craft_gui/audio"]
+video = ["craft_gui/video"]
 default = ["audio", "video"]
 
 [dependencies]
-rude_builder = { path = "../../builder" }
+craft_builder = { path = "../../builder" }
 serde = { version = "1", features = ["derive"] }
 util = { path = "../util" }
 
@@ -22,8 +22,8 @@ workspace = true
 default-features = false
 features = ["json"]
 
-[dependencies.rude]
-path = "../../rude"
+[dependencies.craft_gui]
+path = "../../craft"
 default-features = false
 features = [
     "http_client",

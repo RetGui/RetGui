@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use rude::ResourceId;
+use craft::ResourceId;
 #[cfg(feature = "code_highlighting")]
-use rude::elements::CodeEditor;
-use rude::elements::{
+use craft::elements::CodeEditor;
+use craft::elements::{
     AsElement, Audio, Button, Calendar, Checkbox, CheckboxGroup, Collapsible, CollapsibleTitle, Container, Dropdown,
     DropdownItem, Image, Radio, RadioGroup, Slider, Text, TextArea, TextInput, TinyVg, Video, Window,
 };
@@ -132,10 +132,10 @@ pub fn code_editor(code: &str, extension: &str, theme: &str) -> Builder<CodeEdit
 
 #[cfg(test)]
 mod tests {
-    use rude::drivers::headless::run;
-    use rude::elements::{Element, Window};
-    use rude::geometry::{Point, Size};
-    use rude::{RendererType, px};
+    use craft::drivers::headless::run;
+    use craft::elements::{Element, Window};
+    use craft::geometry::{Point, Size};
+    use craft::{RendererType, px};
 
     use crate::{ElementBuilder, column, container, row};
 

@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "ab_glyph"
-version = "0.2.32"
+version = "0.2.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01c0457472c38ea5bd1c3b5ada5e368271cb550be7a4ca4a0b4634e9913f6cc2"
+checksum = "b197ad61b81eb8cd7e6feaab2e6c3bbca6c3a6f0ab37555c193658a7ff2bffe9"
 dependencies = [
  "ab_glyph_rasterizer",
  "owned_ttf_parser",
@@ -489,9 +489,9 @@ dependencies = [
 
 [[package]]
 name = "cc"
-version = "1.11.2"
+version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ef9e3e8154a45c7a95cff4c1299702106ad94062d7bb85fdc5d3a5afd91d45"
+checksum = "6bcc41d6ea6a5a81790848dd0b869637a838ca83a3947105d9d9e415cb25f915"
 dependencies = [
  "find-msvc-tools",
  "jobserver",
@@ -699,8 +699,8 @@ dependencies = [
 name = "counter"
 version = "0.1.0"
 dependencies = [
- "rude",
- "rude_builder",
+ "craft_builder",
+ "craft_gui",
 ]
 
 [[package]]
@@ -720,6 +720,124 @@ checksum = "5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "craft_builder"
+version = "0.2.0"
+dependencies = [
+ "craft_gui",
+]
+
+[[package]]
+name = "craft_calendar"
+version = "0.2.0"
+dependencies = [
+ "icu_calendar",
+ "icu_datetime",
+ "icu_locale_core",
+ "jiff",
+ "sys-locale",
+ "windows",
+]
+
+[[package]]
+name = "craft_gui"
+version = "0.2.0"
+dependencies = [
+ "cc",
+ "craft_builder",
+ "craft_calendar",
+ "craft_logging",
+ "craft_primitives",
+ "craft_renderer",
+ "craft_resource_manager",
+ "craft_runtime",
+ "craft_undo",
+ "gummy",
+ "image",
+ "issho",
+ "jiff",
+ "js-sys",
+ "libloading 0.9.1",
+ "maudio",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "parley",
+ "peniko",
+ "pkg-config",
+ "pulldown-cmark",
+ "rustc-hash 2.1.3",
+ "smallvec",
+ "smol_str",
+ "syntect",
+ "tempfile",
+ "tinyvg-rs",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "windows",
+ "winit",
+]
+
+[[package]]
+name = "craft_logging"
+version = "0.2.0"
+dependencies = [
+ "tracing",
+]
+
+[[package]]
+name = "craft_primitives"
+version = "0.2.0"
+dependencies = [
+ "dpi",
+ "kurbo",
+ "peniko",
+ "smallvec",
+]
+
+[[package]]
+name = "craft_renderer"
+version = "0.2.0"
+dependencies = [
+ "craft_primitives",
+ "craft_resource_manager",
+ "dispatch2",
+ "glifo",
+ "peniko",
+ "softbuffer",
+ "vello_common",
+ "vello_cpu",
+ "vello_gpu",
+ "wgpu",
+ "winit-core",
+]
+
+[[package]]
+name = "craft_resource_manager"
+version = "0.2.0"
+dependencies = [
+ "craft_logging",
+ "craft_runtime",
+ "image",
+ "jiff",
+ "reqwest",
+ "tinyvg-rs",
+]
+
+[[package]]
+name = "craft_runtime"
+version = "0.2.0"
+dependencies = [
+ "tokio",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "craft_undo"
+version = "0.2.0"
 
 [[package]]
 name = "crc32fast"
@@ -799,8 +917,8 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 name = "custom_event"
 version = "0.1.0"
 dependencies = [
- "rude",
- "rude_builder",
+ "craft_builder",
+ "craft_gui",
  "util",
 ]
 
@@ -893,11 +1011,6 @@ name = "dpi"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
-
-[[package]]
-name = "dpi"
-version = "0.1.2"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
 
 [[package]]
 name = "drm"
@@ -1108,9 +1221,9 @@ dependencies = [
 
 [[package]]
 name = "find-msvc-tools"
-version = "0.1.15"
+version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "fixed_decimal"
@@ -1285,9 +1398,9 @@ dependencies = [
 name = "gallery"
 version = "0.1.0"
 dependencies = [
+ "craft_builder",
+ "craft_gui",
  "reqwest",
- "rude",
- "rude_builder",
  "serde",
  "util",
 ]
@@ -1353,7 +1466,8 @@ dependencies = [
 [[package]]
 name = "glifo"
 version = "0.6.0"
-source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f12d45bbb0eaf85805a439703c636124b4e70d7a5b5ca97affac0171189c603"
 dependencies = [
  "bytemuck",
  "foldhash",
@@ -1418,8 +1532,9 @@ dependencies = [
 
 [[package]]
 name = "gummy"
-version = "0.12.1"
-source = "git+https://github.com/Rude/gummy?rev=7e886034ab05fd0c4bc6eb84e7c5543b484f7a96#7e886034ab05fd0c4bc6eb84e7c5543b484f7a96"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8b4e2be5f5c1078de8121b66d47bd6f438ad57f7fbf93f8c7965f8a3de697c2"
 dependencies = [
  "arrayvec",
  "grid",
@@ -1984,8 +2099,9 @@ checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
 name = "issho"
-version = "0.1.0"
-source = "git+https://github.com/Rude/issho.git?rev=eb67c62d062cda17b959e03285130758455b8274#eb67c62d062cda17b959e03285130758455b8274"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3cf35fa82f52f900266185246cc2b77b8c74971065bbbc015dfa76fe63056bbc"
 dependencies = [
  "atspi-common",
  "hashbrown 0.17.1",
@@ -2156,10 +2272,10 @@ dependencies = [
 name = "jsframeworkbench"
 version = "0.1.0"
 dependencies = [
+ "craft_builder",
+ "craft_gui",
  "getrandom 0.4.3",
  "rand",
- "rude",
- "rude_builder",
 ]
 
 [[package]]
@@ -2545,16 +2661,18 @@ dependencies = [
 
 [[package]]
 name = "maudio"
-version = "0.1.10"
-source = "git+https://github.com/someotherself/maudio.git?rev=e787d754e96dd1d548e2c79c37a40dfc213995df#e787d754e96dd1d548e2c79c37a40dfc213995df"
+version = "0.1.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4891623bbd5f2eb701961d6760b7abd634b5d68e5dbb2cda44df679872341428"
 dependencies = [
  "maudio-sys",
 ]
 
 [[package]]
 name = "maudio-sys"
-version = "0.1.8"
-source = "git+https://github.com/someotherself/maudio.git?rev=e787d754e96dd1d548e2c79c37a40dfc213995df#e787d754e96dd1d548e2c79c37a40dfc213995df"
+version = "0.1.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2030fedc90b53e3eeeb8e62ee51a4f4105ced3c43f7be011df17919776e2b713"
 dependencies = [
  "cc",
 ]
@@ -2634,8 +2752,8 @@ dependencies = [
 name = "multiwindow"
 version = "0.1.0"
 dependencies = [
- "rude",
- "rude_builder",
+ "craft_builder",
+ "craft_gui",
  "util",
 ]
 
@@ -2799,6 +2917,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -2913,6 +3032,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d87d638e33c06f577498cbcc50491496a3ed4246998a7fbba7ccb98b1e7eab22"
 dependencies = [
  "bitflags 2.13.2",
+ "block2",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -3003,9 +3123,9 @@ dependencies = [
 
 [[package]]
 name = "owned_ttf_parser"
-version = "0.25.1"
+version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
+checksum = "9940e65afd456f5d960fb31337ddc19f3ab0d29683527145bde9b68d6a1cf17f"
 dependencies = [
  "ttf-parser",
 ]
@@ -3171,9 +3291,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"
@@ -3230,8 +3350,8 @@ dependencies = [
 name = "pointer_events"
 version = "0.1.0"
 dependencies = [
- "rude",
- "rude_builder",
+ "craft_builder",
+ "craft_gui",
 ]
 
 [[package]]
@@ -3672,124 +3792,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rude"
-version = "0.1.1"
-dependencies = [
- "cc",
- "gummy",
- "image",
- "issho",
- "jiff",
- "js-sys",
- "libloading 0.9.1",
- "maudio",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "parley",
- "peniko",
- "pkg-config",
- "pulldown-cmark",
- "rude_builder",
- "rude_calendar",
- "rude_logging",
- "rude_primitives",
- "rude_renderer",
- "rude_resource_manager",
- "rude_runtime",
- "rude_undo",
- "rustc-hash 2.1.3",
- "smallvec",
- "smol_str",
- "syntect",
- "tempfile",
- "tinyvg-rs",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "windows",
- "winit",
-]
-
-[[package]]
-name = "rude_builder"
-version = "0.1.1"
-dependencies = [
- "rude",
-]
-
-[[package]]
-name = "rude_calendar"
-version = "0.1.0"
-dependencies = [
- "icu_calendar",
- "icu_datetime",
- "icu_locale_core",
- "jiff",
- "sys-locale",
- "windows",
-]
-
-[[package]]
-name = "rude_logging"
-version = "0.1.0"
-dependencies = [
- "tracing",
-]
-
-[[package]]
-name = "rude_primitives"
-version = "0.1.1"
-dependencies = [
- "dpi 0.1.2 (registry+https://github.com/rust-lang/crates.io-index)",
- "kurbo",
- "peniko",
- "smallvec",
-]
-
-[[package]]
-name = "rude_renderer"
-version = "0.1.1"
-dependencies = [
- "dispatch2",
- "glifo",
- "peniko",
- "rude_primitives",
- "rude_resource_manager",
- "softbuffer",
- "vello_common",
- "vello_cpu",
- "vello_gpu",
- "wgpu",
- "winit",
-]
-
-[[package]]
-name = "rude_resource_manager"
-version = "0.1.1"
-dependencies = [
- "image",
- "jiff",
- "reqwest",
- "rude_logging",
- "rude_runtime",
- "tinyvg-rs",
-]
-
-[[package]]
-name = "rude_runtime"
-version = "0.1.1"
-dependencies = [
- "tokio",
- "wasm-bindgen-futures",
-]
-
-[[package]]
-name = "rude_undo"
-version = "0.1.1"
-
-[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4003,9 +4005,9 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -4013,18 +4015,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4424,8 +4426,8 @@ dependencies = [
 name = "text"
 version = "0.1.0"
 dependencies = [
- "rude",
- "rude_builder",
+ "craft_builder",
+ "craft_gui",
  "util",
 ]
 
@@ -4901,7 +4903,8 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 [[package]]
 name = "vello_common"
 version = "0.5.0"
-source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "174bb29766b3db7ed643b6355331752d1efc22c196f809120a963dd9d4ec0764"
 dependencies = [
  "bytemuck",
  "etagere",
@@ -4918,7 +4921,8 @@ dependencies = [
 [[package]]
 name = "vello_cpu"
 version = "0.5.0"
-source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ae9fbd409e3130cedb84ba0ffbd473e41d2031698520faa053bcafd2bfe4fe5"
 dependencies = [
  "bytemuck",
  "fearless_simd",
@@ -4932,7 +4936,8 @@ dependencies = [
 [[package]]
 name = "vello_gpu"
 version = "0.5.0"
-source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e374f6044abd027edf2fffbccb74bb7de396ad94d748f0430a8e2b2639b1670"
 dependencies = [
  "bytemuck",
  "glifo",
@@ -4947,7 +4952,8 @@ dependencies = [
 [[package]]
 name = "vello_gpu_shaders"
 version = "0.5.0"
-source = "git+https://github.com/linebender/vello?rev=ffdf0eec8ab4bf1b6a20181b9935ece1567426ff#ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "938210dc843868b72aff78ad0c60689dfcecdcba8e931a751aaf070a3ac98a66"
 dependencies = [
  "naga",
  "wesl",
@@ -5658,13 +5664,14 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 
 [[package]]
 name = "winit"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4938ff06c0263c48c176c3fae59b423eec860e4b69909748d6edca118208118"
 dependencies = [
  "bitflags 2.13.2",
  "cfg_aliases",
  "cursor-icon",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "libc",
  "raw-window-handle",
  "rustix 1.1.6",
@@ -5684,12 +5691,13 @@ dependencies = [
 
 [[package]]
 name = "winit-android"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f92811aba99b276b4ee7a6c72d22f6ee8b5de205eb4b8d2609c54c3b67f5ea24"
 dependencies = [
  "android-activity",
  "bitflags 2.13.2",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "ndk",
  "raw-window-handle",
  "smol_str",
@@ -5699,13 +5707,14 @@ dependencies = [
 
 [[package]]
 name = "winit-appkit"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18e314ba9c98d8cea057d594fc207fe3cfd8690e62a12e47882933b4d6de86ff"
 dependencies = [
  "bitflags 2.13.2",
  "block2",
  "dispatch2",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "objc2",
  "objc2-app-kit",
  "objc2-core-foundation",
@@ -5721,11 +5730,12 @@ dependencies = [
 
 [[package]]
 name = "winit-common"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b41025a5bc0e9ccfbf5914007803522cd5a1d058c64861ef1837d31a406e61ed"
 dependencies = [
  "block2",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "memmap2",
  "objc2",
  "objc2-core-foundation",
@@ -5739,12 +5749,13 @@ dependencies = [
 
 [[package]]
 name = "winit-core"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7b3c1dacf3fe98d1f23dee37818240febd024fb2b4e1f25317f5319ed9630bd"
 dependencies = [
  "bitflags 2.13.2",
  "cursor-icon",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "keyboard-types",
  "raw-window-handle",
  "smol_str",
@@ -5753,11 +5764,12 @@ dependencies = [
 
 [[package]]
 name = "winit-orbital"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6379f50261b52ac039577455f9438d1499650af09c9d1f3f8aee51b73a61008a"
 dependencies = [
  "bitflags 2.13.2",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "libredox",
  "orbclient",
  "raw-window-handle",
@@ -5769,13 +5781,14 @@ dependencies = [
 
 [[package]]
 name = "winit-uikit"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1554fea33c5d684b4006d2648510e0e28b84fd9ca2bc3f98532d7270f337c88d"
 dependencies = [
  "bitflags 2.13.2",
  "block2",
  "dispatch2",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "objc2",
  "objc2-core-foundation",
  "objc2-foundation",
@@ -5789,13 +5802,14 @@ dependencies = [
 
 [[package]]
 name = "winit-wayland"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f83fab1cac59c6d77f7bcbe5f5ec97d89f5bd9fcf3ad6fea1a05edc161a9328d"
 dependencies = [
  "bitflags 2.13.2",
  "calloop",
  "cursor-icon",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "foldhash",
  "libc",
  "memmap2",
@@ -5816,14 +5830,15 @@ dependencies = [
 
 [[package]]
 name = "winit-web"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e4b899cd77c58dcb7045030b88b37f0c6bbae028f85a535a214b7778249d01f"
 dependencies = [
  "atomic-waker",
  "bitflags 2.13.2",
  "concurrent-queue",
  "cursor-icon",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "js-sys",
  "pin-project",
  "raw-window-handle",
@@ -5838,12 +5853,13 @@ dependencies = [
 
 [[package]]
 name = "winit-win32"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c8924ba3b0511fd806238a77b92f01e634f35639f0a60d2077eb3cf588996da"
 dependencies = [
  "bitflags 2.13.2",
  "cursor-icon",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "percent-encoding",
  "raw-window-handle",
  "smol_str",
@@ -5856,14 +5872,15 @@ dependencies = [
 
 [[package]]
 name = "winit-x11"
-version = "0.31.0-beta.4"
-source = "git+https://github.com/rust-windowing/winit#f0abec90a3f9916818b70cde12fea40b797309ae"
+version = "0.31.0-beta.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c013e4f7f2bea71dac0a2267f0540135fd14311dded46c42d72b14a7d784049"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
  "calloop",
  "cursor-icon",
- "dpi 0.1.2 (git+https://github.com/rust-windowing/winit)",
+ "dpi",
  "libc",
  "percent-encoding",
  "raw-window-handle",

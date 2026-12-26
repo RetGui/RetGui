@@ -6,7 +6,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use rude_runtime::RudeRuntimeHandle;
+use craft_runtime::CraftRuntimeHandle;
 
 use crate::decoders::{image_decoder, tinyvg_decoder};
 use crate::resource::Resource;
@@ -27,15 +27,15 @@ pub type DecoderFn = fn(Vec<u8>) -> Box<dyn Any + Send + Sync>;
 
 pub struct ResourceManager {
     resources: ResourceMap<ResourceId, Resource>,
-    pub(crate) runtime: RudeRuntimeHandle,
+    pub(crate) runtime: CraftRuntimeHandle,
     decoders: HashMap<ResourceType, DecoderFn>,
 }
 
 impl ResourceManager {
-    pub fn new(rude_runtime_handle: RudeRuntimeHandle) -> Self {
+    pub fn new(craft_runtime_handle: CraftRuntimeHandle) -> Self {
         Self {
             resources: ResourceMap::new(),
-            runtime: rude_runtime_handle,
+            runtime: craft_runtime_handle,
             decoders: HashMap::from([
                 (
                     ResourceType::Image,

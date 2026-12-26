@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use rude::elements::Audio;
-use rude_builder::{Component, ElementBuilder};
+use craft::elements::Audio;
+use craft_builder::{Component, ElementBuilder};
 
 pub(super) struct AudioDemo;
 

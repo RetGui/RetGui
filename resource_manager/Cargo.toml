@@ -1,20 +1,23 @@
 [package]
-name = "rude_resource_manager"
-version = "0.1.1"
+name = "craft_resource_manager"
+version = "0.2.0"
 edition.workspace = true
+description = "Resource loading, decoding, and caching for the Craft GUI framework."
+license.workspace = true
+repository.workspace = true
 
 [features]
 http_client = ["dep:reqwest"]
 
-[dependencies.rude_logging]
+[dependencies.craft_logging]
 path = "../logger"
 default-features = false
-version = "0.1.0"
+version = "0.2.0"
 
-[dependencies.rude_runtime]
+[dependencies.craft_runtime]
 path = "../runtime"
 default-features = false
-version = "0.1.1"
+version = "0.2.0"
 
 [target.'cfg(not(target_os = "android"))'.dependencies.reqwest]
 workspace = true

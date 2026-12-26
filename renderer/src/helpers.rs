@@ -1,24 +1,26 @@
 use glifo::{Glyph, GlyphRenderError, GlyphRunBackend, GlyphRunBuilder};
 
 use peniko::color::ColorSpaceTag;
-use peniko::kurbo::{Affine, BezPath, Shape, Stroke};
+use peniko::kurbo::{Affine, BezPath, Rect, Shape, Stroke};
 use peniko::{BlendMode, Color, Compose, Fill, InterpolationAlphaSpace, Mix};
 
-use rude_primitives::NonNegativeF32;
-use rude_primitives::geometry::{Point, Rectangle, TOLERANCE};
-use rude_primitives::gradient::{Extend, GradientKind, HueDirection};
+use craft_primitives::NonNegativeF32;
+use craft_primitives::geometry::{Point, Rectangle, TOLERANCE};
+use craft_primitives::gradient::{Extend, GradientKind, HueDirection};
 
-use vello_common::draw::{FillDraw, Layer, StrokeDraw};
 use vello_common::filter_effects::{Filter, FilterFunction};
-use vello_common::paint::{Paint, PaintRef};
+use vello_common::paint::PaintType;
 
 use crate::Brush;
-use crate::render_command::{BoxShadowCmd, DrawBoxShadow, DrawRectCmd, DrawTextCmd};
+use crate::render_command::{
+    BoxShadowCmd, DrawBoxShadow, DrawCircleCmd, DrawCircleOutlineCmd, DrawRectCmd, DrawRectOutlineCmd, DrawTextCmd,
+    FillBezPathCmd, PushLayerCmd, StrokeBezPathCmd,
+};
 use crate::text_renderer_data::{TextRenderItem, TextRenderLine};
 
-pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
+fn brush_to_paint(rect: Rectangle, brush: &Brush) -> PaintType {
     match brush {
-        Brush::Color(color) => Paint::new_color(*color),
+        Brush::Color(color) => PaintType::Solid(*color),
         Brush::Gradient(gradient) => {
             let width = rect.width();
             let height = rect.height();
@@ -85,7 +87,7 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
                 })
                 .collect();
 
-            Paint::new_gradient(peniko::Gradient {
+            PaintType::Gradient(peniko::Gradient {
                 kind,
                 extend,
                 interpolation_cs: ColorSpaceTag::Srgb,
@@ -93,6 +95,115 @@ pub(crate) fn brush_to_paint(rect: Rectangle, brush: &Brush) -> Paint {
                 interpolation_alpha_space: InterpolationAlphaSpace::Premultiplied,
                 stops: peniko::ColorStops(stops.into()),
             })
+        }
+    }
+}
+
+// Both Vello backends expose the same stateful drawing operations, but no shared trait.
+pub(crate) trait VelloScene {
+    fn set_brush(&mut self, transform: Affine, paint: PaintType);
+    fn draw_rect(&mut self, rect: &Rect, stroke: Option<Stroke>);
+    fn draw_path(&mut self, path: &BezPath, stroke: Option<Stroke>);
+    fn fill_shadow(&mut self, path: &BezPath, rule: Fill, blend: BlendMode);
+    fn begin_layer(&mut self, transform: Affine, clip: Option<&BezPath>, filter: Option<Filter>);
+    fn end_layer(&mut self);
+}
+
+macro_rules! impl_vello_scene {
+    ($scene:ty) => {
+        impl VelloScene for $scene {
+            fn set_brush(&mut self, transform: Affine, paint: PaintType) {
+                self.set_transform(transform);
+                self.reset_paint_transform();
+                self.set_paint(paint);
+            }
+
+            fn draw_rect(&mut self, rect: &Rect, stroke: Option<Stroke>) {
+                if let Some(stroke) = stroke {
+                    self.set_stroke(stroke);
+                    self.stroke_rect(rect);
+                } else {
+                    self.fill_rect(rect);
+                }
+            }
+
+            fn draw_path(&mut self, path: &BezPath, stroke: Option<Stroke>) {
+                if let Some(stroke) = stroke {
+                    self.set_stroke(stroke);
+                    self.stroke_path(path);
+                } else {
+                    self.fill_path(path);
+                }
+            }
+
+            fn fill_shadow(&mut self, path: &BezPath, rule: Fill, blend: BlendMode) {
+                self.set_fill_rule(rule);
+                self.set_blend_mode(blend);
+                self.fill_path(path);
+                self.set_fill_rule(Fill::NonZero);
+                self.set_blend_mode(BlendMode::default());
+            }
+
+            fn begin_layer(&mut self, transform: Affine, clip: Option<&BezPath>, filter: Option<Filter>) {
+                self.set_transform(transform);
+                self.push_layer(clip, None, None, None, filter);
+            }
+
+            fn end_layer(&mut self) {
+                self.pop_layer();
+            }
+        }
+    };
+}
+
+#[cfg(feature = "vello_cpu_renderer")]
+impl_vello_scene!(vello_cpu::RenderContext);
+#[cfg(feature = "vello_gpu_renderer")]
+impl_vello_scene!(vello_gpu::Scene);
+
+pub(crate) fn draw_rect(scene: &mut impl VelloScene, cmd: &DrawRectCmd) {
+    scene.set_brush(cmd.transform, brush_to_paint(cmd.rect, &cmd.brush));
+    scene.draw_rect(&cmd.rect.to_kurbo(), None);
+}
+
+pub(crate) fn draw_rect_outline(scene: &mut impl VelloScene, cmd: &DrawRectOutlineCmd) {
+    scene.set_brush(cmd.transform, brush_to_paint(cmd.rect, &cmd.outline_brush));
+    scene.draw_rect(&cmd.rect.to_kurbo(), Some(Stroke::new(cmd.thickness)));
+}
+
+pub(crate) fn draw_circle(scene: &mut impl VelloScene, cmd: &DrawCircleCmd) {
+    scene.set_brush(cmd.transform, brush_to_paint(cmd.circle.bounding_box(), &cmd.brush));
+    scene.draw_path(&cmd.circle.to_kurbo().to_path(TOLERANCE), None);
+}
+
+pub(crate) fn draw_circle_outline(scene: &mut impl VelloScene, cmd: &DrawCircleOutlineCmd) {
+    scene.set_brush(
+        cmd.transform,
+        brush_to_paint(cmd.circle.bounding_box(), &cmd.outline_brush),
+    );
+    scene.draw_path(
+        &cmd.circle.to_kurbo().to_path(TOLERANCE),
+        Some(Stroke::new(cmd.thickness.into())),
+    );
+}
+
+pub(crate) fn draw_filled_bez_path(scene: &mut impl VelloScene, cmd: &FillBezPathCmd) {
+    let bounds = Rectangle::from_kurbo(cmd.path.bounding_box());
+    scene.set_brush(cmd.transform, brush_to_paint(bounds, &cmd.brush));
+    scene.draw_path(&cmd.path, None);
+}
+
+pub(crate) fn draw_stroked_bez_path(scene: &mut impl VelloScene, cmd: &StrokeBezPathCmd) {
+    let bounds = Rectangle::from_kurbo(cmd.path.bounding_box());
+    scene.set_brush(cmd.transform, brush_to_paint(bounds, &cmd.brush));
+    scene.draw_path(&cmd.path, Some(Stroke::new(cmd.thickness)));
+}
+
+pub(crate) fn push_layer(scene: &mut impl VelloScene, cmd: &PushLayerCmd) {
+    match cmd {
+        PushLayerCmd::BezPath(path, transform) => scene.begin_layer(*transform, Some(path), None),
+        PushLayerCmd::Rect(rect, transform) => {
+            scene.begin_layer(*transform, Some(&rect.to_kurbo().to_path(TOLERANCE)), None)
         }
     }
 }
@@ -105,58 +216,45 @@ fn inset_shadow_path(shadow: &DrawBoxShadow) -> BezPath {
     path
 }
 
-pub(crate) fn draw_box_shadow<S>(
-    scene: &mut S,
-    cmd: &BoxShadowCmd,
-    push_layer: impl Fn(&mut S, Layer<'_>, Affine),
-    fill: impl Fn(&mut S, FillDraw<'_>),
-    pop_layer: impl Fn(&mut S),
-) {
+pub(crate) fn draw_box_shadow(scene: &mut impl VelloScene, cmd: &BoxShadowCmd) {
+    let shadow = &cmd.box_shadow;
     let filter = Filter::from_function(FilterFunction::Blur {
-        radius: (cmd.box_shadow.blur_radius * 0.5) as f32,
+        radius: (shadow.blur_radius * 0.5) as f32,
     });
-    let layer = Layer::default().with_filter(filter);
 
-    if cmd.box_shadow.inset {
-        let clip_path = inset_shadow_path(&cmd.box_shadow);
-        push_layer(scene, layer.with_clip(&cmd.box_shadow.outline), cmd.transform);
-        fill(
-            scene,
-            FillDraw::new(&clip_path, cmd.box_shadow.color)
-                .with_transform(cmd.transform)
-                .with_fill_rule(Fill::EvenOdd),
-        );
+    if shadow.inset {
+        let clip_path = inset_shadow_path(shadow);
+        scene.begin_layer(cmd.transform, Some(&shadow.outline), Some(filter));
+        scene.set_brush(cmd.transform, PaintType::Solid(shadow.color));
+        scene.fill_shadow(&clip_path, Fill::EvenOdd, BlendMode::default());
     } else {
         // Blur the whole shadow before cutting out the box, even when the background is transparent.
-        push_layer(scene, Layer::default(), cmd.transform);
-        if cmd.box_shadow.blur_radius > 0.0 {
-            push_layer(scene, layer, cmd.transform);
+        scene.begin_layer(cmd.transform, None, None);
+        if shadow.blur_radius > 0.0 {
+            scene.begin_layer(cmd.transform, None, Some(filter));
         }
-        let transform = cmd.transform * Affine::translate(cmd.box_shadow.offset);
-        fill(
-            scene,
-            FillDraw::new(&cmd.box_shadow.path, cmd.box_shadow.color).with_transform(transform),
-        );
-        if cmd.box_shadow.blur_radius > 0.0 {
-            pop_layer(scene);
+        let transform = cmd.transform * Affine::translate(shadow.offset);
+        scene.set_brush(transform, PaintType::Solid(shadow.color));
+        scene.draw_path(&shadow.path, None);
+        if shadow.blur_radius > 0.0 {
+            scene.end_layer();
         }
 
-        let cutout = PaintRef::from(Color::WHITE).with_blend_mode(BlendMode::new(Mix::Normal, Compose::DestOut));
-        fill(
-            scene,
-            FillDraw::new(&cmd.box_shadow.outline, cutout).with_transform(cmd.transform),
+        scene.set_brush(cmd.transform, PaintType::Solid(Color::WHITE));
+        scene.fill_shadow(
+            &shadow.outline,
+            Fill::NonZero,
+            BlendMode::new(Mix::Normal, Compose::DestOut),
         );
     }
-    pop_layer(scene);
+    scene.end_layer();
 }
 
-pub(crate) fn draw_text<S>(
+pub(crate) fn draw_text<S: VelloScene>(
     scene: &mut S,
     cmd: &DrawTextCmd,
     window: &Rectangle,
-    draw_rect: impl Fn(&mut S, &DrawRectCmd),
-    draw_stroke: impl Fn(&mut S, StrokeDraw<'_>),
-    mut draw_glyphs: impl FnMut(&mut S, &TextRenderItem, &Paint, Affine),
+    mut draw_glyphs: impl FnMut(&mut S, &TextRenderItem),
 ) {
     let text_container = Rectangle::from_kurbo(cmd.transform.transform_rect_bbox(cmd.rect.to_kurbo()));
     let scroll = cmd.text_scroll.unwrap_or_default().scroll_y;
@@ -197,16 +295,13 @@ pub(crate) fn draw_text<S>(
         for item in &line.items {
             if let Some(underline) = &item.underline {
                 let stroke = Stroke::new(underline.width.into());
-                let paint = brush_to_paint(text_paint_bounds, &underline.brush);
-                draw_stroke(
-                    scene,
-                    StrokeDraw::new(&underline.line.to_path(0.1), &stroke, &paint).with_transform(transform),
-                );
+                scene.set_brush(transform, brush_to_paint(text_paint_bounds, &underline.brush));
+                scene.draw_path(&underline.line.to_path(0.1), Some(stroke));
             }
 
             let brush = text_render.override_brush.as_ref().unwrap_or(&item.brush);
-            let paint = brush_to_paint(text_paint_bounds, brush);
-            draw_glyphs(scene, item, &paint, transform);
+            scene.set_brush(transform, brush_to_paint(text_paint_bounds, brush));
+            draw_glyphs(scene, item);
         }
     }
 

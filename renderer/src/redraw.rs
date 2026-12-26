@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use winit::window::Window;
+use winit_core::window::Window;
 
 pub(crate) fn request_redraw(window: &Arc<dyn Window>) {
     #[cfg(target_os = "macos")]

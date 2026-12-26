@@ -1,6 +1,6 @@
-use rude::elements::{Container, Slider, SliderDirection, Text};
-use rude::{Color, px};
-use rude_builder::{Component, ElementBuilder, SliderBuilder};
+use craft::elements::{Container, Slider, SliderDirection, Text};
+use craft::{Color, px};
+use craft_builder::{Component, ElementBuilder, SliderBuilder};
 
 use super::title;
 

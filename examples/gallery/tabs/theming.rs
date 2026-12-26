@@ -1,13 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use rude::elements::{Button, Checkbox, Container, Dropdown, DropdownItem, Element, Slider, Text, TextInput, Window};
-use rude::style::{AlignItems, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow};
-use rude::theme::{
+use craft::elements::{Button, Checkbox, Container, Dropdown, DropdownItem, Element, Slider, Text, TextInput, Window};
+use craft::style::{AlignItems, Display, FlexDirection, FlexWrap, FontStyle, FontWeight, JustifyContent, Overflow};
+use craft::theme::{
     ColorRole, ColorScheme, MaterialTheme, RoundedCornerShape, ShapeRole, Shapes, Typography, TypographyRole,
 };
-use rude::{Color, max_content, pct, px, rgb};
-use rude_builder::{Component, DropdownBuilder, ElementBuilder, SliderBuilder, TextBuilder};
+use craft::{Color, max_content, pct, px, rgb};
+use craft_builder::{Component, DropdownBuilder, ElementBuilder, SliderBuilder, TextBuilder};
 
 #[derive(Clone)]
 pub(crate) struct ThemingDemo {

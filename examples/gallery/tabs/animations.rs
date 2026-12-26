@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use rude::elements::Text;
-use rude::geometry::Point;
-use rude::style::{Animation, KeyFrame, Repeat, StyleVariant, TimingFunction};
-use rude::{Brush, Color, ColorStop, Gradient};
-use rude_builder::{Component, ElementBuilder};
+use craft::elements::Text;
+use craft::geometry::Point;
+use craft::style::{Animation, KeyFrame, Repeat, StyleVariant, TimingFunction};
+use craft::{Brush, Color, ColorStop, Gradient};
+use craft_builder::{Component, ElementBuilder};
 
 pub(super) struct AnimationsDemo;
 

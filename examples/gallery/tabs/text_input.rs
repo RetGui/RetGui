@@ -1,8 +1,8 @@
-use rude::elements::{Button, Container, Element, Text, TextArea, TextInput};
-use rude::style::Overflow;
-use rude::theme::ColorRole;
-use rude::{Role, px};
-use rude_builder::{Component, ElementBuilder, TextBuilder};
+use craft::elements::{Button, Container, Element, Text, TextArea, TextInput};
+use craft::style::Overflow;
+use craft::theme::ColorRole;
+use craft::{Role, px};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 
 use super::title;
 

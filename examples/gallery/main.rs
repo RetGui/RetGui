@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rude::elements::{Button, Container, DynElement, Element, Text, Window};
-use rude::events::Event;
-use rude::style::{AlignItems, Display, Overflow};
-use rude::theme::{ColorRole, ShapeRole};
-use rude::{RudeOptions, Role, pct, px, rude_main};
-use rude_builder::{ElementBuilder, TextBuilder};
+use craft::elements::{Button, Container, DynElement, Element, Text, Window};
+use craft::events::Event;
+use craft::style::{AlignItems, Display, Overflow};
+use craft::theme::{ColorRole, ShapeRole};
+use craft::{CraftOptions, Role, pct, px, craft_main};
+use craft_builder::{ElementBuilder, TextBuilder};
 use util::setup_logging;
 
 use tabs::{GalleryExample, ThemingDemo};
@@ -96,7 +96,7 @@ fn select_example(examples: &[GalleryExample], selected_index: usize) {
 
 fn gallery() -> Container {
     let studio = ThemingDemo::new();
-    gallery_layout(studio.header("Rude Gallery"), tabs::examples(studio))
+    gallery_layout(studio.header("Craft Gallery"), tabs::examples(studio))
 }
 
 fn gallery_layout(header: Container, examples: Vec<GalleryExample>) -> Container {
@@ -156,5 +156,5 @@ pub fn main() {
         .height(pct(100))
         .push(gallery());
 
-    rude_main(RudeOptions::basic("Gallery"));
+    craft_main(CraftOptions::basic("Gallery"));
 }

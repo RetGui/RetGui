@@ -3,12 +3,11 @@ use std::sync::Arc;
 
 use kurbo::Affine;
 
-use rude_resource_manager::ResourceManager;
-use rude_resource_manager::image::ImageResource;
-use rude_resource_manager::resource::Resource;
-use rude_resource_manager::resource_type::ResourceType;
+use craft_resource_manager::ResourceManager;
+use craft_resource_manager::image::ImageResource;
+use craft_resource_manager::resource::Resource;
+use craft_resource_manager::resource_type::ResourceType;
 
-use vello_common::draw::FillDraw;
 use vello_common::kurbo;
 use vello_common::paint::ImageSource;
 use vello_common::peniko::ImageAlphaType;
@@ -20,7 +19,7 @@ use crate::render_command::DrawImageCmd;
 #[cfg(feature = "video")]
 use crate::render_command::DrawImageFrameCmd;
 use crate::resource_mapper::{RendererResourceId, ResourceMapper};
-use rude_primitives::geometry::Rectangle;
+use craft_primitives::geometry::Rectangle;
 
 pub(crate) fn upload_image(
     cmd: &DrawImageCmd,
@@ -104,7 +103,10 @@ fn paint_image(scene: &mut RenderContext, rect: Rectangle, parent: Affine, image
     };
 
     let bounds = kurbo::Rect::new(0.0, 0.0, image.get_width() as f64, image.get_height() as f64);
-    scene.fill(FillDraw::new(bounds, &vello_image).with_transform(parent * transform));
+    scene.set_transform(parent * transform);
+    scene.reset_paint_transform();
+    scene.set_paint(vello_image);
+    scene.fill_rect(&bounds);
 }
 
 fn resource_to_image_resource(resource: &Resource) -> Option<&ImageResource> {

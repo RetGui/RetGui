@@ -9,10 +9,10 @@ name = "custom_event"
 path = "main.rs"
 
 [dependencies]
-rude_builder = { path = "../../builder" }
+craft_builder = { path = "../../builder" }
 util = { path = "../util" }
 
-[dependencies.rude]
-path = "../../rude"
+[dependencies.craft_gui]
+path = "../../craft"
 default-features = false
 features = ["system_fonts", "vello_gpu_renderer"]

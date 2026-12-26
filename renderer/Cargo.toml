@@ -1,7 +1,10 @@
 [package]
-name = "rude_renderer"
-version = "0.1.1"
+name = "craft_renderer"
+version = "0.2.0"
 edition.workspace = true
+description = "Rendering commands and CPU and GPU backends for the Craft GUI framework."
+license.workspace = true
+repository.workspace = true
 
 [features]
 video = []
@@ -19,20 +22,17 @@ vello_gpu_renderer_webgl = ["wgpu/webgl"]
 
 [dependencies.glifo]
 optional = true
-git = "https://github.com/linebender/vello"
-rev = "ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+version = "0.6.0"
 default-features = false
 features = ["std"]
 
 [dependencies.vello_cpu]
-git = "https://github.com/linebender/vello"
-rev = "ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+version = "0.5.0"
 optional = true
 features = []
 
 [dependencies.vello_gpu]
-git = "https://github.com/linebender/vello"
-rev = "ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+version = "0.5.0"
 default-features = false
 features = ["wgpu", "text", "all_shader_features"]
 optional = true
@@ -40,8 +40,7 @@ optional = true
 [dependencies.vello_common]
 default-features = false
 features = ["std"]
-git = "https://github.com/linebender/vello"
-rev = "ffdf0eec8ab4bf1b6a20181b9935ece1567426ff"
+version = "0.5.0"
 optional = true
 
 [dependencies.softbuffer]
@@ -61,19 +60,19 @@ optional = true
 [dependencies.peniko]
 workspace = true
 
-[dependencies.rude_primitives]
+[dependencies.craft_primitives]
 path = "../primitives"
 default-features = false
-version = "0.1.1"
+version = "0.2.0"
 
 
-[dependencies.rude_resource_manager]
+[dependencies.craft_resource_manager]
 path = "../resource_manager"
 default-features = false
-version = "0.1.1"
+version = "0.2.0"
 
-[dependencies.winit]
-workspace = true
+[dependencies.winit-core]
+version = "=0.31.0-beta.5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }

@@ -4,12 +4,12 @@ use rand::rng;
 use rand::rngs::ThreadRng;
 use rand::seq::IndexedRandom;
 
-use rude::elements::{Button, Container, DynElement, Element, Text, Window};
-use rude::events::Event;
-use rude::style::{AlignItems, Display, FlexWrap, FontWeight, JustifyContent, Overflow};
-use rude::{Color, RudeOptions, pct, px, rude_main, rgb};
+use craft::elements::{Button, Container, DynElement, Element, Text, Window};
+use craft::events::Event;
+use craft::style::{AlignItems, Display, FlexWrap, FontWeight, JustifyContent, Overflow};
+use craft::{Color, CraftOptions, pct, px, craft_main, rgb};
 
-use rude_builder::{Component, ElementBuilder, TextBuilder};
+use craft_builder::{Component, ElementBuilder, TextBuilder};
 
 use words::{ADJECTIVES, COLOURS, NOUNS};
 
@@ -187,7 +187,7 @@ impl Component<Container> for Benchmark {
             .flex_grow(1.0)
             .min_width(px(0))
             .push(
-                Text::new(r#"Rude-"keyed""#)
+                Text::new(r#"Craft-"keyed""#)
                     .margin(px(20), px(0), px(10), px(0))
                     .font_size(40.0)
                     .font_weight(FontWeight::MEDIUM)
@@ -327,5 +327,5 @@ fn build_buttons() -> Container {
 #[cfg(not(target_os = "android"))]
 fn main() {
     Window::new("JsFrameworkBench").push(Benchmark::new());
-    rude_main(RudeOptions::basic("jsframeworkbench"));
+    craft_main(CraftOptions::basic("jsframeworkbench"));
 }
