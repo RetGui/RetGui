@@ -37,7 +37,7 @@ jobs:
           GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/craft-no-system-plugins
           GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/craft-no-extra-plugins
           GST_REGISTRY: ${{ runner.temp }}/craft-video-registry.bin
-        run: cargo test -p craft_gui --no-default-features --features video --lib elements::video::
+        run: 'cargo test -p craft_gui --no-default-features --features video --lib elements::video::'
 
   build-linux:
     runs-on: ubuntu-latest
@@ -73,7 +73,7 @@ jobs:
           GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/craft-no-system-plugins
           GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/craft-no-extra-plugins
           GST_REGISTRY: ${{ runner.temp }}/craft-video-registry.bin
-        run: cargo test -p craft_gui --no-default-features --features video --lib elements::video::
+        run: 'cargo test -p craft_gui --no-default-features --features video --lib elements::video::'
 
   build-windows:
     runs-on: windows-latest
@@ -92,7 +92,7 @@ jobs:
           GST_PLUGIN_SYSTEM_PATH_1_0: ${{ runner.temp }}/craft-no-system-plugins
           GST_PLUGIN_PATH_1_0: ${{ runner.temp }}/craft-no-extra-plugins
           GST_REGISTRY: ${{ runner.temp }}/craft-video-registry.bin
-        run: cargo test -p craft_gui --no-default-features --features video --lib elements::video::
+        run: 'cargo test -p craft_gui --no-default-features --features video --lib elements::video::'
 
   build-android:
     runs-on: ubuntu-latest
