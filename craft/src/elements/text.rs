@@ -45,6 +45,21 @@ pub struct Text {
     pub(crate) inner: Rc<RefCell<TextInner>>,
 }
 
+/// Holds a non-owning reference to a [`Text`] element.
+#[derive(Clone, Debug)]
+pub struct WeakText {
+    inner: Weak<RefCell<TextInner>>,
+}
+
+impl WeakText {
+    /// Attempts to upgrade to a [`Text`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Text> {
+        self.inner.upgrade().map(|inner| Text { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct TextInner {
     element_data: ElementData,
@@ -291,6 +306,13 @@ impl ElementInternals for TextInner {
 }
 
 impl Text {
+    /// Creates a new [`WeakText`] reference to this element.
+    pub fn downgrade(&self) -> WeakText {
+        WeakText {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// Create a selectable text element with a given string.
     pub fn new(text: &str) -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TextInner>>| {

@@ -56,6 +56,21 @@ pub struct Radio {
     pub(crate) inner: Rc<RefCell<RadioInner>>,
 }
 
+/// Holds a non-owning reference to a [`Radio`] element.
+#[derive(Clone, Debug)]
+pub struct WeakRadio {
+    inner: Weak<RefCell<RadioInner>>,
+}
+
+impl WeakRadio {
+    /// Attempts to upgrade to a [`Radio`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Radio> {
+        self.inner.upgrade().map(|inner| Radio { inner })
+    }
+}
+
 /// Stores one or more elements.
 ///
 /// If overflow is set to scroll, it will become scrollable.
@@ -258,6 +273,13 @@ impl RadioInner {
 }
 
 impl Radio {
+    /// Creates a new [`WeakRadio`] reference to this element.
+    pub fn downgrade(&self) -> WeakRadio {
+        WeakRadio {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(value: &str, label: &str, active_value: Rc<RefCell<String>>) -> Self {
         let selection = selection_for(&active_value);
         let radius = NonNegativeF32::new(7.0).unwrap();

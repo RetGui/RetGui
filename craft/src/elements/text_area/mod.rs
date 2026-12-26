@@ -36,6 +36,21 @@ pub struct TextArea {
     pub(crate) inner: Rc<RefCell<TextAreaInner>>,
 }
 
+/// Holds a non-owning reference to a [`TextArea`] element.
+#[derive(Clone, Debug)]
+pub struct WeakTextArea {
+    inner: Weak<RefCell<TextAreaInner>>,
+}
+
+impl WeakTextArea {
+    /// Attempts to upgrade to a [`TextArea`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<TextArea> {
+        self.inner.upgrade().map(|inner| TextArea { inner })
+    }
+}
+
 // A stateful element that shows text.
 #[derive(Clone)]
 pub struct TextAreaInner {
@@ -57,6 +72,13 @@ pub enum TextAreaMessage {
 }
 
 impl TextArea {
+    /// Creates a new [`WeakTextArea`] reference to this element.
+    pub fn downgrade(&self) -> WeakTextArea {
+        WeakTextArea {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// Creates an editable text area.
     pub fn new(text: &str) -> Self {
         Self {

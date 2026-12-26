@@ -24,6 +24,21 @@ pub struct CodeEditor {
     pub(crate) inner: Rc<RefCell<CodeEditorInner>>,
 }
 
+/// Holds a non-owning reference to a [`CodeEditor`] element.
+#[derive(Clone, Debug)]
+pub struct WeakCodeEditor {
+    inner: Weak<RefCell<CodeEditorInner>>,
+}
+
+impl WeakCodeEditor {
+    /// Attempts to upgrade to a [`CodeEditor`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<CodeEditor> {
+        self.inner.upgrade().map(|inner| CodeEditor { inner })
+    }
+}
+
 pub mod highlighter;
 
 /// Stores one or more elements.
@@ -113,6 +128,13 @@ impl ElementInternals for CodeEditorInner {
 }
 
 impl CodeEditor {
+    /// Creates a new [`WeakCodeEditor`] reference to this element.
+    pub fn downgrade(&self) -> WeakCodeEditor {
+        WeakCodeEditor {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(code: &str, extension: &str, theme: &str) -> Self {
         println!("Extension: {}", extension);
         let text_area = TextArea::new(code);

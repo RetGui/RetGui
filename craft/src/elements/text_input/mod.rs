@@ -38,6 +38,21 @@ pub struct TextInput {
     pub(crate) inner: Rc<RefCell<TextInputInner>>,
 }
 
+/// Holds a non-owning reference to a [`TextInput`] element.
+#[derive(Clone, Debug)]
+pub struct WeakTextInput {
+    inner: Weak<RefCell<TextInputInner>>,
+}
+
+impl WeakTextInput {
+    /// Attempts to upgrade to a [`TextInput`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<TextInput> {
+        self.inner.upgrade().map(|inner| TextInput { inner })
+    }
+}
+
 // A stateful element that shows text.
 #[derive(Clone)]
 pub struct TextInputInner {
@@ -60,6 +75,13 @@ pub enum TextInputMessage {
 }
 
 impl TextInput {
+    /// Creates a new [`WeakTextInput`] reference to this element.
+    pub fn downgrade(&self) -> WeakTextInput {
+        WeakTextInput {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// Creates a single line editable text input.
     pub fn new(text: &str) -> Self {
         Self {

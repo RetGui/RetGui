@@ -29,6 +29,21 @@ pub struct Button {
     pub(crate) inner: Rc<RefCell<ButtonInner>>,
 }
 
+/// Holds a non-owning reference to a [`Button`] element.
+#[derive(Clone, Debug)]
+pub struct WeakButton {
+    inner: Weak<RefCell<ButtonInner>>,
+}
+
+impl WeakButton {
+    /// Attempts to upgrade to a [`Button`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Button> {
+        self.inner.upgrade().map(|inner| Button { inner })
+    }
+}
+
 /// Stores one or more elements.
 ///
 /// If overflow is set to scroll, it will become scrollable.
@@ -158,6 +173,13 @@ impl ElementInternals for ButtonInner {
 }
 
 impl Button {
+    /// Creates a new [`WeakButton`] reference to this element.
+    pub fn downgrade(&self) -> WeakButton {
+        WeakButton {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new() -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<ButtonInner>>| {
             RefCell::new(ButtonInner {

@@ -75,7 +75,8 @@ impl Component<Container> for OverlayDemo {
 
 #[test]
 fn switching_tabs_preserves_overlay_status() {
-    use super::{GalleryExample, text::TextDemo};
+    use super::GalleryExample;
+    use super::text::TextDemo;
     use craft::RendererType;
     use craft::drivers::headless::run;
     use craft::elements::{Element, Window};
@@ -88,17 +89,20 @@ fn switching_tabs_preserves_overlay_status() {
             GalleryExample::new("Overlay", overlay),
             GalleryExample::new("Text", TextDemo),
         ];
-        let panel = examples[0].section.get_first_child().unwrap();
-        let card = panel.get_children()[1].get_first_child().unwrap();
+        let card = status.get_previous_sibling().unwrap().get_first_child().unwrap();
         let gallery = crate::gallery_layout(Container::new(), examples);
         let sidebar = gallery.get_last_child().unwrap().get_first_child().unwrap();
+        let overlay_button = sidebar.get_first_child().unwrap();
+        let text_button = sidebar.get_last_child().unwrap();
+        // The sidebar order can change independently of the content order.
+        sidebar.swap_child(overlay_button.clone(), text_button.clone()).unwrap();
         let window = Window::new_with_renderer("Gallery", RendererType::Blank).push(gallery);
         test.open(&window, Size::new(900.0, 600.0));
         test.click(&card);
         assert_eq!(Text::text(&status), "The overlay received the click");
-        test.click(&sidebar.get_last_child().unwrap());
+        test.click(&text_button.get_first_child().unwrap());
         assert_eq!(status.get_computed_box_transformed().border_rectangle().height(), 0.0);
-        test.click(&sidebar.get_first_child().unwrap());
+        test.click(&overlay_button);
         assert!(status.get_computed_box_transformed().border_rectangle().height() > 0.0);
         assert_eq!(Text::text(&status), "The overlay received the click");
     });

@@ -42,6 +42,21 @@ pub struct Slider {
     pub(crate) inner: Rc<RefCell<SliderInner>>,
 }
 
+/// Holds a non-owning reference to a [`Slider`] element.
+#[derive(Clone, Debug)]
+pub struct WeakSlider {
+    inner: Weak<RefCell<SliderInner>>,
+}
+
+impl WeakSlider {
+    /// Attempts to upgrade to a [`Slider`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Slider> {
+        self.inner.upgrade().map(|inner| Slider { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct SliderInner {
     element_data: ElementData,
@@ -65,6 +80,13 @@ pub(crate) struct SliderInner {
 }
 
 impl Slider {
+    /// Creates a new [`WeakSlider`] reference to this element.
+    pub fn downgrade(&self) -> WeakSlider {
+        WeakSlider {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(thumb_size: f32) -> Self {
         Self {
             inner: SliderInner::new(thumb_size),

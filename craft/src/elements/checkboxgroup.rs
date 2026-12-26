@@ -21,6 +21,21 @@ pub struct CheckboxGroup {
     pub(crate) inner: Rc<RefCell<CheckboxGroupInner>>,
 }
 
+/// Holds a non-owning reference to a [`CheckboxGroup`] element.
+#[derive(Clone, Debug)]
+pub struct WeakCheckboxGroup {
+    inner: Weak<RefCell<CheckboxGroupInner>>,
+}
+
+impl WeakCheckboxGroup {
+    /// Attempts to upgrade to a [`CheckboxGroup`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<CheckboxGroup> {
+        self.inner.upgrade().map(|inner| CheckboxGroup { inner })
+    }
+}
+
 /// Stores one or more elements.
 ///
 /// If overflow is set to scroll, it will become scrollable.
@@ -98,6 +113,13 @@ impl ElementInternals for CheckboxGroupInner {
 }
 
 impl CheckboxGroup {
+    /// Creates a new [`WeakCheckboxGroup`] reference to this element.
+    pub fn downgrade(&self) -> WeakCheckboxGroup {
+        WeakCheckboxGroup {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(label: &str) -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<CheckboxGroupInner>>| {
             RefCell::new(CheckboxGroupInner {

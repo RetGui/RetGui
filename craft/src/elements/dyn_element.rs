@@ -1,13 +1,28 @@
 //! Stores a generic Element.
 
 use std::cell::{Ref, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use crate::elements::{AsElement, Element, ElementInternals};
 
 #[derive(Clone)]
 pub struct DynElement {
     pub(crate) inner: Rc<RefCell<dyn ElementInternals>>,
+}
+
+/// Holds a non-owning reference to a [`DynElement`] element.
+#[derive(Clone, Debug)]
+pub struct WeakDynElement {
+    inner: Weak<RefCell<dyn ElementInternals>>,
+}
+
+impl WeakDynElement {
+    /// Attempts to upgrade to a [`DynElement`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<DynElement> {
+        self.inner.upgrade().map(DynElement::new)
+    }
 }
 
 impl<E: Element> PartialEq<E> for DynElement {
@@ -35,6 +50,13 @@ impl AsElement for DynElement {
 }
 
 impl DynElement {
+    /// Creates a new [`WeakDynElement`] reference to this element.
+    pub fn downgrade(&self) -> WeakDynElement {
+        WeakDynElement {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub(crate) const fn new(inner: Rc<RefCell<dyn ElementInternals>>) -> DynElement {
         Self { inner }
     }

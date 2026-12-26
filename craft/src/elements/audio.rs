@@ -10,9 +10,7 @@ use craft_renderer::RenderList;
 use craft_resource_manager::{ResourceId, ResourceManager};
 
 use crate::elements::element_data::ElementData;
-use crate::elements::internal_helpers::{
-    apply_generic_container_layout, draw_generic_container, push_child_to_element,
-};
+use crate::elements::internal_helpers::{apply_generic_container_layout, draw_generic_container, push_child_to_element};
 use crate::elements::traits::clone_element;
 use crate::elements::{AsElement, Button, DynElement, Element, ElementInternals, Slider, Text, TinyVg, scrollable};
 use crate::events::EventKind;
@@ -45,6 +43,21 @@ const VOLUME: ResourceId = ResourceId::StaticBytes(include_bytes!("../../assets/
 #[derive(Clone)]
 pub struct Audio {
     pub(crate) inner: Rc<RefCell<AudioInner>>,
+}
+
+/// Holds a non-owning reference to an [`Audio`] element.
+#[derive(Clone, Debug)]
+pub struct WeakAudio {
+    inner: Weak<RefCell<AudioInner>>,
+}
+
+impl WeakAudio {
+    /// Attempts to upgrade to an [`Audio`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<Audio> {
+        self.inner.upgrade().map(|inner| Audio { inner })
+    }
 }
 
 pub(crate) struct AudioInner {
@@ -136,6 +149,13 @@ impl ElementInternals for AudioInner {
 }
 
 impl Audio {
+    /// Creates a new [`WeakAudio`] reference to this element.
+    pub fn downgrade(&self) -> WeakAudio {
+        WeakAudio {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     /// On desktop, `path` names a local file. On the web it is a URL relative to the
     /// page or an absolute URL. Start playback from a user gesture such as a click.
     pub fn new(path: &Path) -> Self {

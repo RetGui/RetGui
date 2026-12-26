@@ -52,9 +52,11 @@ impl Component<Container> for AsyncWeatherDemo {
 
     fn update(&mut self, _: RefreshWeather) {
         self.status.set_text("Loading...");
-        let status = self.status.clone();
+        let status = self.status.downgrade();
         CraftRuntime::spawn_local(async move {
-            let message = match fetch_amsterdam_weather().await {
+            let result = fetch_amsterdam_weather().await;
+            let Some(status) = status.upgrade() else { return };
+            let message = match result {
                 Ok(weather) => format!(
                     "{}\n{:.1} °C (feels like {:.1} °C)\nHumidity: {}%\nWind: {:.1} km/h\nUpdated: {}",
                     weather_description(weather.weather_code),

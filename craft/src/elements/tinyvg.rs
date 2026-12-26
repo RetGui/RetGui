@@ -37,6 +37,21 @@ pub struct TinyVg {
     pub(crate) inner: Rc<RefCell<TinyVgInner>>,
 }
 
+/// Holds a non-owning reference to a [`TinyVg`] element.
+#[derive(Clone, Debug)]
+pub struct WeakTinyVg {
+    inner: Weak<RefCell<TinyVgInner>>,
+}
+
+impl WeakTinyVg {
+    /// Attempts to upgrade to a [`TinyVg`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<TinyVg> {
+        self.inner.upgrade().map(|inner| TinyVg { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct TinyVgInner {
     is_tiny_vg_dirty: bool,
@@ -129,6 +144,13 @@ impl ElementInternals for TinyVgInner {
 }
 
 impl TinyVg {
+    /// Creates a new [`WeakTinyVg`] reference to this element.
+    pub fn downgrade(&self) -> WeakTinyVg {
+        WeakTinyVg {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new(resource_id: ResourceId) -> Self {
         let inner = Rc::new_cyclic(|me: &Weak<RefCell<TinyVgInner>>| {
             RefCell::new(TinyVgInner {

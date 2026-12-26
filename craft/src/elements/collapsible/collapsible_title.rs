@@ -25,7 +25,7 @@ use crate::layout::GummyTree;
 use crate::fit_content;
 use crate::text::text_context::TextContext;
 
-use super::{Collapsible, CollapsibleInner};
+use super::{Collapsible, CollapsibleInner, WeakCollapsible};
 
 /// Toggles its direct [`Collapsible`] parent or the target set by [`set_target`](Self::set_target).
 #[derive(Clone)]
@@ -33,10 +33,25 @@ pub struct CollapsibleTitle {
     pub(crate) inner: Rc<RefCell<CollapsibleTitleInner>>,
 }
 
+/// Holds a non-owning reference to a [`CollapsibleTitle`] element.
+#[derive(Clone, Debug)]
+pub struct WeakCollapsibleTitle {
+    inner: Weak<RefCell<CollapsibleTitleInner>>,
+}
+
+impl WeakCollapsibleTitle {
+    /// Attempts to upgrade to a [`CollapsibleTitle`] element.
+    ///
+    /// Returns `None` if the element has already been dropped.
+    pub fn upgrade(&self) -> Option<CollapsibleTitle> {
+        self.inner.upgrade().map(|inner| CollapsibleTitle { inner })
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct CollapsibleTitleInner {
     element_data: ElementData,
-    target: Option<Weak<RefCell<CollapsibleInner>>>,
+    target: Option<WeakCollapsible>,
 }
 
 impl Default for CollapsibleTitle {
@@ -145,6 +160,13 @@ impl ElementInternals for CollapsibleTitleInner {
 }
 
 impl CollapsibleTitle {
+    /// Creates a new [`WeakCollapsibleTitle`] reference to this element.
+    pub fn downgrade(&self) -> WeakCollapsibleTitle {
+        WeakCollapsibleTitle {
+            inner: Rc::downgrade(&self.inner),
+        }
+    }
+
     pub fn new() -> Self {
         Self {
             inner: CollapsibleTitleInner::new(),
@@ -191,7 +213,7 @@ impl CollapsibleTitleInner {
                 previous.title = None;
             }
         });
-        self.target = target.map(|target| Rc::downgrade(&target.inner));
+        self.target = target.map(Collapsible::downgrade);
         let active = self.with_collapsible(|next| {
             next.set_title(key);
             next.has_window()
@@ -222,7 +244,7 @@ impl CollapsibleTitleInner {
 
     fn with_collapsible<R>(&self, action: impl FnOnce(&mut CollapsibleInner) -> R) -> Option<R> {
         if let Some(target) = &self.target {
-            return Some(action(&mut target.upgrade()?.borrow_mut()));
+            return Some(action(&mut target.upgrade()?.inner.borrow_mut()));
         }
         let parent = self.parent()?;
         let mut parent = parent.inner.borrow_mut();

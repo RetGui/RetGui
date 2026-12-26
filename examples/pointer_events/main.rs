@@ -54,33 +54,31 @@ fn event_log() -> (Container, Rc<dyn Fn(String)>) {
 fn pointer_capture_example() -> Container {
     let container_padding = 20.0;
 
-    let draggable_text_clone = Text::new("Draggable");
-
     let (event_log, push_text) = event_log();
     let push_text_clone = push_text.clone();
     let push_text_clone2 = push_text.clone();
 
-    let draggable_text = draggable_text_clone
-        .clone()
+    let draggable_text = Text::new("Draggable")
         .display(Display::Flex)
         .width(fit_content())
         .padding_horizontal(Unit::Px(8.0))
         .color(Color::WHITE)
         .background_color(Color::from_rgba8(40, 40, 255, 100))
         .on_pointer_button_down(|event| {
-            event.target().with_mut(|element| {
+            event.current_target().with_mut(|element| {
                 element.set_pointer_capture(event.pointer_id);
             });
         })
         .on_pointer_moved(move |event| {
-            let mouse_y = event.current.logical_position().x as f32;
-            let half_size = draggable_text_clone.get_computed_box_transformed().size().width / 2.0;
-            if draggable_text_clone.has_pointer_capture(event.pointer_id) {
-                draggable_text_clone.clone().position(Position::Relative).inset(
+            let target = event.current_target();
+            if target.has_pointer_capture(event.pointer_id) {
+                let mouse_x = event.current.logical_position().x as f32;
+                let half_width = target.get_computed_box_transformed().size().width / 2.0;
+                target.position(Position::Relative).inset(
                     Unit::Px(0.0),
                     Unit::Px(0.0),
                     Unit::Px(0.0),
-                    Unit::Px(mouse_y - half_size - container_padding),
+                    Unit::Px(mouse_x - half_width - container_padding),
                 );
             }
             event.prevent_default();
