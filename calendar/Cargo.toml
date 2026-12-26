@@ -1,6 +1,6 @@
 [package]
 name = "craft_calendar"
-version = "0.2.0"
+version = "0.2.1"
 edition.workspace = true
 description = "Localized dates and calendar formatting for the Craft GUI framework."
 license.workspace = true
